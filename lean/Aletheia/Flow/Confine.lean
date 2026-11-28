@@ -140,8 +140,12 @@ theorem chk_cs (P : Prog) : ∀ (e : Ex) (capt : Bool) (Γ : Ctx) (κ : L) (r : 
     obtain ⟨rb, _, h⟩ := h
     split at h
     · simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-      obtain ⟨rp, _, rf, h1, rcf, h2, rfl⟩ := h
-      exact ((ihf _ _ _ _ h1).mono (by simp [L.le]; omega)).app ((ihc _ _ _ _ h2).mono (by simp [L.le]; omega))
+      obtain ⟨rp, _, h⟩ := h
+      split at h
+      · simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+        obtain ⟨rf, h1, rcf, h2, rfl⟩ := h
+        exact ((ihf _ _ _ _ h1).mono (by simp [L.le]; omega)).app ((ihc _ _ _ _ h2).mono (by simp [L.le]; omega))
+      · cases h
     · cases h
   | await c ih =>
     intro capt Γ κ r h
@@ -440,7 +444,11 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
       split at h
       · next hall =>
         simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-        obtain ⟨rp, hp, rf, hrf, rcf, hrcf, rfl⟩ := h
+        obtain ⟨rp, hp, h⟩ := h
+        split at h
+        case isFalse => cases h
+        simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+        obtain ⟨rf, hrf, rcf, hrcf, rfl⟩ := h
         have hB := ih _ _ _ _ _ _ hbody hb
         have hkc : L.le κ (κ ⋓ rb.x.dec) := L.le_join_l _ _
         have hkr : L.le κ (κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs) := by simp [L.le]; omega

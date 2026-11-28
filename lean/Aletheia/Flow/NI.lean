@@ -293,14 +293,16 @@ def agreeAt (f : Prm → Bool) : List Prm → List V → List V → Prop
   | _, _, _ => True
 
 /-- **Hipótese dos rótulos explícitos de retorno.** Uma ferramenta que declara o rótulo de
-integridade do retorno devolve o mesmo valor para argumentos que coincidem nos parâmetros com
-rótulo de integridade declarado; idem para a confidencialidade. É o que a declaração afirma, e o
+integridade do retorno acima de Untrusted (`^ Trusted` ou `^ Endorsed`) devolve o mesmo valor
+para argumentos que coincidem nos parâmetros com rótulo de integridade declarado; idem para a
+confidencialidade abaixo de Secret (`^ Public`, `^ Internal`). Uma declaração que só rebaixa
+(`^ Untrusted`, `^ Secret`) não exige nada. É o que a declaração afirma, e o
 compilador não confere (`docs/DECISAO-ROTULOS.md`). Ferramentas sem rótulo explícito de retorno não
 dependem desta hipótese. -/
 def Resp (o : Orc) (P : Prog) : Prop :=
   ∀ t td, P.tool t = some td → ∀ vs₁ vs₂ v₁ v₂, o.tool t vs₁ = some v₁ → o.tool t vs₂ = some v₂ →
-    ((td.reti.isSome = true ∧ agreeAt (fun p => p.ri.isSome) td.ps vs₁ vs₂) ∨
-     (td.retc.isSome = true ∧ agreeAt (fun p => decide (p.rc < 2)) td.ps vs₁ vs₂)) → v₁ = v₂
+    ((∃ i, td.reti = some i ∧ i ≤ 1 ∧ agreeAt (fun p => p.ri.isSome) td.ps vs₁ vs₂) ∨
+     (∃ c, td.retc = some c ∧ c < 2 ∧ agreeAt (fun p => decide (p.rc < 2)) td.ps vs₁ vs₂)) → v₁ = v₂
 
 theorem agree_of_low {O : Obs} {f : Prm → Bool} : ∀ {ps : List Prm} {ls vs₁ vs₂}, Rel3 O ls vs₁ vs₂ →
     low O (L.joins (((ps.zip ls).filter fun q => f q.1).map (·.2))) → agreeAt f ps vs₁ vs₂
@@ -317,21 +319,24 @@ theorem agree_of_low {O : Obs} {f : Prm → Bool} : ∀ {ps : List Prm} {ls vs�
 theorem call_val {O : Obs} {o : Orc} {P : Prog} {t : String} {td : Tool} {ls vs₁ vs₂ v₁ v₂}
     (hR : Resp o P) (ht : P.tool t = some td) (hr : Rel3 O ls vs₁ vs₂) (hl : low O (retLab td ls))
     (h₁ : o.tool t vs₁ = some v₁) (h₂ : o.tool t vs₂ = some v₂) : v₁ = v₂ := by
+  have same : vs₁ = vs₂ → v₁ = v₂ := fun e => by subst e; rw [h₁] at h₂; cases h₂; rfl
   cases O with
   | int =>
     simp only [low, retLab] at hl
     split at hl
-    · have : vs₁ = vs₂ := hr.eq_of_low (by simp [low]; omega)
-      subst this; rw [h₁] at h₂; cases h₂; rfl
+    · exact same (hr.eq_of_low (by simp [low]; omega))
     · next i hi =>
-      exact hR t td ht _ _ _ _ h₁ h₂ (.inl ⟨by simp [hi], agree_of_low hr (by simp [low]; omega)⟩)
+      split at hl
+      · exact hR t td ht _ _ _ _ h₁ h₂ (.inl ⟨i, hi, by omega, agree_of_low hr (by simp [low]; omega)⟩)
+      · omega
   | conf c =>
     simp only [low, retLab] at hl
     split at hl
-    · have : vs₁ = vs₂ := hr.eq_of_low (by simp [low]; omega)
-      subst this; rw [h₁] at h₂; cases h₂; rfl
+    · exact same (hr.eq_of_low (by simp [low]; omega))
     · next i hi =>
-      exact hR t td ht _ _ _ _ h₁ h₂ (.inr ⟨by simp [hi], agree_of_low hr (by simp [low]; omega)⟩)
+      split at hl
+      · next hi2 => exact hR t td ht _ _ _ _ h₁ h₂ (.inr ⟨i, hi, hi2, agree_of_low hr (by simp [low]; omega)⟩)
+      · exact same (hr.eq_of_low (by simp [low]; omega))
 
 theorem seen_eq {O : Obs} : ∀ {ps : List Prm} {ls vs₁ vs₂} {k : L},
     (∀ q ∈ ps.zip ls, (match q.1.ri with | some r => decide (q.2.a ≤ r ∧ q.2.a ≤ 1) | none => true) = true ∧
@@ -958,7 +963,11 @@ theorem ni_atomic (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) (n : Nat)
   split at h
   · next hall =>
     simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
-    obtain ⟨rp, hp, rf, hrf, rcf, hrcf, rfl⟩ := h
+    obtain ⟨rp, hp, h⟩ := h
+    split at h
+    case isFalse => cases h
+    simp only [Option.bind_eq_some_iff, Option.some.injEq] at h
+    obtain ⟨rf, hrf, rcf, hrcf, rfl⟩ := h
     have hall' : ∀ e ∈ rb.cs, siteOk (κ ⋓ rb.x.dec) e.1 e.2.1 = true := fun e he => by
       have := List.all_eq_true.mp hall e he; simpa using this
     have hkck : L.le (κ ⋓ rb.x.dec) (κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs) := by

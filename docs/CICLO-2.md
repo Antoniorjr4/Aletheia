@@ -156,11 +156,25 @@ prova mostrou que o desenho deixava fugas.
    (`retLab`), o que é mais preciso que "vale como declarado".
 8. **Rótulo do resultado do `refine`** inclui o contexto do veredito.
 
+### Revisão independente da E1 (28/11, sobre 5d3aa5c)
+
+| achado | gravidade | tratamento |
+| --- | --- | --- |
+| chamada compensável dentro da sonda `recover`: o ARX a registra no `atomic` externo e a compensa se ele falhar; o modelo a descartava. Contraexemplo de E0440 no runtime | ALTA | **corrigido**: o verificador recusa sonda com sítio compensável (fica fora de F). Com isso, o modelo e o ARX coincidem nesse ponto |
+| `Resp` valia também para declarações que só rebaixam (`^ Untrusted`, `^ Secret`), o que obrigaria a ferramenta a ser constante | MÉDIA | **corrigido**: `Resp` só para declarações que sobem; as que rebaixam herdam todos os argumentos (`retLab`) |
+| **orçamento**: no ARX, a reserva pode falhar conforme a latência acumulada das chamadas anteriores, e um tratador pode depender disso | MÉDIA | **aberto, hipótese nova**: o orçamento não se esgota em execução (o E6/B0201 garante o pior caso sob o contrato Δ, mas isso não está composto com o teorema). Declarada aqui |
+| `awaitL 0` não avalia a condição; o ARX avalia ao menos uma vez | BAIXA | aberto; vai ao teste de correspondência (E4) |
+| falha de monitor ou de latência (R0640, R0701) numa chamada compensável: o ARX registra a operação, o modelo não | BAIXA | aberto; E4. A garantia não muda: a decisão depende dos mesmos argumentos |
+| a integridade tem dois níveis observáveis: `^ Trusted` contra `Endorsed` não está provado | BAIXA | declarado: o teorema protege `⊒ Endorsed`, como o pré-registro diz |
+| o canal de terminação pode vazar mais de um bit (número de eventos antes de uma falha não capturada) | BAIXA | declarado: é o canal excluído pela hipótese de terminação |
+| `sum` em `Int` no modelo, `i64` com volta no ARX; códigos de erro diferentes | BAIXA | E4 |
+| precisão: `if` sobre dado não confiável dentro de `atomic`, mesmo com ramos que não falham, rebaixa o resto do corpo; credencial secreta numa chamada dentro de `atomic` rebaixa o resto (transporte estrito) | precisão | medir no corpus na E3 |
+
 ## 10. Estado em 28/11/2026
 
 | etapa | estado |
 | --- | --- |
-| E1 | **provada.** `Aletheia.Flow.flow_integrity` e `flow_confidentiality` (`lean/Aletheia/Flow/NI.lean`), sem `sorry`, axiomas auditados. Revisão independente em curso |
+| E1 | **provada** depois da revisão: `Aletheia.Flow.flow_integrity` e `flow_confidentiality` (`lean/Aletheia/Flow/NI.lean`), sem `sorry`, axiomas auditados. Uma revisão independente; o critério 6 pede duas seguidas sem classe nova |
 | E2 | não iniciada: chamadas com chave, `timeout_unknown`, `reconcile`, `transfer` ficam fora de F |
 | E3 | não iniciada: o `athc` ainda **não** usa o verificador provado; as decisões continuam do checker atual |
 | E4 | não iniciada: a correspondência entre o modelo e o ARX não foi testada |
