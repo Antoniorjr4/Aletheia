@@ -252,9 +252,20 @@ fn compile_or_report(path: &str, src: &str, st: Style) -> Option<Compiled> {
 
 fn cmd_check(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(&path, &src, st) else {
+        for l in athc::flow_lines(&src) {
+            println!("{l}");
+        }
+        return Ok(false);
+    };
     println!("$ athc check {path}");
     print!("{}", summary(&c, st));
+    // Ciclo 2, E3: quem decidiu E0412, D15 e E0440 em cada handler
+    for u in &c.check.flow {
+        let mark =
+            if matches!(u.state, ath_check::flow::State::Certified { .. }) { st.green("✓") } else { st.bold("!") };
+        println!("{mark} {}", u.line());
+    }
     if !c.check.warnings.is_empty() {
         println!(
             "{} aviso experimental E0453: {} chamada(s) parecem combinar origens aprovadas distintas (análise parcial, não certifica)",

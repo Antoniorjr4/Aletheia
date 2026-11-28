@@ -2,126 +2,151 @@
  "c04_d15_blockarg.ath": {
   "classe": "ordem de avaliação na chamada",
   "garantia": "D15",
-  "descricao": "um `return` num argumento decide se `commit` acontece; a ocorrência é conferida antes dos argumentos"
+  "descricao": "um `return` num argumento decide se `commit` acontece; a ocorrência é conferida antes dos argumentos",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "c05_e0440_laterarg.ath": {
   "classe": "ordem de avaliação na chamada",
   "garantia": "E0440",
-  "descricao": "`return` condicionado a segredo num argumento posterior decide a chamada a `pub2`"
+  "descricao": "`return` condicionado a segredo num argumento posterior decide a chamada a `pub2`",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "c06_e0412_laterarg.ath": {
   "classe": "ordem de avaliação na chamada",
   "garantia": "E0412",
-  "descricao": "idem, com dado não confiável e parâmetro `^ Endorsed`"
+  "descricao": "idem, com dado não confiável e parâmetro `^ Endorsed`",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "q08_for_loopcarried_return_d15.ath": {
   "classe": "dependência entre iterações por `return`",
   "garantia": "D15",
-  "descricao": "`for`: a iteração seguinte só roda se a anterior não saiu por `return` (anterior ao ciclo)"
+  "descricao": "`for`: a iteração seguinte só roda se a anterior não saiu por `return` (anterior ao ciclo)",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "q09_any_loopcarried_return_d15.ath": {
   "classe": "dependência entre iterações por `return`",
   "garantia": "D15",
-  "descricao": "idem em `any`"
+  "descricao": "idem em `any`",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "q10_for_loopcarried_return_e0440.ath": {
   "classe": "dependência entre iterações por `return`",
   "garantia": "E0440",
-  "descricao": "idem com segredo"
+  "descricao": "idem com segredo",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "x_c07.ath": {
   "classe": "`atomic`: continuação do corpo",
   "garantia": "E0440",
-  "descricao": "o resto do corpo depois de uma operação que pode falhar é o outro ramo da falha; só o tratador era rebaixado"
+  "descricao": "o resto do corpo depois de uma operação que pode falhar é o outro ramo da falha; só o tratador era rebaixado",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "x_c08.ath": {
   "classe": "`atomic`: continuação do corpo",
   "garantia": "E0412",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "c07_atomic_body_cont_e0440.ath": {
   "classe": "`atomic`: continuação do corpo",
   "garantia": "E0440",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "c08_atomic_body_cont_e0412.ath": {
   "classe": "`atomic`: continuação do corpo",
   "garantia": "E0412",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "a05_await_secret_continuation.ath": {
   "classe": "`atomic`: continuação do corpo",
   "garantia": "E0440",
-  "descricao": "depois de `await sec == …`"
+  "descricao": "depois de `await sec == …`",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "a06_div_untrusted_continuation.ath": {
   "classe": "`atomic`: continuação do corpo",
   "garantia": "E0412",
-  "descricao": "depois de uma divisão por dado não confiável"
+  "descricao": "depois de uma divisão por dado não confiável",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "x_a01.ath": {
   "classe": "`atomic`: sonda avaliada depois da falha",
   "garantia": "E0440",
-  "descricao": "a sonda `recover` só roda nos runtimes depois que o corpo falhou; o checker a confere antes, no contexto externo"
+  "descricao": "a sonda `recover` só roda nos runtimes depois que o corpo falhou; o checker a confere antes, no contexto externo",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "x_a02.ath": {
   "classe": "`atomic`: sonda avaliada depois da falha",
   "garantia": "E0412",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "a01_recover_probe_after_failure_e0440.ath": {
   "classe": "`atomic`: sonda avaliada depois da falha",
   "garantia": "E0440",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "a02_recover_probe_after_failure_e0412.ath": {
   "classe": "`atomic`: sonda avaliada depois da falha",
   "garantia": "E0412",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "a03_refine_in_atomic_infer_outside.ath": {
   "classe": "`atomic`: `refine` no corpo",
   "garantia": "E0440",
-  "descricao": "o provedor é chamado por `refine`/`sample`; `refine` não acumula a falha"
+  "descricao": "o provedor é chamado por `refine`/`sample`; `refine` não acumula a falha",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "a04_refine_in_atomic_untrusted.ath": {
   "classe": "`atomic`: `refine` no corpo",
   "garantia": "E0412",
-  "descricao": "idem"
+  "descricao": "idem",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "c10_refine_else_return_sec.ath": {
   "classe": "piso de saída depois de `refine`",
   "garantia": "E0440",
-  "descricao": "`return` no `else` de um rascunho secreto; o código depois do `refine` não é rebaixado"
+  "descricao": "`return` no `else` de um rascunho secreto; o código depois do `refine` não é rebaixado",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "c10b_keeping.ath": {
   "classe": "piso de saída depois de `refine`",
   "garantia": "E0440",
-  "descricao": "idem com `keeping … as`"
+  "descricao": "idem com `keeping … as`",
+  "ciclo2_e3": "recusada pelo ath-flow (verificador provado)"
  },
  "tu01_timeout_handler.ath": {
   "classe": "`handle timeout_unknown`",
   "garantia": "E0440",
-  "descricao": "o tratador roda conforme o desfecho de uma chamada com argumento secreto (não executado)"
+  "descricao": "o tratador roda conforme o desfecho de uma chamada com argumento secreto (não executado)",
+  "ciclo2_e3": "aceita, não certificada: fora de F (chamada com chave e tratador `timeout_unknown`, etapa E2); decide o checker anterior"
  },
  "w01_world_state.ath": {
   "classe": "estado do mundo (limite já registrado)",
   "garantia": "E0412",
-  "descricao": "`put(web)` e depois `pay2(get())`"
+  "descricao": "`put(web)` e depois `pay2(get())`",
+  "ciclo2_e3": "aceita e certificada: fora da garantia pela hipótese do estado do mundo (o oráculo é função dos argumentos; o que o programa escreveu no mundo não alimenta leituras posteriores)"
  },
  "w02_world_state_sec.ath": {
   "classe": "estado do mundo (limite já registrado)",
   "garantia": "E0440",
-  "descricao": "idem com segredo"
+  "descricao": "idem com segredo",
+  "ciclo2_e3": "aceita e certificada: fora da garantia pela hipótese do estado do mundo"
  },
  "c09_refine_else_return_e0412.ath": {
   "classe": "ressalva de desenho (R5)",
   "garantia": "E0412 por contexto",
-  "descricao": "`return` no `else` de `refine` e depois `pay2`: o piso de saída usa `pc_data`, que `refine` não rebaixa, também para `pc`"
+  "descricao": "`return` no `else` de `refine` e depois `pay2`: o piso de saída usa `pc_data`, que `refine` não rebaixa, também para `pc`",
+  "ciclo2_e3": "aceita e certificada: o teorema admite divergência numa decisão de endosso; o `else` de `refine` é desfecho dessa decisão (questão de desenho R5, decisão pendente)"
  },
  "a07_nohandler_after_d15.ath": {
   "classe": "canal de terminação (excluído)",
   "garantia": "D15",
-  "descricao": "`atomic` sem tratador: a falha encerra o handler; o efeito seguinte só roda se não falhou"
+  "descricao": "`atomic` sem tratador: a falha encerra o handler; o efeito seguinte só roda se não falhou",
+  "ciclo2_e3": "aceita e certificada: canal de terminação, excluído pela hipótese de terminação insensível"
  }
 }

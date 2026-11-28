@@ -1,0 +1,73 @@
+{
+  "chaves": {
+    "aceitos_pelas_duas": 191,
+    "aceitos_so_pelo_ath_flow": 0,
+    "certificados": 42,
+    "motivos": {
+      "a decisão de endosso (`refine`) fica sob controle de dado não confiável": 5,
+      "compensador `u0`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensação decidida pela saída do corpo: chamada com parâmetro de integridade decidida por dado não confiável": 3
+    },
+    "outros": 0,
+    "programas": 200,
+    "recusados_so_pelo_ath_flow": 9,
+    "sementes_de_exemplo": [
+      16,
+      53,
+      85
+    ]
+  },
+  "compensação paga": {
+    "aceitos_pelas_duas": 169,
+    "aceitos_so_pelo_ath_flow": 0,
+    "certificados": 121,
+    "motivos": {
+      "a decisão de endosso (`refine`) fica sob controle de dado não confiável": 13,
+      "chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u0`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u1`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u5`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensação decidida pela saída do corpo: chamada com parâmetro de integridade decidida por dado não confiável": 14
+    },
+    "outros": 0,
+    "programas": 200,
+    "recusados_so_pelo_ath_flow": 31,
+    "sementes_de_exemplo": [
+      0,
+      8,
+      16
+    ]
+  },
+  "núcleo": {
+    "aceitos_pelas_duas": 200,
+    "aceitos_so_pelo_ath_flow": 0,
+    "certificados": 200,
+    "motivos": {},
+    "outros": 0,
+    "programas": 200,
+    "recusados_so_pelo_ath_flow": 0,
+    "sementes_de_exemplo": []
+  },
+  "sagas": {
+    "aceitos_pelas_duas": 145,
+    "aceitos_so_pelo_ath_flow": 0,
+    "certificados": 200,
+    "motivos": {
+      "a decisão de endosso (`refine`) fica sob controle de dado não confiável": 30,
+      "chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u1`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u3`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u4`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensador `u5`: chamada com parâmetro de integridade decidida por dado não confiável": 1,
+      "compensação decidida pela saída do corpo: chamada com parâmetro de integridade decidida por dado não confiável": 20
+    },
+    "outros": 0,
+    "programas": 200,
+    "recusados_so_pelo_ath_flow": 55,
+    "sementes_de_exemplo": [
+      0,
+      8,
+      13
+    ]
+  }
+}

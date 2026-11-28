@@ -499,8 +499,10 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
       if rp.cs.isEmpty then
         let lcomp := lcompOf rb.cs
         let kr := kc ⋓ rp.l ⋓ rp.x.dec ⋓ lcomp
-        let rf ← chk P capt ((fx, rb.x.fail) :: Γ) kr fb
-        let rcf ← chk P capt ((cx, kr) :: Γ) kr cb
+        -- a mensagem de falha (`e`, `cf`) é texto do provedor: Untrusted, como no checker de
+        -- superfície, além do que a decisão de falhar carrega (E3, 28/11)
+        let rf ← chk P capt ((fx, ⟨2, 0⟩ ⋓ rb.x.fail) :: Γ) kr fb
+        let rcf ← chk P capt ((cx, ⟨2, 0⟩ ⋓ kr) :: Γ) kr cb
         pure ⟨rb.l ⋓ rb.x.dec ⋓ rf.l ⋓ rcf.l ⋓ kr,
               ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret, rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
               rf.cs ++ rcf.cs⟩

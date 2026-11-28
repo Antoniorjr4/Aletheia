@@ -1,19 +1,25 @@
 {
  "r1_ok1_confiavel_com_efeito.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r1_ok2_puro_nao_confiavel.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r1_ok3_publico_com_sink.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r1a_e_nao_confiavel_decide_efeito.ath": {
   "antes": [],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -21,11 +27,17 @@
   "antes": [],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "r1c_e_secreto_decide_publico.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -33,17 +45,26 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r1e_e_return_e_irrevogavel.ath": {
   "antes": [],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "r1f_e_dentro_de_if_confiavel.ath": {
   "antes": [],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -53,23 +74,32 @@
   ],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "r2_ok1_lista_confiavel_com_efeito.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r2_ok2_puro_nao_confiavel.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r2_ok3_sum_confiavel.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r2a_any_lista_nao_confiavel.ath": {
   "antes": [],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -77,11 +107,17 @@
   "antes": [],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "r2c_sum_lista_nao_confiavel.ath": {
   "antes": [],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -89,11 +125,17 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r2e_aninhado.ath": {
   "antes": [],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -103,25 +145,36 @@
   ],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "r2g_any_corpo_secreto_decide.ath": {
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r3_ok1_publica.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r3_ok2_aninhada_publica.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r3a_lista_simples.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -129,11 +182,17 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r3c_por_variavel.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -141,25 +200,36 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r3e_ferramenta.ath": {
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r4_ok1_prompt_publico.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r4_ok2_segredo_endossado_sem_sink_publico.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r4a_refine_com_segredo_no_prompt.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -167,11 +237,17 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r4c_keeping_recusados.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -179,11 +255,17 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r4e_endosso_nao_desclassifica.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -191,11 +273,17 @@
   "antes": [],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "r4g_else_decidido_por_segredo.ath": {
   "antes": [],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -203,20 +291,28 @@
   "antes": [],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "r6b_retorno_endorsed.ath": {
   "antes": [],
   "depois": [
    "E0416"
+  ],
+  "ciclo2_e3": [
+   "E0416"
   ]
  },
  "r6c_retorno_trusted_com_nao_confiavel.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  },
  "r6d_retorno_public_com_segredo.ath": {
   "antes": [],
-  "depois": []
+  "depois": [],
+  "ciclo2_e3": []
  }
 }

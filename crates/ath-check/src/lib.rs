@@ -15,6 +15,7 @@
 pub mod budget;
 pub mod check;
 pub mod diag;
+pub mod flow;
 pub mod fmt;
 pub mod linear;
 pub mod ty;
@@ -33,6 +34,9 @@ pub struct CheckResult {
     pub reports: Vec<HandlerReport>,
     pub facts: Facts,
     pub definitions: usize,
+    /// Ciclo 2, E3: o estado do fluxo de cada handler (certificado pelo `ath-flow` ou não, e por
+    /// quê). Vazio se um estrato anterior a E3 falhou.
+    pub flow: Vec<flow::Unit>,
 }
 
 impl CheckResult {
@@ -41,7 +45,22 @@ impl CheckResult {
     }
 }
 
+/// Quem decide E0412, D15 e E0440 nos handlers do fragmento F.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FlowMode {
+    /// o `ath-flow`, a função provada (Ciclo 2, E3); fora de F, o checker anterior
+    Proved,
+    /// só o checker anterior, sem certificar nada. **Não é o compilador**: existe para os testes
+    /// diferenciais de runtime exercitarem os runtimes também em programas que o `ath-flow`
+    /// recusa por precisão (como `compile_unbudgeted` faz com o orçamento)
+    Legacy,
+}
+
 pub fn check_module(m: &Module) -> CheckResult {
+    check_module_with(m, FlowMode::Proved)
+}
+
+pub fn check_module_with(m: &Module, mode: FlowMode) -> CheckResult {
     let mut cx = check::Ctx::new(m);
     cx.check_all();
     let mut diags = std::mem::take(&mut cx.diags);
@@ -60,6 +79,16 @@ pub fn check_module(m: &Module) -> CheckResult {
             }
         }
     }
+
+    // **Ciclo 2, E3.** Nos handlers do fragmento F, E0412 (inclusive D15) e E0440 são decididos
+    // pelo `ath-flow`, a função `Aletheia.Flow.chk` compilada pelo Lean, e não pelo checker acima.
+    // Só sobre um programa sem erro de estrutura, multiplicidade ou efeitos: a tradução para F
+    // supõe um programa bem formado.
+    let flow = if mode == FlowMode::Legacy || diags.iter().any(|d| d.stratum < Stratum::E3) {
+        Vec::new()
+    } else {
+        flow::decide(m, &mut diags)
+    };
 
     // E0453 (28/11/2026), **aviso experimental**: uma chamada de ferramenta que parece combinar
     // dados de origens aprovadas distintas. A análise de origem (`ath_syntax::operations`) é
@@ -88,7 +117,7 @@ pub fn check_module(m: &Module) -> CheckResult {
         diags.sort_by_key(|d| d.span.lo);
     }
 
-    CheckResult { diags, warnings, reports, facts: cx.facts, definitions: m.items.len() }
+    CheckResult { diags, warnings, reports, facts: cx.facts, definitions: m.items.len(), flow }
 }
 
 /// E0453, **aviso experimental** (não recusa): a chamada parece combinar dados de duas ou mais operações aprovadas (elementos escolhidos de

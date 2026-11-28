@@ -45,6 +45,7 @@ version = "0.0.1"
 dependencies = [
  "ath-grammar",
  "ath-syntax",
+ "serde_json",
 ]
 
 [[package]]

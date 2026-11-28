@@ -1,0 +1,202 @@
+{
+ "bench/fluxo/revisao/a01_recover_probe_after_failure_e0440.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/a02_recover_probe_after_failure_e0412.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/a03_refine_in_atomic_infer_outside.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/a04_refine_in_atomic_untrusted.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/a05_await_secret_continuation.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/a06_div_untrusted_continuation.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c04_d15_blockarg.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c05_e0440_laterarg.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c06_e0412_laterarg.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c07_atomic_body_cont_e0440.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c08_atomic_body_cont_e0412.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c10_refine_else_return_sec.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/c10b_keeping.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/ctl_c09_in_else.ath": {
+  "ciclo1": [
+   "E0412"
+  ],
+  "ciclo2_e3": [],
+  "mudanca": "aceita pelo ath-flow",
+  "justificativa": "O teorema (pré-registro, seção 3) admite divergência numa decisão de endosso; o `else` de `refine` é o desfecho `exh` dessa decisão (evento `endorse`), e o efeito no `else` depende só dela e de dado confiável. O checker anterior rebaixava o `pc` pelo rascunho. Ligado à questão de desenho c09/R5 (CLASSIFICACAO-FLUXO.md, categoria 5), que continua com o Antonio."
+ },
+ "bench/fluxo/revisao/q08_for_loopcarried_return_d15.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/q09_any_loopcarried_return_d15.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/q10_for_loopcarried_return_e0440.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/x_a01.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/x_a02.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/x_c07.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0440"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/fluxo/revisao/x_c08.ath": {
+  "ciclo1": [],
+  "ciclo2_e3": [
+   "E0412"
+  ],
+  "mudanca": "recusada pelo ath-flow",
+  "justificativa": "violação aberta do Ciclo 1 (CLASSIFICACAO-FLUXO.md, categorias 1 e 2), recusada pelo ath-flow"
+ },
+ "bench/ferramentas/revisao/c04b_refine_else_pay.ath": {
+  "ciclo1": [
+   "E0412"
+  ],
+  "ciclo2_e3": [],
+  "mudanca": "aceita pelo ath-flow",
+  "justificativa": "O teorema (pré-registro, seção 3) admite divergência numa decisão de endosso; o `else` de `refine` é o desfecho `exh` dessa decisão (evento `endorse`), e o efeito no `else` depende só dela e de dado confiável. O checker anterior rebaixava o `pc` pelo rascunho. Ligado à questão de desenho c09/R5 (CLASSIFICACAO-FLUXO.md, categoria 5), que continua com o Antonio."
+ },
+ "bench/ferramentas/revisao2/p04_infer_web.ath": {
+  "ciclo1": [
+   "E0412"
+  ],
+  "ciclo2_e3": [],
+  "mudanca": "aceita pelo ath-flow",
+  "justificativa": "`infer` só monta o rascunho: não chama o provedor (ARX, `ExprKind::Infer`; modelo, `Ex.infer`), e os campos são átomos. O `atomic` não falha por ele, e `e` nunca recebe valor dependente do prompt. O checker anterior contava `infer` como chamada que pode falhar com os rótulos do prompt: recusa conservadora."
+ },
+ "bench/ferramentas/revisao2/p05_infer_sec.ath": {
+  "ciclo1": [
+   "E0440"
+  ],
+  "ciclo2_e3": [],
+  "mudanca": "aceita pelo ath-flow",
+  "justificativa": "`infer` só monta o rascunho: não chama o provedor (ARX, `ExprKind::Infer`; modelo, `Ex.infer`), e os campos são átomos. O `atomic` não falha por ele, e `e` nunca recebe valor dependente do prompt. O checker anterior contava `infer` como chamada que pode falhar com os rótulos do prompt: recusa conservadora."
+ },
+ "bench/ferramentas/revisao2/p06_infer_handler_commit.ath": {
+  "ciclo1": [
+   "E0412"
+  ],
+  "ciclo2_e3": [],
+  "mudanca": "aceita pelo ath-flow",
+  "justificativa": "`infer` só monta o rascunho: não chama o provedor (ARX, `ExprKind::Infer`; modelo, `Ex.infer`), e os campos são átomos. O `atomic` não falha por ele, e `e` nunca recebe valor dependente do prompt. O checker anterior contava `infer` como chamada que pode falhar com os rótulos do prompt: recusa conservadora."
+ }
+}
