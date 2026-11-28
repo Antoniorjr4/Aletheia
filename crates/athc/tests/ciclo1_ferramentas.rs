@@ -125,13 +125,13 @@ fn confere(
     base: &std::path::Path,
     v: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Vec<String>>>,
 ) {
+    // a declaração de `echoe` (retorno `^ Endorsed`, recusado desde 28/11 pela E0416) só fica onde a
+    // sonda a usa; nas outras ela mascararia o que a sonda testa (o mesmo que regera vereditos.json)
+    let echoe = "tool echoe(c: Cap[Bank.Pay], x: Text) -> Text ^ Endorsed ! { Bank.Pay } reversible latency 1.0\n";
     for (f, e) in v {
-        let mut got: Vec<String> = compile(&std::fs::read_to_string(base.join(&f)).unwrap())
-            .err()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|d| d.code)
-            .collect();
+        let src = std::fs::read_to_string(base.join(&f)).unwrap();
+        let src = if src.contains("echoe(bank") { src } else { src.replace(echoe, "") };
+        let mut got: Vec<String> = compile(&src).err().unwrap_or_default().into_iter().map(|d| d.code).collect();
         got.sort();
         got.dedup();
         assert_eq!(got, e["depois"], "{f}");
