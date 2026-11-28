@@ -1,0 +1,130 @@
+# Ciclo 2: verificador de fluxo provado (pré-registro, 28/11/2026)
+
+Autorizado pelo Antonio em 28/11/2026, 14:23. Gasto adicional com API: **US$ 0,00**. Nenhum merge.
+Este documento foi versionado **antes** de qualquer código do ciclo. Mudanças posteriores nele
+são desvios e ficam registradas na seção 9, com data.
+
+O Ciclo 1, a régua dele e os resultados (M3, M4, M10, M11, P3, P3b) não mudam.
+
+## 1. Objeto
+
+Fazer com que a decisão do compilador sobre E0412, D15 e E0440 seja tomada por uma função **provada
+em Lean**, e não por uma reimplementação dela.
+
+O Ciclo 1 deixou duas lacunas, apontadas pelo Antonio na autorização:
+
+1. **zero violações encontradas não é ausência de violações.** Dez mil testes não estabelecem
+   solidez universal;
+2. **a prova precisa ser da semântica que o compilador aceita.** As provas atuais (T3,
+   `no_toxic_flow`) são do núcleo λ_Ath ou de um modelo abstrato. O checker de superfície
+   (`check.rs`), que decide se um programa compila, não tem prova nem teste de correspondência.
+
+A arquitetura deste ciclo ataca as duas.
+
+## 2. Arquitetura
+
+```
+programa .ath ──parser──▶ AST (Rust) ──serializador──▶ termo do fragmento F (JSON)
+                                                             │
+                                  ┌──────────────────────────┘
+                                  ▼
+          ath-flow (Lean compilado): chk : Prog → Veredito    ◀── a MESMA definição
+                                  │                                  sobre a qual o
+                                  ▼                                  teorema é provado
+                     athc: E0412 / D15 / E0440 = veredito de chk
+```
+
+- **Em Lean** (`lean/Aletheia/Flow/`): a sintaxe do fragmento F da superfície; uma semântica
+  operacional de F que espelha o ARX (ordem de avaliação, `return`, erro, `atomic` com
+  compensações e sonda, `refine` com tentativas e `keeping`, tratador de timeout); a função de
+  verificação `chk`; e os teoremas.
+- **O executável `ath-flow`** é a função `chk` compilada pelo próprio Lean. O `athc` não
+  reimplementa a regra: chama o executável e usa o veredito.
+- **Fora de F**, o `athc` mantém o checker atual e marca o programa como **fluxo não
+  certificado**. A garantia deste ciclo só vale para programas certificados.
+
+## 3. O que será provado
+
+Para todo programa `p` de F com `chk p = ok`, para todos os oráculos admissíveis (seção 4):
+
+- **Integridade (E0412 e D15).** Duas execuções que terminam normalmente, a partir de entradas
+  iguais em tudo o que é `⊒ Endorsed`, têm a mesma sequência de eventos observáveis, ou a mesma
+  sequência até uma decisão de endosso e divergem nela. Observáveis: chamadas a ferramentas
+  irrevogáveis, e chamadas a ferramentas com parâmetro `^ Endorsed`, com os argumentos desses
+  parâmetros. Compensações de saga contam como chamadas.
+- **Confidencialidade (E0440), para cada nível de observação `o ∈ {Public, Internal}`.** Duas
+  execuções que terminam normalmente, a partir de entradas iguais em tudo o que é `⊑ o`, têm a
+  mesma sequência de chamadas a ferramentas com parâmetro de nível `⊑ o`, com os argumentos desses
+  parâmetros. Sem exceção para endosso: a política não desclassifica.
+
+Sem `sorry` e sem axioma além de `propext`, `Quot.sound` e `Classical.choice`, fixados no alvo de
+auditoria.
+
+## 4. Hipóteses do teorema, escritas no enunciado
+
+| hipótese | forma no teorema |
+| --- | --- |
+| terminação insensível | só se comparam execuções que terminam normalmente; uma falha não capturada é canal de terminação |
+| estado do mundo | o oráculo de cada ferramenta é uma função dos argumentos; o que o programa escreveu no mundo não alimenta leituras posteriores |
+| rótulos explícitos de retorno (`^ Trusted`, `^ Public`, `^ Internal`) | o oráculo respeita a declaração: o resultado só depende dos argumentos de nível compatível com ela. A decisão de `DECISAO-ROTULOS.md` continua pendente; com o teto, esta hipótese deixa de ser necessária |
+| oráculos | ferramentas, modelo, provedor e políticas são funções arbitrárias, as mesmas nas duas execuções; a fotografia `s` é a mesma nas duas |
+| falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
+
+## 5. O que continua sem prova, e como será conferido
+
+A lacuna entre a prova e o comportamento real não desaparece. Ela diminui para três peças, e as
+três ficam escritas no resultado:
+
+| peça | por que não é provada | conferência |
+| --- | --- | --- |
+| serializador Rust → termo de F | escrito em Rust, fora do Lean | a semântica de F é executável (`ath-flow run`): o mesmo termo serializado roda no Lean, no ARX e no Python, e os três precisam produzir a mesma sequência observável, sobre o corpus e sobre programas gerados |
+| semântica de F × ARX e Python | os runtimes não estão em Lean | o mesmo teste diferencial, com oráculos adversariais nos hosts de teste |
+| leitor de JSON no `ath-flow` | código Lean executável, não verificado | pequeno; testes de ida e volta |
+
+**Testes não estabelecem solidez.** Zero discordâncias nessas conferências não prova que a
+correspondência vale para todo programa. O resultado vai dizer exatamente isto: o teorema vale
+para o termo que o `ath-flow` recebe; a correspondência entre esse termo e o que os runtimes
+executam é testada, não demonstrada.
+
+## 6. Critérios de conclusão
+
+Todos:
+
+1. os teoremas da seção 3, sem `sorry`, com os axiomas auditados;
+2. o `athc` decide E0412, D15 e E0440 pelo `ath-flow` em todo programa de F; nenhum caminho
+   reimplementa `chk`;
+3. as 21 violações abertas do Ciclo 1 (categorias 1 e 2 de `CLASSIFICACAO-FLUXO.md`) recusadas,
+   ou fora de F e marcadas como não certificadas;
+4. precisão publicada: o veredito de cada programa do corpus antes e depois, com justificativa
+   para cada mudança, e a cobertura de F no corpus real;
+5. correspondência testada: Lean × ARX × Python com a mesma sequência observável, sobre o corpus de
+   F e sobre programas gerados com oráculos adversariais;
+6. duas revisões independentes adversariais seguidas sem classe nova de violação **dentro de F**,
+   ou sem discordância de correspondência;
+7. histórico intacto: nenhum benchmark refeito, nenhum resultado anterior alterado.
+
+O critério 1 é o que muda a natureza da garantia. Os critérios 5 e 6 continuam necessários, porque
+cobrem o que fica fora da prova.
+
+## 7. Etapas
+
+| etapa | conteúdo | saída verificável |
+| --- | --- | --- |
+| E1 | F₁: `let`, sequência, `if`, `&&`/`\|\|`, `match`, primitivas puras, listas, `for`, `all`/`any`/`sum`, `return`, chamadas sem chave, `infer`/`sample`/`refine` (com `else` e `keeping`), `commit`, `atomic` (sonda, tratadores, compensações), `await`, divisão | semântica, `chk` e teoremas em Lean; `ath-flow`; cobertura medida |
+| E2 | F₂: chamadas com chave, `mint`, tratador `timeout_unknown`, `reconcile`, `transfer` | idem |
+| E3 | integração no `athc`; corpus antes e depois | critérios 2, 3, 4 |
+| E4 | correspondência e gerador | critério 5 |
+| E5 | revisões independentes | critério 6 |
+
+Fora do escopo, em qualquer etapa: `s.authorizes` e concessões (estado entre chamadas),
+`bind`/MCP como fonte de rótulo dinâmico, desclassificação, e qualquer coisa de autoria ou
+manutenção.
+
+## 8. Ponto de parada
+
+Se a prova de E1 não fechar, o ciclo para e publica o que foi provado, o que não foi e por quê.
+Não há troca da prova por mais testes.
+
+## 9. Desvios
+
+Nenhum até o momento.
