@@ -30,6 +30,12 @@ no teste `crates/athc/tests/ciclo1_fluxo.rs`; execuções nos dois runtimes em
 
 ## 2. Reproduções antes e depois
 
+**Correção (28/11, depois desta seção):** a conferência de não-interferência
+([revisao/nao_interferencia.py](revisao/nao_interferencia.py), `nao_interferencia_antes.json`)
+separa estas 26 em 16 violações reproduzidas, 8 identificadas por análise (r1b, r4a–r4g) e 2 recusas
+conservadoras que não eram violação (r2c: `sum` sobre lista de tamanho fixo; r2e: quantificador de um
+elemento). Classificação em [docs/CLASSIFICACAO-FLUXO.md](../../docs/CLASSIFICACAO-FLUXO.md).
+
 Cada reprodução era aceita por f281a63 e é recusada depois. Execução antes (ARX = Python, em todas):
 
 | | programa | antes (o que executou) | depois |

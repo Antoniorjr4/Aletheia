@@ -367,6 +367,15 @@ dependência de controle tratada construção por construção. Pela decisão do
 o impedimento. `^ Trusted`/`^ Public` explícitos continuam asserções; tratá-los como teto não muda o
 corpus, mas redefine a autoridade da declaração: decisão separada. Sem gasto, sem merge.
 
+**28/11 — encerramento: classificação, especificação do verificador de fluxo e relatório de decisão.**
+Sem correções novas. [CLASSIFICACAO-FLUXO.md](CLASSIFICACAO-FLUXO.md): casos conhecidos por categoria,
+com conferência de não-interferência nos dois runtimes (12 abertos reproduzidos, 9 por análise, 3
+limitações deliberadas, 1 questão de desenho; das 26 reproduções de R1–R4, 2 eram recusas
+conservadoras e foram reclassificadas). [VERIFICADOR-FLUXO.md](VERIFICADOR-FLUXO.md): especificação
+e parecer de viabilidade, não implementados. [DECISAO-08-12.md](DECISAO-08-12.md): pela régua
+pré-registrada, a recomendação é encerrar; Ciclo 2 proposto como alternativa, sem autorização.
+E0412, D15 e E0440 não têm demonstração completa. Sem gasto, sem merge.
+
 ## Parecer do checkpoint (01/12/2026), escrito em 26/11
 
 Resultados medidos, todos mantidos, os contrários inclusive:
