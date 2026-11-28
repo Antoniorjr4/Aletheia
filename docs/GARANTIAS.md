@@ -103,18 +103,27 @@ ausência de falha nos testes atuais não é demonstração.
 | **D15** | dado `Untrusted` não decide se um efeito irrevogável acontece |
 | **E0440** | dado `Secret` ou `Internal`, ou ramo decidido por ele, não chega a um canal que aceita menos |
 
-**Estado: não demonstradas na implementação atual.** O compilador recusa os fluxos diretos, por
-derivação e por ramo (`if`, `match`, `for`), e, desde 28/11, por `&&`/`||`, quantificadores, listas
-literais, `infer`/`refine`/`keeping` e retorno de ferramenta sem rótulo. Não recusa os fluxos por
-**saídas abruptas** listados na seção D.
+**Estado (Ciclo 2, E3, 28/11):** em cada handler do fragmento F, as três regras são decididas pelo
+`ath-flow`, a função `Aletheia.Flow.chk` compilada pelo Lean, sobre a qual `flow_integrity` e
+`flow_confidentiality` estão provados ([CICLO-2.md](CICLO-2.md), seções 3 e 11). O `athc check`
+diz, por handler, `fluxo certificado`, `recusado` ou `não certificado (motivo)`.
 
-O que se pode dizer com precisão:
+O que "certificado" afirma: o teorema vale para o termo de F que o `athc` entregou ao `ath-flow`,
+sob as hipóteses da seção E e as do enunciado (terminação, estado do mundo, `Resp` para os rótulos
+de retorno que sobem, tempo do `await`, orçamento que não se esgota).
 
-- o compilador **detecta** as violações dessas três regras nas formas cobertas por reproduções e
-  testes;
-- um programa **aceito** pode violar as três regras, pelas formas da seção D;
-- não há estimativa da frequência dessas formas em programas reais. Os contraexemplos foram
-  construídos por revisão adversarial do checker, não amostrados.
+O que não afirma:
+
+- a tradução do AST para o termo (Rust), o leitor de JSON do `ath-flow` e a correspondência do
+  termo com o ARX e o Python **não são provados**, e a correspondência **ainda não foi testada**
+  (etapa E4);
+- fora de F (chamadas com chave, `mint`, `reconcile`, `transfer`, `s.authorizes`, sonda `recover`
+  com chamada compensável) e sem o binário `ath-flow`, decide o checker anterior e o fluxo **não é
+  certificado**: valem as observações abaixo.
+
+Fora de F, o checker anterior recusa os fluxos diretos, por derivação e por ramo, mas um programa
+aceito pode violar as três regras (seção D); não há estimativa da frequência dessas formas em
+programas reais.
 
 ### C.2 Extensões de 28/11 sem terceira revisão
 
@@ -147,7 +156,10 @@ Programas versionados em `bench/fluxo/`, `bench/fluxo/revisao/` e `bench/ferrame
 compilador, salvo as recusas conservadoras de D.4. A classificação por caso
 está em [CLASSIFICACAO-FLUXO.md](CLASSIFICACAO-FLUXO.md) e em `bench/fluxo/classificacao.json`.
 
-### D.1 Violações de E0412, D15 ou E0440 (21 abertas)
+### D.1 Violações de E0412, D15 ou E0440 (21 do Ciclo 1)
+
+**Desde a E3 do Ciclo 2:** as 20 em F são recusadas pelo `ath-flow`; tu01 está fora de F (chamada
+com chave) e sai como não certificada. A tabela abaixo é o registro do Ciclo 1.
 
 | classe | casos | evidência |
 | --- | --- | --- |

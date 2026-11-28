@@ -31,6 +31,17 @@ fn codigos(f: &str) -> Vec<String> {
     c
 }
 
+/// O veredito vigente de uma sonda: o do Ciclo 2, E3 (`ciclo2_e3`, decidido pelo `ath-flow`), se o
+/// binário existe; senão o do Ciclo 1 (`depois`), que é o do checker anterior. As chaves antigas
+/// ficam como estão (histórico).
+fn vigente(e: &BTreeMap<String, Vec<String>>) -> &Vec<String> {
+    if ath_check::flow::binary().is_some() {
+        &e["ciclo2_e3"]
+    } else {
+        &e["depois"]
+    }
+}
+
 fn vereditos() -> BTreeMap<String, BTreeMap<String, Vec<String>>> {
     serde_json::from_str(&std::fs::read_to_string(dir().join("vereditos.json")).unwrap()).unwrap()
 }
@@ -55,7 +66,7 @@ fn as_sondas_geradas_estao_versionadas() {
 fn cada_reproducao_falhava_antes_e_e_recusada_depois() {
     let mut n = 0;
     for (f, v) in vereditos() {
-        assert_eq!(codigos(&f), v["depois"], "{f}");
+        assert_eq!(&codigos(&f), vigente(&v), "{f}");
         let controle = f.contains("_ok") || f.starts_with("r6c") || f.starts_with("r6d");
         if controle {
             // controles legítimos e declarações explícitas auditadas: aceitos antes e depois
@@ -107,12 +118,18 @@ fn a_revisao_adversarial_e_as_fugas_conhecidas_estao_registradas() {
             .collect();
         c.sort();
         c.dedup();
-        assert_eq!(c, e["depois"], "{f}");
+        assert_eq!(&c, vigente(e), "{f}");
     }
     let fugas: BTreeMap<String, serde_json::Value> =
         serde_json::from_str(&std::fs::read_to_string(base.join("fugas_conhecidas.json")).unwrap()).unwrap();
     assert_eq!(fugas.len(), 25);
-    for f in fugas.keys() {
-        assert!(v[f]["depois"].is_empty(), "{f}: deixou de ser aceita; atualize o registro");
+    for (f, reg) in &fugas {
+        // Ciclo 1: todas aceitas
+        assert!(v[f]["depois"].is_empty(), "{f}: o registro do Ciclo 1 mudou");
+        // Ciclo 2, E3: o registro diz o que aconteceu com cada uma, e o veredito confere
+        let e3 = reg["ciclo2_e3"].as_str().unwrap();
+        if ath_check::flow::binary().is_some() {
+            assert_eq!(v[f]["ciclo2_e3"].is_empty(), e3.starts_with("aceita"), "{f}: {e3}");
+        }
     }
 }

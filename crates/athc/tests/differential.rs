@@ -13,12 +13,40 @@
 use arx::host::SimWorld;
 use arx::model::{Masked, ModelProvider, Scripted};
 use arx::{Arx, Value};
-use athc::{compile, Compiled};
+use athc::Compiled;
 use serde_json::{json, Value as Json};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 mod lambda_ath;
+
+/// **Ciclo 2, E3.** Estes testes conferem os runtimes (ARX × Python × Lean), não a decisão de fluxo.
+/// O compilador decide E0412, D15 e E0440 pelo `ath-flow`, e ele recusa, por precisão, alguns
+/// programas gerados que o checker anterior aceitava (por exemplo, compensações num `atomic` cujo
+/// corpo tem um `refine`: a falha do provedor entra na decisão de compensar). Para não perder
+/// cobertura dos runtimes, um programa recusado **só** pelo `ath-flow` é registrado na saída
+/// (`E3/precisão`) e compilado com a decisão de fluxo anterior (`FlowMode::Legacy`), como
+/// `compile_unbudgeted` faz com o orçamento. Qualquer outra recusa continua sendo recusa.
+fn compile(src: &str) -> Result<Compiled, Vec<ath_check::Diag>> {
+    match athc::compile(src) {
+        Err(d) if only_proved_flow(&d) => {
+            eprintln!(
+                "E3/precisão: o ath-flow recusou um programa gerado ({}); runtimes conferidos sem a decisão provada",
+                flow_summary(&d)
+            );
+            athc::compile_with(src, ath_check::FlowMode::Legacy)
+        }
+        r => r,
+    }
+}
+
+fn only_proved_flow(d: &[ath_check::Diag]) -> bool {
+    !d.is_empty() && d.iter().all(|x| x.notes.iter().any(|n| n.starts_with("decidido pelo verificador provado")))
+}
+
+fn flow_summary(d: &[ath_check::Diag]) -> String {
+    d.iter().map(|x| format!("{}: {}", x.code, x.label)).collect::<Vec<_>>().join("; ")
+}
 
 fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
@@ -1941,6 +1969,14 @@ fn compile_unbudgeted(src: &str) -> Compiled {
     let module = ath_syntax::parse_module(src).unwrap_or_else(|e| panic!("parse: {}\n{src}", e.msg));
     let mut check = ath_check::check_module(&module);
     check.diags.retain(|d| !d.code.starts_with("B02"));
+    if only_proved_flow(&check.diags) {
+        eprintln!(
+            "E3/precisão: o ath-flow recusou um programa gerado ({}); runtimes conferidos sem a decisão provada",
+            flow_summary(&check.diags)
+        );
+        check = ath_check::check_module_with(&module, ath_check::FlowMode::Legacy);
+        check.diags.retain(|d| !d.code.starts_with("B02"));
+    }
     assert!(
         check.ok(),
         "o athc recusou por outro motivo: {:?}\n{src}",
@@ -3582,4 +3618,67 @@ fn what_an_inner_refine_left_out_does_not_leak_into_as() {
         .map(|e| e["detail"]["result"].clone())
         .unwrap();
     assert_eq!(end, json!("feito; fora: 0 []"), "{a}");
+}
+
+/// **Ciclo 2, E3: a precisão do `ath-flow` nos programas gerados.** Para cada gerador do núcleo,
+/// quantos programas a decisão anterior aceita e o `ath-flow` recusa (custo de precisão), e o
+/// contrário (ganho). Sem asserção sobre as taxas: é medição. A única asserção é que o
+/// `ath-flow` foi quem decidiu (com o binário presente). `ATH_E3_OUT` grava o resultado.
+#[test]
+fn e3_precisao_do_ath_flow_nos_programas_gerados() {
+    if ath_check::flow::binary().is_none() {
+        eprintln!("ath-flow ausente: medição pulada");
+        return;
+    }
+    let n: u64 = std::env::var("ATH_E3_N").ok().and_then(|v| v.parse().ok()).unwrap_or(200);
+    let mut out = serde_json::Map::new();
+    type Gen = fn(u64) -> lambda_ath::Prog;
+    let gens: [(&str, Gen); 4] = [
+        ("núcleo", lambda_ath::generate),
+        ("sagas", lambda_ath::generate_saga),
+        ("chaves", lambda_ath::generate_keyed),
+        ("compensação paga", lambda_ath::generate_paid),
+    ];
+    for (nome, g) in gens {
+        let (mut ambos, mut custo, mut ganho, mut outros, mut certificados) = (0, 0, 0, 0, 0);
+        let mut motivos = std::collections::BTreeMap::<String, usize>::new();
+        let mut exemplos = Vec::new();
+        for seed in 0..n {
+            let src = g(seed).to_ath();
+            let module = ath_syntax::parse_module(&src).unwrap();
+            let p = ath_check::check_module(&module);
+            let l = ath_check::check_module_with(&module, ath_check::FlowMode::Legacy);
+            let p_ok = p.diags.iter().all(|d| d.code.starts_with("B02"));
+            let l_ok = l.diags.iter().all(|d| d.code.starts_with("B02"));
+            if p.flow.iter().all(|u| matches!(u.state, ath_check::flow::State::Certified { .. })) && !p.flow.is_empty()
+            {
+                certificados += 1;
+            }
+            match (l_ok, p_ok) {
+                (true, true) => ambos += 1,
+                (true, false) if only_proved_flow(&p.diags) => {
+                    custo += 1;
+                    for d in &p.diags {
+                        *motivos.entry(d.label.clone()).or_default() += 1;
+                    }
+                    if exemplos.len() < 3 {
+                        exemplos.push(seed);
+                    }
+                }
+                (false, true) => ganho += 1,
+                _ => outros += 1,
+            }
+        }
+        eprintln!(
+            "E3 {nome}: {n} programas · {certificados} com todo handler certificado · aceitos pelas duas decisões {ambos} · recusados só pelo ath-flow {custo} · aceitos só pelo ath-flow {ganho} · outros {outros} · motivos {motivos:?}"
+        );
+        out.insert(
+            nome.into(),
+            json!({ "programas": n, "certificados": certificados, "aceitos_pelas_duas": ambos, "recusados_so_pelo_ath_flow": custo,
+                    "aceitos_so_pelo_ath_flow": ganho, "outros": outros, "motivos": motivos, "sementes_de_exemplo": exemplos }),
+        );
+    }
+    if let Some(p) = std::env::var_os("ATH_E3_OUT") {
+        std::fs::write(p, serde_json::to_string_pretty(&Json::Object(out)).unwrap() + "\n").unwrap();
+    }
 }

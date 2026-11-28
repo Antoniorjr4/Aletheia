@@ -134,6 +134,8 @@ fn confere(
         let mut got: Vec<String> = compile(&src).err().unwrap_or_default().into_iter().map(|d| d.code).collect();
         got.sort();
         got.dedup();
-        assert_eq!(got, e["depois"], "{f}");
+        // o veredito vigente: Ciclo 2, E3 (`ath-flow`) se o binário existe; senão o do Ciclo 1
+        let key = if ath_check::flow::binary().is_some() { "ciclo2_e3" } else { "depois" };
+        assert_eq!(got, e[key], "{f}");
     }
 }

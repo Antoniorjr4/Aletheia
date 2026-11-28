@@ -1,6 +1,6 @@
 name = "aletheia"
 version = "0.1.0"
-defaultTargets = ["Aletheia", "Audit", "ath-lean-eval"]
+defaultTargets = ["Aletheia", "Audit", "ath-lean-eval", "ath-flow"]
 
 [[lean_lib]]
 name = "Aletheia"
@@ -14,3 +14,9 @@ roots = ["Aletheia.Axioms"]
 [[lean_exe]]
 name = "ath-lean-eval"
 root = "Main"
+
+# Ciclo 2, E3: o verificador de fluxo provado (`Aletheia.Flow.chk`), compilado; o `athc` decide
+# E0412, D15 e E0440 pelo veredito dele nos programas do fragmento F
+[[lean_exe]]
+name = "ath-flow"
+root = "FlowMain"

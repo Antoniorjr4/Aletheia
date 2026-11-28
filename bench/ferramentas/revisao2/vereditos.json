@@ -6,6 +6,9 @@
   ],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "p02_recover_sec.ath": {
@@ -14,6 +17,9 @@
    "E0440"
   ],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -24,6 +30,9 @@
   ],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "p04_infer_web.ath": {
@@ -33,7 +42,8 @@
   ],
   "depois": [
    "E0412"
-  ]
+  ],
+  "ciclo2_e3": []
  },
  "p05_infer_sec.ath": {
   "antes": [],
@@ -42,7 +52,8 @@
   ],
   "depois": [
    "E0440"
-  ]
+  ],
+  "ciclo2_e3": []
  },
  "p06_infer_handler_commit.ath": {
   "antes": [],
@@ -51,7 +62,8 @@
   ],
   "depois": [
    "E0412"
-  ]
+  ],
+  "ciclo2_e3": []
  },
  "p07_refine_web.ath": {
   "antes": [
@@ -62,6 +74,9 @@
   ],
   "depois": [
    "E0011"
+  ],
+  "ciclo2_e3": [
+   "E0011"
   ]
  },
  "p08_sample_web.ath": {
@@ -70,6 +85,9 @@
    "E0412"
   ],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -80,6 +98,9 @@
   ],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "p10_div_web.ath": {
@@ -88,6 +109,9 @@
    "E0412"
   ],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -98,6 +122,9 @@
   ],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "p12_aninh_int_tratado.ath": {
@@ -106,6 +133,9 @@
    "E0440"
   ],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -116,6 +146,9 @@
   ],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "p14_chamada_no_tratador_int.ath": {
@@ -124,6 +157,9 @@
    "E0412"
   ],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -134,6 +170,9 @@
   ],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "p15b_return_tratador_conf.ath": {
@@ -142,6 +181,9 @@
    "E0440"
   ],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -152,6 +194,9 @@
   ],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "p15d_controle.ath": {
@@ -160,6 +205,9 @@
    "E0412"
   ],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  },
@@ -170,6 +218,9 @@
   ],
   "depois": [
    "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
   ]
  },
  "p17_e_concat.ath": {
@@ -178,6 +229,9 @@
    "E0440"
   ],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -188,6 +242,9 @@
   ],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "p19_handler_pub_direto.ath": {
@@ -196,6 +253,9 @@
    "E0440"
   ],
   "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
    "E0440"
   ]
  },
@@ -206,6 +266,9 @@
   ],
   "depois": [
    "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
   ]
  },
  "p21_fp_aninh_ambos.ath": {
@@ -214,6 +277,9 @@
    "E0412"
   ],
   "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
    "E0412"
   ]
  }

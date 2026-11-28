@@ -44,10 +44,11 @@ disserem mais do que ela, vale ela.
 
 | classe | o que está nela |
 | --- | --- |
-| **Provado em Lean**, no núcleo λ_Ath ou em modelos separados | T1, T2, T3, T6 e T9 no núcleo; transação, ciclo de vida, retomada, poda, relatório e confidencialidade em modelos próprios. **Nenhuma prova é sobre o checker de superfície**, que é o que decide se um `.ath` compila |
+| **Provado em Lean**, no núcleo λ_Ath ou em modelos separados | T1, T2, T3, T6 e T9 no núcleo; transação, ciclo de vida, retomada, poda, relatório e confidencialidade em modelos próprios; não-interferência de integridade e de confidencialidade do fragmento F da superfície (Ciclo 2) |
+| **Decidido pela função provada** (Ciclo 2, E3) | nos handlers do fragmento F, E0412, D15 e E0440 são o veredito do `ath-flow`, a função `Aletheia.Flow.chk` dos teoremas; o `athc` diz quais handlers estão certificados. A tradução para F e a correspondência com os runtimes não são provadas, e a correspondência ainda não foi testada |
 | **Verificado em testes** | a equivalência de execução Lean × ARX × Python; efeito sem capacidade (E0502); `requires` conferido em execução nos dois runtimes (R0630); E0421 e E0422; orçamento de pior caso; journal encadeado |
-| **Parcial** | E0412, D15 e E0440 (fluxo de informação): o compilador recusa as formas diretas, por derivação e por ramo, mas **aceitar um programa não certifica essas propriedades**. E0453 é aviso experimental. Rótulos `^ Trusted` e `^ Public` explícitos no retorno de ferramenta são asserções não conferidas |
-| **Contraexemplos conhecidos** | 21 programas aceitos que violam E0412, D15 ou E0440 por saídas abruptas (`return` em argumento ou entre iterações, falha capturada em `atomic`, sonda `recover`, timeout): 12 reproduzidos nos dois runtimes, 9 por análise. Mais 3 fora do alcance por hipótese escrita (terminação, estado do mundo) e 5 fugas da E0453 |
+| **Parcial** | E0412, D15 e E0440 fora de F (chamadas com chave, `reconcile`, `transfer`, concessões) ou sem o binário `ath-flow`: o checker anterior recusa as formas diretas, por derivação e por ramo, mas **aceitar não certifica**. E0453 é aviso experimental. Rótulos `^ Trusted` e `^ Public` explícitos no retorno de ferramenta são asserções não conferidas |
+| **Contraexemplos conhecidos** | dos 21 do Ciclo 1, os 20 em F são recusados desde a E3; tu01 (timeout com chave) continua aceito e não certificado. Mais 3 fora do alcance por hipótese escrita (terminação, estado do mundo) e 5 fugas da E0453 |
 
 Decisões pendentes, sem implementação: [`docs/DECISAO-ROTULOS.md`](docs/DECISAO-ROTULOS.md) (rótulos
 explícitos) e [`docs/PROTOCOLO-MEDICAO.md`](docs/PROTOCOLO-MEDICAO.md) (protocolo de medição do
@@ -857,17 +858,17 @@ docs/            registros da Rev6 e da Rev7: execuções reais, decisões e lim
 | B0302 | E6 | overhead declarado não cobre o esquema de decodificação do tipo de saída |
 
 Pegar um erro não é garantir a ausência dele. Para E0412, D15 (dado não confiável decidindo efeito
-irrevogável) e E0440 há programas aceitos que violam a regra; a lista está em
-[`docs/GARANTIAS.md`](docs/GARANTIAS.md), seção D. A E0453 (mistura de operações aprovadas) é só um
+irrevogável) e E0440, só os handlers marcados `fluxo certificado` são decididos pela função provada;
+fora deles há programas aceitos que violam a regra ([`docs/GARANTIAS.md`](docs/GARANTIAS.md), seções
+C.1 e D). A E0453 (mistura de operações aprovadas) é só um
 aviso experimental: não recusa e não certifica.
 
 ## O que ainda não existe
 
-- **Garantias de fluxo demonstradas na implementação:** E0412, D15 e E0440 não têm demonstração
-  completa no checker de superfície. O verificador de fluxo uniforme está só especificado
-  ([`docs/VERIFICADOR-FLUXO.md`](docs/VERIFICADOR-FLUXO.md)), não implementado nem autorizado.
-- **Correspondência entre o checker e o núcleo:** a decisão do checker de superfície não é comparada
-  com a tipagem do núcleo provado, nem por prova nem por teste.
+- **Fluxo certificado fora do fragmento F:** chamadas com chave, `timeout_unknown`, `reconcile`,
+  `transfer` e concessões ainda são decididas pelo checker anterior ([`docs/CICLO-2.md`](docs/CICLO-2.md), E2).
+- **Correspondência entre o termo de F e os runtimes:** a tradução do AST e a semântica de F × ARX e
+  Python não são provadas, e a correspondência ainda não foi testada (Ciclo 2, E4).
 - **Desclassificação de confidencialidade:** não há procedimento auditado; o único caminho é a
   declaração `^ Public` no retorno, que não é conferida.
 

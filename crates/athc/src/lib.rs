@@ -14,11 +14,17 @@ pub struct Compiled {
 }
 
 pub fn compile(src: &str) -> Result<Compiled, Vec<Diag>> {
+    compile_with(src, ath_check::FlowMode::Proved)
+}
+
+/// `compile` com o modo de decisão do fluxo explícito. O compilador é `FlowMode::Proved`;
+/// `FlowMode::Legacy` existe só para os testes diferenciais de runtime.
+pub fn compile_with(src: &str, mode: ath_check::FlowMode) -> Result<Compiled, Vec<Diag>> {
     let module = ath_syntax::parse_module_all(src).map_err(|errs| {
         errs.into_iter().map(|e| Diag::new(Stratum::Parse, "P0001", e.msg, e.span, "aqui")).collect::<Vec<_>>()
     })?;
     let mut module = module;
-    let check = check_module(&module);
+    let check = ath_check::check_module_with(&module, mode);
     if !check.ok() {
         return Err(check.diags);
     }
@@ -26,6 +32,15 @@ pub fn compile(src: &str) -> Result<Compiled, Vec<Diag>> {
     let codex = ath_codex::address(&module)
         .map_err(|m| vec![Diag::new(Stratum::E0, "C0001", m, ath_syntax::Span::default(), "")])?;
     Ok(Compiled { module, check, codex })
+}
+
+/// Ciclo 2, E3: o estado do fluxo de cada handler (`certificado`, `recusado`, `não certificado`),
+/// também para um programa recusado. Vazio se o programa não chega ao estrato E3.
+pub fn flow_lines(src: &str) -> Vec<String> {
+    match ath_syntax::parse_module_all(src) {
+        Ok(m) => check_module(&m).flow.iter().map(|u| u.line()).collect(),
+        Err(_) => Vec::new(),
+    }
 }
 
 /// Hash do Codex de cada modelo declarado: a identidade do contrato Δ que o ARX grava no journal.
