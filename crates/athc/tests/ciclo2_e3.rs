@@ -358,3 +358,14 @@ fn bind_com_o_nome_do_escrutinio() {
     // os dois campos são lidos do mesmo temporário, não de `m` religado
     assert!(term.contains(r#"".to",[["v","%"#) && term.contains(r#"".memo",[["v","%"#), "{term}");
 }
+
+/// Revisão do E3b, M3: com um provedor que responde pela ordem das chamadas, este programa vaza no
+/// ARX. O relaxamento não adotado o certificava; o `ath-flow` publicado recusa.
+#[test]
+fn provedor_com_estado_continua_recusado() {
+    if !have_flow() {
+        return;
+    }
+    let (ok, out) = check_file("bench/fluxo/e3/e3b/sonda_provedor_com_estado.ath", &[]);
+    assert!(!ok && out.contains("[E0412]") && out.contains(PROVED), "{out}");
+}
