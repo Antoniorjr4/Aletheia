@@ -127,4 +127,43 @@ Não há troca da prova por mais testes.
 
 ## 9. Desvios
 
-Nenhum até o momento.
+Registrados em 28/11/2026, durante a etapa E1. Nenhum enfraquece um critério da seção 6; os cinco
+primeiros tornam o verificador **mais estrito** do que o desenho de `VERIFICADOR-FLUXO.md`, porque a
+prova mostrou que o desenho deixava fugas.
+
+1. **`requires` decide se a chamada acontece.** Um contrato que lê um argumento não confiável decide
+   a ocorrência de uma ferramenta irrevogável. O verificador passa a conferir a ocorrência sob
+   `κ ⊕ argumentos` quando a ferramenta tem `requires` (`occ` em `Core.lean`). Não estava na
+   especificação nem no checker atual.
+2. **Compensações.** A ocorrência de cada compensação depende de qual saída o corpo do `atomic`
+   tomou, inclusive `return`. O compensador é conferido no sítio e sob `κ ⊕ dec(corpo)`; a decisão
+   de recuperação inclui os argumentos e o contexto de todos os sítios compensáveis. A
+   especificação não tratava compensações como chamadas observáveis.
+3. **Desfecho do `refine`.** A falha do provedor e o rascunho que não é rascunho viram desfecho da
+   decisão de endosso (`Dec.err`), ao lado de aceito e esgotado. Sem isso, a falha de um lado e o
+   sucesso do outro quebram a não-interferência dentro de `atomic`.
+4. **`return` × falha.** Quando uma execução sai por `return` e a outra falha, a prova exige que a
+   dependência do `return` não seja visível. O invariante foi fortalecido e vale para todas as
+   construções.
+5. **Parâmetro de integridade declarado** só é observado com argumento `⊒ Endorsed`
+   (`l.a ≤ 1` em `siteOk`), mesmo que a declaração permita mais.
+6. **Hipótese de tempo (nova).** O número de sondagens de um `await` não depende de dado protegido
+   (`Orc.polls`). No ARX ele depende do relógio e das latências; o canal de tempo fica fora, como o
+   de terminação.
+7. **Forma da hipótese dos rótulos explícitos (`Resp`).** Uma ferramenta que declara o rótulo de
+   retorno numa dimensão devolve o mesmo valor para argumentos que coincidem nos parâmetros com
+   rótulo declarado naquela dimensão. O resultado recebe a declaração junto com esses argumentos
+   (`retLab`), o que é mais preciso que "vale como declarado".
+8. **Rótulo do resultado do `refine`** inclui o contexto do veredito.
+
+## 10. Estado em 28/11/2026
+
+| etapa | estado |
+| --- | --- |
+| E1 | **provada.** `Aletheia.Flow.flow_integrity` e `flow_confidentiality` (`lean/Aletheia/Flow/NI.lean`), sem `sorry`, axiomas auditados. Revisão independente em curso |
+| E2 | não iniciada: chamadas com chave, `timeout_unknown`, `reconcile`, `transfer` ficam fora de F |
+| E3 | não iniciada: o `athc` ainda **não** usa o verificador provado; as decisões continuam do checker atual |
+| E4 | não iniciada: a correspondência entre o modelo e o ARX não foi testada |
+| E5 | não iniciada |
+
+Até E3, nenhuma garantia do compilador mudou. O teorema vale para o modelo do fragmento F₁.
