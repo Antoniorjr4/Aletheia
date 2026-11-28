@@ -27,4 +27,4 @@ import Aletheia.Prune
 import Aletheia.Report
 import Aletheia.McpBind
 import Aletheia.Confidentiality
-import Aletheia.Flow.Confine
+import Aletheia.Flow.NI

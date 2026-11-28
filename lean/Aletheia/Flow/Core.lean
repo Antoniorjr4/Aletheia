@@ -228,6 +228,36 @@ def compL (o : Orc) (P : Prog) : List (String × List V) → List Ev × List V
       | some _ => (tr ++ [.call c args], bad)
       | none => (tr ++ [.call c args], bad ++ [o.msg c args])
 
+/-- A sonda confirmou o invariante. -/
+def probeOk : R → Bool
+  | .norm (.bool true) => true
+  | _ => false
+/-- A falha da sonda entra na lista de resíduos. -/
+def probeBad : R → List V
+  | .fail pm => [pm]
+  | _ => []
+def probeOof : R → Bool
+  | .oof => true
+  | _ => false
+
+/-- Depois da falha do corpo de um `atomic`: compensações em ordem reversa, a sonda e o tratador. -/
+def afterFail (o : Orc) (P : Prog) (ev : Env → Ex → Out) (ρ : Env) (m : V) (ob : Out) (rc : Ex)
+    (hf : Bool) (fx : String) (fb : Ex) (hc : Bool) (cx : String) (cb : Ex) : Out :=
+  let cl := compL o P ob.ops
+  let op := ev ρ rc
+  let bad := cl.2 ++ probeBad op.r
+  let pre := ob.tr ++ cl.1 ++ op.tr
+  if probeOof op.r then ⟨.oof, pre, []⟩
+  else if bad.isEmpty && probeOk op.r then
+    if hf then
+      let oh := ev ((fx, m) :: ρ) fb
+      ⟨oh.r, pre ++ oh.tr, oh.ops⟩
+    else ⟨.fail m, pre, []⟩
+  else if hc then
+    let oh := ev ((cx, .list bad) :: ρ) cb
+    ⟨oh.r, pre ++ oh.tr, oh.ops⟩
+  else ⟨.fail (.list bad), pre, []⟩
+
 def eval (o : Orc) (P : Prog) : Nat → Env → Ex → Out
   | 0, _, _ => ⟨.oof, [], []⟩
   | n + 1, ρ, e =>
@@ -282,24 +312,7 @@ def eval (o : Orc) (P : Prog) : Nat → Env → Ex → Out
       | .norm v => ⟨.norm v, ob.tr, []⟩
       | .ret v => ⟨.ret v, ob.tr, []⟩
       | .oof => ⟨.oof, ob.tr, []⟩
-      | .fail m =>
-        let (ctr, bad) := compL o P ob.ops
-        let op := eval o P n ρ rc
-        let restored := match op.r with | .norm (.bool true) => true | _ => false
-        let bad := match op.r with | .fail pm => bad ++ [pm] | _ => bad
-        let pre := ob.tr ++ ctr ++ op.tr
-        match op.r with
-        | .oof => ⟨.oof, pre, []⟩
-        | _ =>
-          if bad.isEmpty && restored then
-            if hf then
-              let oh := eval o P n ((fx, m) :: ρ) fb
-              ⟨oh.r, pre ++ oh.tr, oh.ops⟩
-            else ⟨.fail m, pre, []⟩
-          else if hc then
-            let oh := eval o P n ((cx, .list bad) :: ρ) cb
-            ⟨oh.r, pre ++ oh.tr, oh.ops⟩
-          else ⟨.fail (.list bad), pre, []⟩
+      | .fail m => afterFail o P (eval o P n) ρ m ob rc hf fx fb hc cx cb
     | .await c => awaitL (eval o P n) ρ c o.polls
     | .for_ x xs b => match xs.ev ρ with
       | some (.list vs) => forL (eval o P n) ρ x b vs
@@ -399,10 +412,10 @@ def retLab (td : Tool) (ls : List L) : L :=
   let pl := td.ps.zip ls
   ⟨match td.reti with
     | none => (L.joins ls).a
-    | some i => max i (L.joins ((pl.filter fun (p, _) => p.ri.isSome).map (·.2))).a,
+    | some i => max i (L.joins ((pl.filter fun q => q.1.ri.isSome).map (·.2))).a,
    match td.retc with
     | none => (L.joins ls).b
-    | some c => max c (L.joins ((pl.filter fun (p, _) => decide (p.rc < 2)).map (·.2))).b⟩
+    | some c => max c (L.joins ((pl.filter fun q => decide (q.1.rc < 2)).map (·.2))).b⟩
 
 /-- Resultado do verificador: o rótulo do valor, o resumo de saídas e os sítios compensáveis
 (compensador e rótulos dos argumentos), que o `atomic` confere sob o contexto da decisão. -/
@@ -470,7 +483,7 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
       let kb := kv ⋓ re.x.cont capt
       let lx : L := ⟨max 1 re.l.a, max ld.b re.l.b⟩ ⋓ kv
       let rb ← chk P capt ((xd, ⟨2, ld.b⟩ ⋓ kv) :: (x, lx) :: Γ) kb body
-      pure ⟨rb.l, ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩, re.cs ++ rb.cs⟩
+      pure ⟨rb.l ⋓ kv, ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩, re.cs ++ rb.cs⟩
     else none
   | .atomic rc body _ fx fb _ cx cb => do
     let rb ← chk P true Γ κ body
