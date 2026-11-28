@@ -406,16 +406,20 @@ def siteOk (κ : L) (td : Tool) (ls : List L) : Bool :=
       decide (max l.b (occ κ td ls).b ≤ p.rc)) &&
   decide (td.ps.length = ls.length)
 
-/-- O rótulo do resultado: sem declaração, o dos argumentos; com declaração, a declaração junto
-com os argumentos dos parâmetros declarados naquela dimensão. -/
+/-- O rótulo do resultado: sem declaração, o dos argumentos; com declaração que sobe o rótulo
+(`^ Trusted`/`^ Endorsed`, `^ Public`/`^ Internal`), a declaração junto com os argumentos dos
+parâmetros declarados naquela dimensão; com declaração que só rebaixa, ela junto com todos os
+argumentos. -/
 def retLab (td : Tool) (ls : List L) : L :=
   let pl := td.ps.zip ls
   ⟨match td.reti with
     | none => (L.joins ls).a
-    | some i => max i (L.joins ((pl.filter fun q => q.1.ri.isSome).map (·.2))).a,
+    | some i => if i ≤ 1 then max i (L.joins ((pl.filter fun q => q.1.ri.isSome).map (·.2))).a
+                else max i (L.joins ls).a,
    match td.retc with
     | none => (L.joins ls).b
-    | some c => max c (L.joins ((pl.filter fun q => decide (q.1.rc < 2)).map (·.2))).b⟩
+    | some c => if c < 2 then max c (L.joins ((pl.filter fun q => decide (q.1.rc < 2)).map (·.2))).b
+                else max c (L.joins ls).b⟩
 
 /-- Resultado do verificador: o rótulo do valor, o resumo de saídas e os sítios compensáveis
 (compensador e rótulos dos argumentos), que o `atomic` confere sob o contexto da decisão. -/
@@ -491,13 +495,16 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
     let kc := κ ⋓ rb.x.dec
     if rb.cs.all (fun (td, ls, _) => siteOk kc td ls) then
       let rp ← chk P true Γ kc rc
-      let lcomp := lcompOf rb.cs
-      let kr := kc ⋓ rp.l ⋓ rp.x.dec ⋓ lcomp
-      let rf ← chk P capt ((fx, rb.x.fail) :: Γ) kr fb
-      let rcf ← chk P capt ((cx, kr) :: Γ) kr cb
-      pure ⟨rb.l ⋓ rb.x.dec ⋓ rf.l ⋓ rcf.l ⋓ kr,
-            ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret, rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
-            rf.cs ++ rcf.cs⟩
+      -- no ARX, uma chamada compensável da sonda entra no `atomic` externo: fora de F
+      if rp.cs.isEmpty then
+        let lcomp := lcompOf rb.cs
+        let kr := kc ⋓ rp.l ⋓ rp.x.dec ⋓ lcomp
+        let rf ← chk P capt ((fx, rb.x.fail) :: Γ) kr fb
+        let rcf ← chk P capt ((cx, kr) :: Γ) kr cb
+        pure ⟨rb.l ⋓ rb.x.dec ⋓ rf.l ⋓ rcf.l ⋓ kr,
+              ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret, rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
+              rf.cs ++ rcf.cs⟩
+      else none
     else none
   | .await c => do
     let f := fun k => do
