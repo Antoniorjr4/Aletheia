@@ -1,0 +1,148 @@
+{
+ "p01_await_sec.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p02_recover_sec.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p03_recover_cfmsg.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p04_infer_web.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p05_infer_sec.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p06_infer_handler_commit.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p07_refine_web.ath": {
+  "antes": [
+   "E0011"
+  ],
+  "depois": [
+   "E0011"
+  ]
+ },
+ "p08_sample_web.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p09_sample_sec.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p10_div_web.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p11_div_sec.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p12_aninh_int_tratado.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p13_aninh_int_sem.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p14_chamada_no_tratador_int.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p15_return_tratador.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p15b_return_tratador_conf.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p15c_return_cf.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p15d_controle.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p16_endorsed.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ },
+ "p17_e_concat.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p18_cf_handler_pub.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p19_handler_pub_direto.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p20_await_secret_tool.ath": {
+  "antes": [],
+  "depois": [
+   "E0440"
+  ]
+ },
+ "p21_fp_aninh_ambos.ath": {
+  "antes": [],
+  "depois": [
+   "E0412"
+  ]
+ }
+}

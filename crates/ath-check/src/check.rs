@@ -267,6 +267,11 @@ pub struct Ctx<'m> {
     commit_ok: bool,
     /// Pilha de blocos `atomic` abertos; cada um guarda as chamadas compensáveis que contém.
     atomic_stack: Vec<Vec<Span>>,
+    /// 28/11: por `atomic` aberto, o encontro (integridade) e a junção (confidencialidade) dos
+    /// argumentos e do contexto de cada chamada de ferramenta no corpo. A falha de uma ferramenta,
+    /// e a mensagem dela, podem depender do que ela recebeu: é o que decide o tratador e o `e`.
+    /// (dado, contexto, confidencialidade): `dado` não inclui o `else` de `refine`, como `pc_data`.
+    fail_taint: Vec<(Label, Label, Conf)>,
     /// Dentro de `handle timeout_unknown`.
     in_handle: bool,
     /// Ao checar condições de controle, o resultado de uma ferramenta herda a integridade dos argumentos.
@@ -310,6 +315,7 @@ impl<'m> Ctx<'m> {
             in_requires: false,
             commit_ok: false,
             atomic_stack: Vec::new(),
+            fail_taint: Vec::new(),
             in_handle: false,
             taint_calls: false,
             anchored: HashMap::new(),
@@ -425,6 +431,18 @@ impl<'m> Ctx<'m> {
 
     /// Depois de um `if`/`match`/`for`, o contexto não volta acima do piso dos `return`
     /// condicionais já vistos neste handler.
+    /// 28/11: uma operação do corpo de um `atomic` aberto pode falhar conforme `lab`/`conf` (os
+    /// argumentos de uma ferramenta, a condição de um `await`, o divisor, a saída de um modelo); a
+    /// falha escolhe o tratador. Acumula no contexto de cada `atomic` aberto.
+    fn note_fail(&mut self, lab: Label, conf: Conf) {
+        let (fd, fp, fc) = (lab.meet(self.pc_data), lab.meet(self.pc), conf.join(self.pc_conf));
+        for f in &mut self.fail_taint {
+            f.0 = f.0.meet(fd);
+            f.1 = f.1.meet(fp);
+            f.2 = f.2.join(fc);
+        }
+    }
+
     fn apply_exit_floor(&mut self) {
         if self.exit_data < self.pc {
             self.pc = self.exit_data;
@@ -1837,6 +1855,8 @@ impl<'m> Ctx<'m> {
                     self.mismatch(cond.span, &Ty::Bool, &c.ty);
                 }
                 self.check_control(cond.span, &c, "a pós-condição de `atomic`");
+                // a pós-condição falsa falha o corpo e escolhe o tratador
+                self.note_fail(c.lab, c.conf);
                 LTy::trusted(Ty::Unit)
             }
             ExprKind::Reconcile { pending, els, .. } => {
@@ -2074,18 +2094,47 @@ impl<'m> Ctx<'m> {
         }
         self.check_control(recover.span, &r, "a sonda de recuperação de `atomic`");
         self.atomic_stack.push(Vec::new());
+        self.fail_taint.push((Label::Trusted, Label::Trusted, Conf::Public));
         let b = self.block(body);
+        let (mut fd, mut fl, mut fc) = self.fail_taint.pop().unwrap_or((Label::Trusted, Label::Trusted, Conf::Public));
+        // a sonda de recuperação também escolhe o tratador (falsa ou com erro, `on compensation_failed`)
+        // e entra na mensagem `cf`
+        fd = fd.meet(r.lab.meet(self.pc_data));
+        fl = fl.meet(r.lab.meet(self.pc));
+        fc = fc.join(r.conf).join(self.pc_conf);
         let compensable = self.atomic_stack.pop().unwrap_or_default();
         let mut out = b;
+        let handled = on_failure.is_some() || on_cf.is_some();
         for (bind, blk) in on_failure.into_iter().chain(on_cf) {
-            self.scopes.push(vec![(bind.name.clone(), LTy::trusted(Ty::Text))]);
+            // **28/11.** `e`/`cf` é a mensagem do provedor (`código mensagem`): texto de fora,
+            // Untrusted, e com a confidencialidade dos argumentos das chamadas do corpo. O tratador
+            // só roda se uma delas falhou: o contexto dele depende delas, como um ramo.
+            let mut ev = LTy::trusted(Ty::Text);
+            ev.lab = Label::Untrusted;
+            ev.conf = fc;
+            ev.origin = vec![format!("`{}`: mensagem de falha do provedor", bind.name)];
+            let saved = (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span, self.pc_data);
+            self.pc_data = self.pc_data.meet(fd);
+            if fl < self.pc {
+                self.pc = fl;
+                self.pc_span = Some(e.span);
+            }
+            if fc > self.pc_conf {
+                self.pc_conf = fc;
+                self.pc_conf_span = Some(e.span);
+            }
+            self.scopes.push(vec![(bind.name.clone(), ev)]);
             let h = self.block(blk);
             self.scopes.pop();
+            (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span, self.pc_data) = saved;
             match unify(&out.ty, &h.ty) {
                 Some(ty) => {
+                    // o valor é o do corpo ou o de um tratador: as duas dimensões dos dois
                     let mut o = LTy::trusted(ty);
                     o.meet_from(&out);
                     o.meet_from(&h);
+                    o.join_conf_from(&out);
+                    o.join_conf_from(&h);
                     out = o;
                 }
                 None => self.push(Diag::new(
@@ -2096,6 +2145,17 @@ impl<'m> Ctx<'m> {
                     format!("`{}` vs `{}`", out.ty.show(), h.ty.show()),
                 )),
             }
+        }
+        // um `return` num tratador só acontece se o corpo falhou: o que vem depois do `atomic`
+        // depende disso, como depois de `if dado { return … }`
+        self.apply_exit_floor();
+        if handled {
+            // qual dos dois valores sai depende de alguma chamada do corpo ter falhado
+            if fl < out.lab {
+                out.lab = fl;
+                out.origin.push("falha de ferramenta no corpo de `atomic`".into());
+            }
+            out.conf = out.conf.join(fc);
         }
         if let Some(&first) = compensable.first() {
             self.use_effect("CompensationFailed", first);
@@ -2628,6 +2688,9 @@ impl<'m> Ctx<'m> {
                     Ty::Draft(inner, ispan) => {
                         self.facts.draft_src.insert(e.span, ispan);
                         self.use_effect("Infer", e.span);
+                        // a saída do modelo fora do tipo falha o corpo de um `atomic`: depende do
+                        // modelo (não confiável) e do que o prompt levou
+                        self.note_fail(Label::Untrusted, conf);
                         LTy::declared(*inner, lab, refn, origin).with_conf(conf).with_step("sample(…)")
                     }
                     Ty::Never => LTy::never(),
@@ -2902,6 +2965,8 @@ impl<'m> Ctx<'m> {
         for eff in &tool.effects {
             self.use_effect(&eff.name, e.span);
         }
+        // a falha desta chamada depende dos argumentos e de o ramo ter chegado até ela
+        self.note_fail(taint.lab, taint.conf);
         let (rt, rl) = self.resolve(&tool.ret);
         let lab = rl.unwrap_or(Label::Trusted);
         let mut origin = Vec::new();
@@ -2909,14 +2974,26 @@ impl<'m> Ctx<'m> {
             origin.push(format!("{}(…) devolve ^ {}", callee.name, lab.name()));
         }
         let refn = self.refn_of(&tool.ret);
-        let mut out = LTy::declared(rt, lab, refn, origin).with_conf(self.conf_of(&tool.ret).unwrap_or(Conf::Public));
-        if self.taint_calls {
-            // Numa condição de controle, o que a ferramenta observa é escolhido pelos argumentos.
-            if taint.lab < out.lab {
-                out.lab = taint.lab;
-                out.origin = taint.origin;
-                out.origin.push(format!("{}(…)", callee.name));
-            }
+        let rc = self.conf_of(&tool.ret);
+        let mut out = LTy::declared(rt, lab, refn, origin).with_conf(rc.unwrap_or(Conf::Public));
+        // **O retorno herda os argumentos (28/11).** Um retorno sem rótulo não é uma asserção sobre
+        // o resultado: ele pode depender do que a ferramenta recebeu (eco, tradução, resumo). Então
+        // a integridade desce ao menor rótulo dos argumentos e a confidencialidade sobe ao maior,
+        // cada dimensão separadamente. Um rótulo explícito no retorno (`^ Trusted`, `^ Public`…) é a
+        // asserção do programador e vale como declarado; numa condição de controle (`await`,
+        // `recover`), o que a ferramenta observa é escolhido pelos argumentos, e eles entram mesmo
+        // com rótulo explícito, como antes. Sem argumento (fora a capacidade), nada muda: o rótulo
+        // vem da declaração.
+        if (self.taint_calls || rl.is_none()) && taint.lab < out.lab {
+            out.lab = taint.lab;
+            out.origin = taint.origin;
+            out.origin.push(if self.taint_calls {
+                format!("{}(…)", callee.name)
+            } else {
+                format!("{}(…), retorno sem rótulo: herda os argumentos", callee.name)
+            });
+        }
+        if self.taint_calls || rc.is_none() {
             out.conf = out.conf.join(taint.conf);
         }
         out
@@ -3017,6 +3094,10 @@ impl<'m> Ctx<'m> {
         out.meet_from(&rt);
         out.join_conf_from(&lt);
         out.join_conf_from(&rt);
+        if op == BinOp::Div {
+            // a divisão por zero falha o corpo de um `atomic` conforme o divisor
+            self.note_fail(rt.lab, rt.conf);
+        }
         if matches!(op, BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div) {
             out.refn = int_arith(op, lt.refn, rt.refn);
             if out.refn.is_none() {
@@ -3301,6 +3382,7 @@ impl<'m> Ctx<'m> {
         }
         let mut tok_in: u64 = 8;
         let mut bounded = true;
+        let mut fconf = self.pc_conf;
         for (k, v) in fields {
             let quoted = matches!(v.kind, ExprKind::Quote(_));
             let t = self.expr(v);
@@ -3360,7 +3442,11 @@ impl<'m> Ctx<'m> {
             };
             tok_in += 4 + ft;
             acc.meet_from(&t);
+            fconf = fconf.join(t.conf);
         }
+        // a chamada ao provedor do modelo pode falhar conforme o prompt: no corpo de um `atomic`,
+        // isso escolhe o tratador
+        self.note_fail(acc.lab, fconf);
         self.use_effect("Infer", e.span);
         let p = |k: &str| md.prop(k).unwrap_or(0.0);
         // Teto de saída derivado do tipo: bytes da codificação canônica (todo token cobre ≥ 1 byte).
