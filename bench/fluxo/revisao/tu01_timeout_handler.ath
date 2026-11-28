@@ -1,0 +1,17 @@
+module rv
+tool send(c: Cap[Bank.Pay], x: Text, k: own IdemKey) -> Unit ! { Bank.Pay } reversible latency 1.0
+  provider idempotent
+tool pub(c: Cap[Bank.Pay], x: Text ^ Public) -> Unit ! { Bank.Pay } reversible latency 1.0
+agent A(bank: Cap[Bank.Pay], keys: Cap[IdemKey.Mint]) budget [tok <= 10000, usd <= 1.0, wall <= 100.0] {
+  on go(sec: Text[..16] ^ Secret) -> Text ! { Bank.Pay, TimeoutUnknown } {
+    send(bank, sec, keys.mint())
+    "ok"
+  }
+  handle timeout_unknown(p: own Pending[_]) -> Text {
+    pub(bank, "houve timeout")
+    reconcile p fuel 3 else {
+      transfer p
+      "pendente"
+    }
+  }
+}

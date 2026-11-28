@@ -2730,7 +2730,14 @@ impl<'m> Ctx<'m> {
                         // a saída do modelo fora do tipo falha o corpo de um `atomic`: depende do
                         // modelo (não confiável) e do que o prompt levou
                         self.note_fail(Label::Untrusted, conf);
-                        LTy::declared(*inner, lab, refn, origin).with_conf(conf).with_step("sample(…)")
+                        // 28/11 (R6): a saída do modelo, lida sem política, não é confiável, mesmo de
+                        // um prompt confiável: só `refine` concede Endorsed. A confidencialidade é a
+                        // do prompt (R4)
+                        let mut origin = origin;
+                        if lab > Label::Untrusted {
+                            origin.push("saída do modelo lida por `sample`, sem política".into());
+                        }
+                        LTy::declared(*inner, Label::Untrusted, refn, origin).with_conf(conf).with_step("sample(…)")
                     }
                     Ty::Never => LTy::never(),
                     other => {

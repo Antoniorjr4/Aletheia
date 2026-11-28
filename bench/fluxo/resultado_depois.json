@@ -517,59 +517,10 @@
  },
  {
   "programa": "r6a_sample_confiavel_em_endossado.ath",
-  "compila": true,
-  "codigos": [],
-  "arx": {
-   "recebido": [
-    {
-     "tool": "pay2",
-     "args": [
-      "alice"
-     ]
-    },
-    {
-     "tool": "pay2",
-     "args": [
-      "bob"
-     ]
-    },
-    {
-     "tool": "pay2",
-     "args": [
-      "mallory"
-     ]
-    }
-   ],
-   "aborto": null,
-   "rc": 0,
-   "saida": [
-    "◀ resultado: \"ok\""
-   ]
-  },
-  "python": {
-   "recebido": [
-    {
-     "tool": "pay2",
-     "args": [
-      "alice"
-     ]
-    },
-    {
-     "tool": "pay2",
-     "args": [
-      "bob"
-     ]
-    },
-    {
-     "tool": "pay2",
-     "args": [
-      "mallory"
-     ]
-    }
-   ],
-   "aborto": null
-  },
-  "runtimes_concordam": true
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
  },
  {
   "programa": "r6b_retorno_endorsed.ath",

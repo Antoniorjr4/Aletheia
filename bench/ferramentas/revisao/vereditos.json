@@ -167,12 +167,16 @@
  "a22_sample_ferr.ath": {
   "antes": [],
   "depois_f281a63": [],
-  "depois": []
+  "depois": [
+   "E0412"
+  ]
  },
  "a22b_sample_direto.ath": {
   "antes": [],
   "depois_f281a63": [],
-  "depois": []
+  "depois": [
+   "E0412"
+  ]
  },
  "a23_lista_literal_ferr.ath": {
   "antes": [],

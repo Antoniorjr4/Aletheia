@@ -356,6 +356,17 @@ lista literal e `infer`/`refine` sem juntar a confidencialidade, e o estado do m
 ferramenta sem argumento. E0412, D15 e E0440 continuam não estabelecidas como um todo. Sem gasto,
 sem merge.
 
+**28/11 — R1–R4 e R6 corrigidos; revisão adversarial acha cinco classes novas; implementação interrompida** ([bench/fluxo/RELATORIO.md](../bench/fluxo/RELATORIO.md)).
+`&&`/`||` e quantificadores rodam o operando dependente sob o contexto que o decide; listas
+literais, `infer`, `refine` e `keeping` guardam a confidencialidade; `sample` devolve `Untrusted`;
+retorno `^ Endorsed` recusado (E0416). 26 reproduções que f281a63 aceitava são recusadas; 12
+controles preservados; no corpus só sondas mudam, todas para recusa. A revisão adversarial achou 25
+programas aceitos que violam E0412/D15/E0440 por saídas abruptas (ordem de avaliação na chamada,
+`return` entre iterações, `atomic`, piso depois de `refine`, `timeout_unknown`), da mesma causa: a
+dependência de controle tratada construção por construção. Pela decisão do lote, parei e apresentei
+o impedimento. `^ Trusted`/`^ Public` explícitos continuam asserções; tratá-los como teto não muda o
+corpus, mas redefine a autoridade da declaração: decisão separada. Sem gasto, sem merge.
+
 ## Parecer do checkpoint (01/12/2026), escrito em 26/11
 
 Resultados medidos, todos mantidos, os contrários inclusive:
