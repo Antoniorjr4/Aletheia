@@ -744,6 +744,16 @@ impl TypeExpr {
         }
     }
 
+    /// O rótulo de integridade declarado no topo, sob `own` e sob um rótulo de confidencialidade
+    /// (`Text ^ Trusted ^ Internal`, `own Text ^ Trusted`).
+    pub fn top_label(&self) -> Option<Label> {
+        match self {
+            TypeExpr::Labeled(_, l, _) => Some(*l),
+            TypeExpr::ConfLabeled(inner, ..) | TypeExpr::Own(inner, _) => inner.top_label(),
+            _ => None,
+        }
+    }
+
     /// O tipo foi declarado com posse linear (`own T`)?
     pub fn is_own(&self) -> bool {
         match self {

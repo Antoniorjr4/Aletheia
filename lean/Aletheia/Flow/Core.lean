@@ -402,7 +402,9 @@ def occ (κ : L) (td : Tool) (ls : List L) : L := if td.req then κ ⋓ L.joins 
 def siteOk (κ : L) (td : Tool) (ls : List L) : Bool :=
   (if td.irrev || td.ps.any (fun p => p.ri.isSome) then decide ((occ κ td ls).a ≤ 1) else true) &&
   ((td.ps.zip ls).all fun (p, l) =>
-    (match p.ri with | some r => decide (l.a ≤ r ∧ l.a ≤ 1) | none => true) &&
+    -- o argumento e a ocorrência da chamada no nível exigido (`^ Trusted` também contra um ramo
+    -- decidido por dado Endorsed; revisão da E3, M1)
+    (match p.ri with | some r => decide (l.a ≤ r ∧ l.a ≤ 1 ∧ (occ κ td ls).a ≤ r) | none => true) &&
       decide (max l.b (occ κ td ls).b ≤ p.rc)) &&
   decide (td.ps.length = ls.length)
 

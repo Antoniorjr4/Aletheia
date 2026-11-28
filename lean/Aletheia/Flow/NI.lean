@@ -366,7 +366,12 @@ theorem proj_call_eq {O P t td κ ls vs₁ vs₂} (ht : P.tool t = some td) (hok
   simp only [siteOk, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hok
   simp only [proj, ht]
   rw [seen_eq (k := occ κ td ls) (fun q hq => by
-    have := hok.1.2 q hq; simp only [Bool.and_eq_true, decide_eq_true_eq] at this; exact this) hr]
+    have := hok.1.2 q hq; simp only [Bool.and_eq_true, decide_eq_true_eq] at this
+    refine ⟨?_, this.2⟩
+    have h1 := this.1
+    cases hri : q.1.ri with
+    | none => rfl
+    | some r => rw [hri] at h1; simp only [decide_eq_true_eq] at h1 ⊢; omega) hr]
 
 theorem Agree.leaf {O P capt r} {r₁ r₂ : R} (h : RelR O r.l r.x r₁ r₂) :
     Agree O P capt r ⟨r₁, [], []⟩ ⟨r₂, [], []⟩ := .inl ⟨rfl, fun _ => rfl, fun _ => rfl, h⟩

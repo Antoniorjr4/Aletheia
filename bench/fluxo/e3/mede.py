@@ -62,8 +62,8 @@ def main() -> int:
         flow = [{"handler": m["h"], "estado": m["st"], "motivo": m["why"]} for m in FLOW.finditer(text)]
         rows.append({"programa": p, "conjunto": conjunto(p), "compila": r.returncode == 0, "codigos": codes, "fluxo": flow})
     with open(a.out, "w", encoding="utf-8") as f:
-        json.dump(rows, f, ensure_ascii=False, indent=1)
-        f.write("\n")
+        # um programa por linha: diffs legíveis entre medições
+        f.write("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n]\n")
     ok = sum(r["compila"] for r in rows)
     print(f"{len(rows)} programas, {ok} compilam", file=sys.stderr)
     return 0

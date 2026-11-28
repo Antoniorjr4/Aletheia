@@ -50,7 +50,10 @@ def siteWhy (κ : L) (td : Tool) (ls : List L) : Option (String × String × Opt
       | [] => none
       | (p, l) :: rest =>
         let iok := match p.ri with | some r => decide (l.a ≤ r ∧ l.a ≤ 1) | none => true
+        let ook := match p.ri with | some r => decide (oc.a ≤ r) | none => true
         if !iok then some ("E0412", "argumento abaixo da integridade exigida pelo parâmetro", some i)
+        else if !ook then
+          some ("E0412", "chamada decidida por dado abaixo da integridade exigida pelo parâmetro", some i)
         else if !decide (max l.b oc.b ≤ p.rc) then
           some ("E0440",
             if decide (l.b ≤ p.rc) then "canal decidido por dado confidencial acima do nível do parâmetro"
