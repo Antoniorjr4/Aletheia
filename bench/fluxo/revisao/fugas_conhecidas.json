@@ -1,0 +1,127 @@
+{
+ "c04_d15_blockarg.ath": {
+  "classe": "ordem de avaliação na chamada",
+  "garantia": "D15",
+  "descricao": "um `return` num argumento decide se `commit` acontece; a ocorrência é conferida antes dos argumentos"
+ },
+ "c05_e0440_laterarg.ath": {
+  "classe": "ordem de avaliação na chamada",
+  "garantia": "E0440",
+  "descricao": "`return` condicionado a segredo num argumento posterior decide a chamada a `pub2`"
+ },
+ "c06_e0412_laterarg.ath": {
+  "classe": "ordem de avaliação na chamada",
+  "garantia": "E0412",
+  "descricao": "idem, com dado não confiável e parâmetro `^ Endorsed`"
+ },
+ "q08_for_loopcarried_return_d15.ath": {
+  "classe": "dependência entre iterações por `return`",
+  "garantia": "D15",
+  "descricao": "`for`: a iteração seguinte só roda se a anterior não saiu por `return` (anterior ao ciclo)"
+ },
+ "q09_any_loopcarried_return_d15.ath": {
+  "classe": "dependência entre iterações por `return`",
+  "garantia": "D15",
+  "descricao": "idem em `any`"
+ },
+ "q10_for_loopcarried_return_e0440.ath": {
+  "classe": "dependência entre iterações por `return`",
+  "garantia": "E0440",
+  "descricao": "idem com segredo"
+ },
+ "x_c07.ath": {
+  "classe": "`atomic`: continuação do corpo",
+  "garantia": "E0440",
+  "descricao": "o resto do corpo depois de uma operação que pode falhar é o outro ramo da falha; só o tratador era rebaixado"
+ },
+ "x_c08.ath": {
+  "classe": "`atomic`: continuação do corpo",
+  "garantia": "E0412",
+  "descricao": "idem"
+ },
+ "c07_atomic_body_cont_e0440.ath": {
+  "classe": "`atomic`: continuação do corpo",
+  "garantia": "E0440",
+  "descricao": "idem"
+ },
+ "c08_atomic_body_cont_e0412.ath": {
+  "classe": "`atomic`: continuação do corpo",
+  "garantia": "E0412",
+  "descricao": "idem"
+ },
+ "a05_await_secret_continuation.ath": {
+  "classe": "`atomic`: continuação do corpo",
+  "garantia": "E0440",
+  "descricao": "depois de `await sec == …`"
+ },
+ "a06_div_untrusted_continuation.ath": {
+  "classe": "`atomic`: continuação do corpo",
+  "garantia": "E0412",
+  "descricao": "depois de uma divisão por dado não confiável"
+ },
+ "x_a01.ath": {
+  "classe": "`atomic`: sonda avaliada depois da falha",
+  "garantia": "E0440",
+  "descricao": "a sonda `recover` só roda nos runtimes depois que o corpo falhou; o checker a confere antes, no contexto externo"
+ },
+ "x_a02.ath": {
+  "classe": "`atomic`: sonda avaliada depois da falha",
+  "garantia": "E0412",
+  "descricao": "idem"
+ },
+ "a01_recover_probe_after_failure_e0440.ath": {
+  "classe": "`atomic`: sonda avaliada depois da falha",
+  "garantia": "E0440",
+  "descricao": "idem"
+ },
+ "a02_recover_probe_after_failure_e0412.ath": {
+  "classe": "`atomic`: sonda avaliada depois da falha",
+  "garantia": "E0412",
+  "descricao": "idem"
+ },
+ "a03_refine_in_atomic_infer_outside.ath": {
+  "classe": "`atomic`: `refine` no corpo",
+  "garantia": "E0440",
+  "descricao": "o provedor é chamado por `refine`/`sample`; `refine` não acumula a falha"
+ },
+ "a04_refine_in_atomic_untrusted.ath": {
+  "classe": "`atomic`: `refine` no corpo",
+  "garantia": "E0412",
+  "descricao": "idem"
+ },
+ "c10_refine_else_return_sec.ath": {
+  "classe": "piso de saída depois de `refine`",
+  "garantia": "E0440",
+  "descricao": "`return` no `else` de um rascunho secreto; o código depois do `refine` não é rebaixado"
+ },
+ "c10b_keeping.ath": {
+  "classe": "piso de saída depois de `refine`",
+  "garantia": "E0440",
+  "descricao": "idem com `keeping … as`"
+ },
+ "tu01_timeout_handler.ath": {
+  "classe": "`handle timeout_unknown`",
+  "garantia": "E0440",
+  "descricao": "o tratador roda conforme o desfecho de uma chamada com argumento secreto (não executado)"
+ },
+ "w01_world_state.ath": {
+  "classe": "estado do mundo (limite já registrado)",
+  "garantia": "E0412",
+  "descricao": "`put(web)` e depois `pay2(get())`"
+ },
+ "w02_world_state_sec.ath": {
+  "classe": "estado do mundo (limite já registrado)",
+  "garantia": "E0440",
+  "descricao": "idem com segredo"
+ },
+ "c09_refine_else_return_e0412.ath": {
+  "classe": "ressalva de desenho (R5)",
+  "garantia": "E0412 por contexto",
+  "descricao": "`return` no `else` de `refine` e depois `pay2`: o piso de saída usa `pc_data`, que `refine` não rebaixa, também para `pc`"
+ },
+ "a07_nohandler_after_d15.ath": {
+  "classe": "canal de terminação (excluído)",
+  "garantia": "D15",
+  "descricao": "`atomic` sem tratador: a falha encerra o handler; o efeito seguinte só roda se não falhou"
+ }
+}

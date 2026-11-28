@@ -6,7 +6,9 @@
 //! também sob o do próprio valor (curto-circuito). R3: a lista literal junta a confidencialidade
 //! dos itens. R4: `infer` junta a confidencialidade do prompt; `refine` endossa a integridade sem
 //! desclassificar; o `else` e os recusados (`keeping … as`) guardam a confidencialidade. R6: um
-//! retorno de ferramenta `^ Endorsed` é recusado (E0416). Execuções nos dois runtimes em
+//! retorno de ferramenta `^ Endorsed` é recusado (E0416), e `sample` devolve dado `Untrusted` (só
+//! `refine` concede Endorsed). Os retornos `^ Trusted`/`^ Public` explícitos continuam asserções não
+//! conferidas (r6c, r6d: limitação registrada). Execuções nos dois runtimes em
 //! `bench/fluxo/resultado_antes.json` e `resultado_depois.json`.
 
 use athc::compile;
@@ -54,7 +56,7 @@ fn cada_reproducao_falhava_antes_e_e_recusada_depois() {
     let mut n = 0;
     for (f, v) in vereditos() {
         assert_eq!(codigos(&f), v["depois"], "{f}");
-        let controle = f.contains("_ok") || f.starts_with("r6a") || f.starts_with("r6c") || f.starts_with("r6d");
+        let controle = f.contains("_ok") || f.starts_with("r6c") || f.starts_with("r6d");
         if controle {
             // controles legítimos e declarações explícitas auditadas: aceitos antes e depois
             assert!(v["antes"].is_empty() && v["depois"].is_empty(), "{f}: {v:?}");
@@ -66,7 +68,7 @@ fn cada_reproducao_falhava_antes_e_e_recusada_depois() {
             assert!(!v["depois"].is_empty(), "{f}: aceita depois do reparo");
         }
     }
-    assert_eq!(n, 25, "{n} reproduções");
+    assert_eq!(n, 26, "{n} reproduções");
 }
 
 #[test]
@@ -82,4 +84,35 @@ fn cada_lacuna_e_recusada_pela_garantia_certa() {
         assert_eq!(codigos(&n), vec!["E0440"], "{n}");
     }
     assert_eq!(codigos("r6b_retorno_endorsed.ath"), vec!["E0416"]);
+    // a saída do modelo lida por `sample` não é confiável, mesmo de prompt confiável
+    assert_eq!(codigos("r6a_sample_confiavel_em_endossado.ath"), vec!["E0412"]);
+}
+
+/// A revisão adversarial de 96daf4b (`bench/fluxo/revisao`): o veredito de cada sonda, e as fugas
+/// conhecidas, **não corrigidas** (`fugas_conhecidas.json`): programas aceitos que violam E0412, D15
+/// ou E0440. A implementação foi interrompida (bench/fluxo/RELATORIO.md, seção 7): cada rodada de
+/// revisão achou uma classe nova de saída abrupta não modelada. Se uma mudança passar a recusar uma
+/// fuga, o teste falha para que o registro seja atualizado.
+#[test]
+fn a_revisao_adversarial_e_as_fugas_conhecidas_estao_registradas() {
+    let base = dir().join("revisao");
+    let v: BTreeMap<String, BTreeMap<String, Vec<String>>> =
+        serde_json::from_str(&std::fs::read_to_string(base.join("vereditos.json")).unwrap()).unwrap();
+    for (f, e) in &v {
+        let mut c: Vec<String> = compile(&std::fs::read_to_string(base.join(f)).unwrap())
+            .err()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|d| d.code)
+            .collect();
+        c.sort();
+        c.dedup();
+        assert_eq!(c, e["depois"], "{f}");
+    }
+    let fugas: BTreeMap<String, serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(base.join("fugas_conhecidas.json")).unwrap()).unwrap();
+    assert_eq!(fugas.len(), 25);
+    for f in fugas.keys() {
+        assert!(v[f]["depois"].is_empty(), "{f}: deixou de ser aceita; atualize o registro");
+    }
 }

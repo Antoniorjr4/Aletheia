@@ -157,19 +157,25 @@ corrigido.
   dois runtimes (o `commit` é consumido pela chamada interna), embora o compilador aceite a forma.
   Falha fechada; registrado.
 
-## 7. Defeitos de outra natureza, achados pela revisão e não corrigidos
+## 7. Defeitos de outra natureza: R1–R4 corrigidos em 28/11
 
-Violam as mesmas garantias por outras construções, não pelo resultado de ferramenta. Reproduções em
-[revisao/](revisao/) (vereditos em `revisao/vereditos.json`, conferidos em teste). Não foram
-corrigidos: o lote autorizou o defeito do retorno de ferramenta; cada um pede autorização própria.
+Achados pela revisão e corrigidos no lote "fechamento das lacunas" (commit 96daf4b e seguinte), com
+reproduções que o compilador f281a63 aceitava em [../fluxo/](../fluxo/) (relatório em
+[../fluxo/RELATORIO.md](../fluxo/RELATORIO.md)):
 
-| | construção | garantia | reprodução | menor correção indicada |
-| --- | --- | --- | --- | --- |
-| R1 | `&&`/`\|\|`: o lado direito não roda sob o contexto rebaixado pelo esquerdo, e os runtimes avaliam em curto-circuito | D15, E0440 | c01, c01b, c02, c02b (executadas: `pay` só quando `web = "sim"`) | avaliar o operando direito com `pc`, `pc_data`, `pc_conf` rebaixados pelo esquerdo, como em `if` |
-| R2 | quantificador fora de política: o corpo rebaixa `pc` mas não `pc_data` | D15 | c03, c03c (executadas: `wipe` conta os elementos que satisfazem) | rebaixar `pc_data` pelo rótulo da lista, ou proibir efeito no corpo do quantificador |
-| R3 | lista literal não junta a confidencialidade dos itens | E0440 | b01, b01b (executadas: `pub(s3gr3do)`) | juntar a confidencialidade em `list_lit` |
-| R4 | `infer` não junta a confidencialidade dos campos do prompt, e `refine`/`keeping … as fora` a zeram | E0440 | b08, b08b, b08c, b11 (só estático: o modelo roteirizado não copia o segredo) | juntar em `infer`; levar a confidencialidade do rascunho ao resultado e a `fora` |
-| R5 | o `else` de `refine` não rebaixa `pc_data` | D15 | c04 | **por desenho** (o veredito de uma política auditada); registrado como questão |
-| R6 | `sample(d)` de um prompt todo confiável sai `Trusted` e vai a `^ Endorsed` sem política | ajuda da E0412 | revisão a22b | por desenho atual; contradiz o texto "só a política concede Endorsed" |
+| | construção | garantia | estado |
+| --- | --- | --- | --- |
+| R1 | `&&`/`\|\|`: o lado direito não rodava sob o contexto do esquerdo | D15, E0440 | corrigido |
+| R2 | quantificador fora de política: o corpo não rebaixava `pc_data`, nem o contexto pelo próprio valor (curto-circuito) | D15, E0440 | corrigido |
+| R3 | lista literal sem juntar a confidencialidade dos itens | E0440 | corrigido |
+| R4 | `infer` sem juntar a confidencialidade do prompt; `refine`/`keeping … as` a zeravam | E0440 | corrigido |
+| R5 | o `else` de `refine` não rebaixa `pc_data` | D15 | **por desenho** (veredito de política auditada); a confidencialidade do `else` passou a subir (R4) |
+| R6 | `sample(d)` de um prompt confiável saía `Trusted` e chegava a `^ Endorsed` sem política | "só a política concede Endorsed" | corrigido: `sample` devolve `Untrusted` |
 
-O R5 e o R6 não são violação das três garantias como escritas; os outros são.
+A revisão adversarial desse lote achou cinco classes novas de violação (ordem de avaliação na
+chamada, `return` entre iterações, continuação e sonda de `atomic`, piso depois de `refine`,
+`timeout_unknown`), e a implementação foi interrompida: ver [../fluxo/RELATORIO.md](../fluxo/RELATORIO.md),
+seções 6 e 7.
+
+Seção 4 (declarações explícitas), atualizada: `-> T ^ Endorsed` passou a ser recusado (E0416);
+`^ Trusted` e `^ Public` continuam asserções não conferidas.

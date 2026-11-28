@@ -201,7 +201,9 @@
  },
  "r6a_sample_confiavel_em_endossado.ath": {
   "antes": [],
-  "depois": []
+  "depois": [
+   "E0412"
+  ]
  },
  "r6b_retorno_endorsed.ath": {
   "antes": [],
