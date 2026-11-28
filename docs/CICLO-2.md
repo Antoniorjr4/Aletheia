@@ -68,6 +68,7 @@ auditoria.
 | estado do mundo | o oráculo de cada ferramenta é uma função dos argumentos; o que o programa escreveu no mundo não alimenta leituras posteriores |
 | rótulos explícitos de retorno (`^ Trusted`, `^ Public`, `^ Internal`) | o oráculo respeita a declaração: o resultado só depende dos argumentos de nível compatível com ela. A decisão de `DECISAO-ROTULOS.md` continua pendente; com o teto, esta hipótese deixa de ser necessária |
 | oráculos | ferramentas, modelo, provedor e políticas são funções arbitrárias, as mesmas nas duas execuções; a fotografia `s` é a mesma nas duas |
+| retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
 
 ## 5. O que continua sem prova, e como será conferido
@@ -80,6 +81,12 @@ três ficam escritas no resultado:
 | serializador Rust → termo de F | escrito em Rust, fora do Lean | a semântica de F é executável (`ath-flow run`): o mesmo termo serializado roda no Lean, no ARX e no Python, e os três precisam produzir a mesma sequência observável, sobre o corpus e sobre programas gerados |
 | semântica de F × ARX e Python | os runtimes não estão em Lean | o mesmo teste diferencial, com oráculos adversariais nos hosts de teste |
 | leitor de JSON no `ath-flow` | código Lean executável, não verificado | pequeno; testes de ida e volta |
+
+Os oráculos do modelo e da política são indexados pelo **sítio**: a tradução põe a posição do
+`infer` e do `refine` no nome do modelo e da política, porque no ARX o prompt e o veredito dependem
+do texto do programa naquele ponto (`quote`, cabeçalhos, obrigações levantadas). O número de
+sondagens `polls` é um só para todos os `await` do termo; no ARX depende do `within` de cada um.
+A correspondência (E4) precisa tratar os dois (revisão da E3, B2).
 
 **Testes não estabelecem solidez.** Zero discordâncias nessas conferências não prova que a
 correspondência vale para todo programa. O resultado vai dizer exatamente isto: o teorema vale
@@ -183,6 +190,26 @@ Registrados em 28/11/2026, durante a etapa E3:
     localização e o veredito continua o de `chk`. A explicação (origem do dado, ramo) é copiada do
     checker anterior quando ele apontou o mesmo sítio com o mesmo código: só texto.
 
+14. **`^ Trusted` também contra o contexto (`chk`, revisão da E3, M1).** O `siteOk` exigia só
+    `occ.a ≤ 1` para a ocorrência. Num parâmetro `^ Trusted`, o argumento tinha de ser Trusted, mas a
+    chamada podia acontecer num ramo decidido por dado Endorsed, e o checker anterior recusava isso.
+    O `siteOk` passou a exigir `occ.a ≤ r` para todo parâmetro com exigência `r`. **Mais estrito**; um
+    lema (`proj_call_eq`) recebeu três linhas para derivar a forma antiga. O teorema continua protegendo
+    `⊒ Endorsed`; o nível Trusted fica imposto pelo `chk`, não demonstrado.
+15. **Rótulos aninhados (tradução, revisão da E3, A2).** O checker anterior só lê o rótulo do topo do
+    tipo; um `^ Secret` dentro de `List[…]` ou num campo de tipo algébrico era aceito e descartado. A
+    tradução lê todos os rótulos escritos no tipo (inclusive nos campos dos tipos declarados): na
+    entrada e no retorno, o menos confiável e o mais secreto; no parâmetro de ferramenta, a exigência
+    mais forte e o canal mais baixo. Mais estrito; nenhum dos 703 programas anteriores mudou.
+16. **Parâmetros com o mesmo nome (tradução, revisão da E3, A1).** No ARX vale a última ligação; o
+    contexto do termo passou a ser montado na ordem inversa. Era uma regressão da E3.
+17. **No ARX e no emissor Python, `^ Trusted` sob `own` ou `^ Internal` exige a assinatura** da
+    autoridade declarada (revisão da E3, M2; antes só o rótulo no topo exigia). Mudança de runtime,
+    fora do fluxo; os testes diferenciais continuam iguais nos dois runtimes.
+18. **Tradução e ponte, revisão da E3, B1 e B3.** O escrutínio de `match` vai para um temporário (um
+    bind com o nome dele mudava a origem dos seguintes). O termo é escrito num diretório próprio do
+    processo, com `create_new`: outro processo não troca o termo nem desvia a escrita por symlink.
+
 ### Revisão independente da E1 (28/11, sobre 5d3aa5c)
 
 | achado | gravidade | tratamento |
@@ -203,7 +230,7 @@ Registrados em 28/11/2026, durante a etapa E3:
 | --- | --- |
 | E1 | **provada** depois da revisão: `Aletheia.Flow.flow_integrity` e `flow_confidentiality` (`lean/Aletheia/Flow/NI.lean`), sem `sorry`, axiomas auditados. Refeita na E3 com o desvio 9. Uma revisão independente; o critério 6 pede duas seguidas sem classe nova |
 | E2 | não iniciada: chamadas com chave, `mint`, `timeout_unknown`, `reconcile`, `transfer` e `s.authorizes` ficam fora de F |
-| E3 | **feita** (seção 11): o `athc` decide E0412, D15 e E0440 pelo `ath-flow` em todo handler de F; corpus antes e depois versionado. Sem revisão independente ainda |
+| E3 | **feita** (seção 11): o `athc` decide E0412, D15 e E0440 pelo `ath-flow` em todo handler de F; corpus antes e depois versionado. Uma revisão independente (seção 12): 2 achados ALTA, 3 MÉDIA e 3 BAIXA, todos corrigidos ou declarados; a revisão do conserto ainda não foi feita |
 | E4 | não iniciada: a correspondência entre o modelo e o ARX não foi testada |
 | E5 | não iniciada |
 
@@ -222,11 +249,11 @@ código em Rust decide fluxo. O `athc check` diz, por handler, `fluxo certificad
 código da garantia que violavam; tu01 usa chamada com chave, fica fora de F e sai como não
 certificada (`crates/athc/tests/ciclo2_e3.rs`).
 
-**Critério 4, corpus do repositório** (`bench/fluxo/e3/`, `mede.py`; todo `.ath` versionado, 703):
+**Critério 4, corpus do repositório** (`bench/fluxo/e3/`, `mede.py`; todo `.ath` versionado, 710, inclusive as 7 sondas da revisão):
 
 | conjunto | programas | compilam antes | compilam depois | handlers aceitos certificados |
 | --- | --- | --- | --- | --- |
-| P0, casos conhecidos | 519 | 313 | 294 | 293 de 294 |
+| P0, casos conhecidos | 526 | 317 | 296 | 296 de 297 |
 | P2, corpus real | 184 | 74 | 74 | 59 de 73 |
 
 - **P2 não mudou de veredito em nenhum programa.** Dos 74 que compilam, 59 têm todo handler
@@ -267,3 +294,28 @@ ainda (E4). Testes não estabelecem solidez; zero discordância na E4 também n�
 
 Até a E4, a afirmação correta é: num handler certificado, o teorema vale para o termo de F que o
 `athc` entregou ao `ath-flow`.
+
+## 12. Revisão independente da E3 (28/11, sobre eb5e1b3)
+
+Relatório em `bench/fluxo/e3/revisao/RELATORIO.md`, com as sondas ao lado. Os vereditos dele são do
+binário de eb5e1b3.
+
+| achado | gravidade | origem | tratamento |
+| --- | --- | --- | --- |
+| A1: parâmetro de evento repetido; o termo pegava a primeira ligação, o ARX a última. Certificado, viola E0412, D15 e E0440 no ARX | ALTA | regressão da E3 | **corrigido** (desvio 16) |
+| A2: `^ Secret`/`^ Public` dentro de `List[…]` ou em campo de tipo descartado. Certificado, vaza Secret no ARX | ALTA | herdado do checker anterior | **corrigido** na tradução (desvio 15); o checker anterior, fora de F, continua lendo só o topo |
+| M1: `^ Trusted` numa chamada decidida por dado Endorsed passou a ser aceito | MÉDIA | regressão da E3 | **corrigido** no `chk` (desvio 14), prova refeita |
+| M2: no ARX, `^ Trusted` sob `own`/`^ Internal` entrava sem assinatura | MÉDIA | runtime, anterior | **corrigido** no ARX e no emissor Python (desvio 17) |
+| M3: rótulos no retorno do handler ignorados | MÉDIA | escopo não declarado | **declarado** (seção 4): o retorno não é canal observado |
+| B1: `match` lia binds do valor religado | BAIXA | tradução | **corrigido** (desvio 18) |
+| B2: oráculos do modelo e da política não indexados pelo sítio | BAIXA | correspondência | **corrigido** na tradução para modelo e política; `polls` **declarado** (seção 5) |
+| B3: arquivo temporário de nome previsível | BAIXA | ponte | **corrigido** (desvio 18) |
+
+Conferido sem achado pela revisão: a remoção dos diagnósticos por intervalo, o desvio 9, o `Why.lean`
+(não decide), a tradução contra o ARX (ordem de avaliação, curto-circuito, `return`, `refine`
+aninhado, `keeping … as`, `quote`, `commit`, `atomic`) e o critério de fora de F.
+
+Depois do conserto, as sete sondas dão o veredito esperado (`achados_da_revisao_independente`,
+`parametro_trusted_sob_outro_rotulo_exige_assinatura`), nenhum dos 703 programas anteriores mudou e a
+precisão nos gerados é a mesma. O critério 6 pede duas revisões seguidas sem classe nova: esta achou
+classes novas, então a contagem recomeça; a próxima revisão é sobre o conserto.

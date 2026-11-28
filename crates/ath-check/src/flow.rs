@@ -184,20 +184,47 @@ fn out<X>(why: impl Into<String>, span: Span) -> R<X> {
     Err(Out { why: why.into(), span })
 }
 
-fn int_label(t: &TypeExpr) -> Option<Label> {
-    match t {
-        TypeExpr::Labeled(_, l, _) => Some(*l),
-        TypeExpr::ConfLabeled(inner, ..) | TypeExpr::Own(inner, _) => int_label(inner),
-        _ => None,
+/// Todos os rótulos escritos num tipo: no topo, dentro de `List[…]` e nos campos dos tipos
+/// algébricos declarados (recursivamente). O checker anterior só lê o rótulo do topo; um rótulo
+/// aninhado (`List[Text ^ Secret, …]`, `type M = | M { b: Text ^ Secret }`) é uma declaração do
+/// programa e entra no termo.
+fn labels_in(
+    te: &TypeExpr,
+    types: &BTreeMap<&str, &TypeDecl>,
+    seen: &mut BTreeSet<String>,
+    ints: &mut Vec<Label>,
+    confs: &mut Vec<Conf>,
+) {
+    match te {
+        TypeExpr::Labeled(inner, l, _) => {
+            ints.push(*l);
+            labels_in(inner, types, seen, ints, confs);
+        }
+        TypeExpr::ConfLabeled(inner, c, _) => {
+            confs.push(*c);
+            labels_in(inner, types, seen, ints, confs);
+        }
+        TypeExpr::Own(inner, _) => labels_in(inner, types, seen, ints, confs),
+        TypeExpr::List { elem, .. } => labels_in(elem, types, seen, ints, confs),
+        TypeExpr::Named(id) => {
+            if let Some(d) = types.get(id.name.as_str()) {
+                if seen.insert(id.name.clone()) {
+                    for v in &d.variants {
+                        for f in &v.fields {
+                            labels_in(&f.ty, types, seen, ints, confs);
+                        }
+                    }
+                }
+            }
+        }
+        TypeExpr::Refined { .. } | TypeExpr::Cap(..) => {}
     }
 }
 
-fn conf_label(t: &TypeExpr) -> Option<Conf> {
-    match t {
-        TypeExpr::ConfLabeled(_, c, _) => Some(*c),
-        TypeExpr::Labeled(inner, ..) | TypeExpr::Own(inner, _) => conf_label(inner),
-        _ => None,
-    }
+fn all_labels(te: &TypeExpr, types: &BTreeMap<&str, &TypeDecl>) -> (Vec<Label>, Vec<Conf>) {
+    let (mut ints, mut confs) = (Vec::new(), Vec::new());
+    labels_in(te, types, &mut BTreeSet::new(), &mut ints, &mut confs);
+    (ints, confs)
 }
 
 fn int_rank(l: Label) -> u64 {
@@ -232,6 +259,11 @@ fn mentions_authorizes(e: &Expr) -> bool {
 /// A ferramenta está em F? (Sem chave de idempotência, sem concessão linear no contrato e, se
 /// compensável, com um compensador também em F.)
 fn tool_in_f(tools: &BTreeMap<&str, &ToolDecl>, t: &ToolDecl) -> Result<(), String> {
+    // o ARX resolve a ferramenta antes da primitiva de mesmo nome (`call_with_site`); o checker e a
+    // tradução, a primitiva antes da ferramenta: com o nome repetido, o termo não teria a chamada
+    if BUILTINS.contains(&t.name.name.as_str()) || t.name.name == "sample" {
+        return Err(format!("a ferramenta `{}` tem o nome de uma primitiva (o ARX chama a ferramenta)", t.name.name));
+    }
     if t.keyed() {
         return Err(format!("`{}` recebe chave de idempotência (fora de F₁; etapa E2)", t.name.name));
     }
@@ -360,7 +392,8 @@ impl<'m> Ser<'m> {
         let ExprKind::Refine { draft, policy, retry, els, keep } = &e.kind else { unreachable!() };
         let sp = e.span;
         let named = name.is_some();
-        let mut pol = policy.name.clone();
+        // indexada pelo sítio: no ARX, o veredito inclui as obrigações levantadas neste `refine`
+        let mut pol = format!("{}@{}", policy.name, sp.lo);
         if let Some(kp) = keep {
             pol.push_str(&format!(
                 " keeping{} {} by {}",
@@ -446,7 +479,11 @@ impl<'m> Ser<'m> {
             ),
             ExprKind::Match { scrut, arms } => self.expr(
                 scrut,
-                Box::new(move |s, x| {
+                Box::new(move |s, x0| {
+                    // o escrutínio num temporário: um bind com o nome dele não muda de onde os
+                    // binds seguintes são lidos (no ARX, todos vêm do valor original)
+                    let tv = s.tmp();
+                    let x = At::V(tv.clone());
                     let mut acc = T { k: K::Prim("nomatch".into(), vec![x.clone()]), sp };
                     for arm in arms.iter().rev() {
                         let body = s.arm(arm, &x)?;
@@ -455,6 +492,7 @@ impl<'m> Ser<'m> {
                         let ite = T { k: K::Ite(At::V(test.clone()), Box::new(body), Box::new(acc)), sp: arm.span };
                         acc = T { k: K::Let(test, Box::new(is), Box::new(ite)), sp: arm.span };
                     }
+                    let acc = T { k: K::Let(tv, Box::new(atom(x0, sp)), Box::new(acc)), sp };
                     s.value(acc, k)
                 }),
             ),
@@ -472,7 +510,9 @@ impl<'m> Ser<'m> {
             ),
             ExprKind::Infer { model, out: oty, fields } => {
                 let names: Vec<&str> = fields.iter().map(|(f, _)| f.name.as_str()).collect();
-                let m = format!("{}|{}|{}", model.name, oty.sig(), names.join(","));
+                // o oráculo do modelo é indexado pelo sítio: no ARX, o prompt depende do texto do
+                // programa (`quote`, cabeçalhos), não só do modelo e dos campos
+                let m = format!("{}|{}|{}@{}", model.name, oty.sig(), names.join(","), sp.lo);
                 self.exprs(
                     fields.iter().map(|(_, v)| v).collect(),
                     Box::new(move |s, xs| s.value(T { k: K::Infer(m, xs), sp }, k)),
@@ -544,6 +584,11 @@ impl<'m> Ser<'m> {
     fn call(&mut self, e: &'m Expr, callee: &'m Ident, args: &'m [Expr], k: Kont<'m>) -> R<T> {
         let sp = e.span;
         let name = callee.name.as_str();
+        if let Some(t) = self.tools.get(name).copied() {
+            if let Err(why) = tool_in_f(&self.tools, t) {
+                return out(why, callee.span);
+            }
+        }
         if BUILTINS.contains(&name) {
             return self.prim(name.into(), args.iter().collect(), sp, k);
         }
@@ -569,41 +614,50 @@ impl<'m> Ser<'m> {
     }
 }
 
-fn tool_json(t: &ToolDecl) -> Value {
+fn tool_json(t: &ToolDecl, types: &BTreeMap<&str, &TypeDecl>) -> Value {
     let ps: Vec<Value> = t
         .params
         .iter()
         .map(|p| {
-            // `^ Untrusted` num parâmetro só libera o conteúdo: não é parâmetro de integridade
-            let ri = match int_label(&p.ty) {
-                Some(Label::Untrusted) | None => Value::Null,
-                Some(l) => json!(int_rank(l)),
-            };
-            json!({ "ri": ri, "rc": conf_label(&p.ty).map_or(2, conf_rank) })
+            let (ints, confs) = all_labels(&p.ty, types);
+            // a exigência de integridade mais forte escrita no tipo; `^ Untrusted` só libera o
+            // conteúdo e não é exigência
+            let ri = ints.iter().filter(|l| **l != Label::Untrusted).map(|l| int_rank(*l)).min();
+            // o canal mais baixo escrito no tipo; sem rótulo, aceita qualquer nível
+            let rc = confs.iter().map(|c| conf_rank(*c)).min().unwrap_or(2);
+            json!({ "ri": ri, "rc": rc })
         })
         .collect();
+    // no retorno, o rótulo menos confiável e o mais secreto escritos no tipo
+    let (ints, confs) = all_labels(&t.ret, types);
     json!({
         "name": t.name.name,
         "ps": ps,
         "irrev": t.class == EffClass::Irrevocable,
         "req": t.requires.is_some(),
         "comp": if t.class == EffClass::Compensable { t.compensator.as_ref().map(|c| json!(c.name)).unwrap_or(Value::Null) } else { Value::Null },
-        "reti": int_label(&t.ret).map_or(Value::Null, |l| json!(int_rank(l))),
-        "retc": conf_label(&t.ret).map_or(Value::Null, |c| json!(conf_rank(c))),
+        "reti": ints.iter().map(|l| int_rank(*l)).max(),
+        "retc": confs.iter().map(|c| conf_rank(*c)).max(),
     })
 }
 
 /// Os rótulos das entradas de um handler: os parâmetros do evento (sem rótulo: `Trusted` e
-/// `Public`, como no checker) e as capacidades do agente.
-fn handler_ctx(a: &AgentDecl, h: &Handler) -> Value {
+/// `Public`, como no checker; com rótulos aninhados, o menos confiável e o mais secreto) e as
+/// capacidades do agente. No ARX, um nome repetido vale pela última ligação e o evento sombreia o
+/// agente; no termo, a busca acha a primeira entrada: a ordem é a inversa da declaração.
+fn handler_ctx(a: &AgentDecl, h: &Handler, types: &BTreeMap<&str, &TypeDecl>) -> Value {
     let mut ctx = Vec::new();
-    for p in &h.params {
-        let ia = int_label(&p.ty).map_or(0, int_rank);
-        let cb = conf_label(&p.ty).map_or(0, conf_rank);
+    for p in h.params.iter().rev() {
+        let (ints, confs) = all_labels(&p.ty, types);
+        let ia = ints.iter().map(|l| int_rank(*l)).max().unwrap_or(0);
+        let cb = confs.iter().map(|c| conf_rank(*c)).max().unwrap_or(0);
         ctx.push(json!([p.name.name, [ia, cb]]));
     }
-    for p in &a.params {
-        ctx.push(json!([p.name.name, [0, 0]]));
+    for p in a.params.iter().rev() {
+        let (ints, confs) = all_labels(&p.ty, types);
+        let ia = ints.iter().map(|l| int_rank(*l)).max().unwrap_or(0);
+        let cb = confs.iter().map(|c| conf_rank(*c)).max().unwrap_or(0);
+        ctx.push(json!([p.name.name, [ia, cb]]));
     }
     Value::Array(ctx)
 }
@@ -672,8 +726,12 @@ pub struct Translation {
 pub fn translate(m: &Module) -> Translation {
     let mut tools = BTreeMap::new();
     let mut policies = BTreeSet::new();
+    let mut types = BTreeMap::new();
     for i in &m.items {
         match i {
+            Item::Type(t) => {
+                types.insert(t.name.name.as_str(), t);
+            }
             Item::Tool(t) => {
                 tools.insert(t.name.name.as_str(), t);
             }
@@ -683,7 +741,8 @@ pub fn translate(m: &Module) -> Translation {
             _ => {}
         }
     }
-    let tj: Vec<Value> = tools.values().filter(|t| tool_in_f(&tools, t).is_ok()).map(|t| tool_json(t)).collect();
+    let tj: Vec<Value> =
+        tools.values().filter(|t| tool_in_f(&tools, t).is_ok()).map(|t| tool_json(t, &types)).collect();
     let mut units = Vec::new();
     for i in &m.items {
         let Item::Agent(a) = i else { continue };
@@ -695,7 +754,7 @@ pub fn translate(m: &Module) -> Translation {
                 span: h.body.span,
                 state: State::Outside(String::new()),
             };
-            let ctx = handler_ctx(a, h);
+            let ctx = handler_ctx(a, h, &types);
             match s.closed_block(&h.body) {
                 Ok(t) => units.push((unit, Some(t), ctx)),
                 Err(o) => units.push((Unit { state: State::Outside(o.why), ..unit }, None, ctx)),
@@ -717,11 +776,21 @@ pub fn input(tr: &Translation) -> Value {
 
 fn run_flow(input: &Value) -> Result<Vec<Value>, String> {
     let Some(bin) = binary() else { return Err("verificador provado `ath-flow` não encontrado".into()) };
-    let dir = std::env::temp_dir();
-    let path = dir.join(format!("ath-flow-{}-{:?}.json", std::process::id(), std::thread::current().id()));
-    std::fs::write(&path, input.to_string()).map_err(|e| format!("não foi possível escrever o termo: {e}"))?;
-    let r = Command::new(&bin).arg("check").arg(&path).output();
+    // um diretório novo, só deste processo (`create_dir` falha se já existe), e o arquivo criado
+    // nele com `create_new`: outro processo não troca o termo nem desvia a escrita por symlink
+    let dir = private_dir()?;
+    let path = dir.join("termo.json");
+    let written = (|| -> std::io::Result<()> {
+        use std::io::Write;
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+        f.write_all(input.to_string().as_bytes())
+    })();
+    let r = match written {
+        Ok(()) => Command::new(&bin).arg("check").arg(&path).output(),
+        Err(e) => Err(e),
+    };
     let _ = std::fs::remove_file(&path);
+    let _ = std::fs::remove_dir(&dir);
     let r = r.map_err(|e| format!("não foi possível executar `{}`: {e}", bin.display()))?;
     if !r.status.success() {
         return Err(format!("`ath-flow` falhou: {}", String::from_utf8_lossy(&r.stderr).trim()));
@@ -730,6 +799,28 @@ fn run_flow(input: &Value) -> Result<Vec<Value>, String> {
         Ok(Value::Array(xs)) => Ok(xs),
         _ => Err("saída do `ath-flow` ilegível".into()),
     }
+}
+
+fn private_dir() -> Result<PathBuf, String> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    for _ in 0..16 {
+        let n = SEQ.fetch_add(1, Ordering::Relaxed);
+        let d = std::env::temp_dir().join(format!("ath-flow-{}-{nanos:x}-{n}", std::process::id()));
+        let mut b = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            b.mode(0o700);
+        }
+        match b.create(&d) {
+            Ok(()) => return Ok(d),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("não foi possível criar o diretório do termo: {e}")),
+        }
+    }
+    Err("não foi possível criar um diretório próprio para o termo".into())
 }
 
 fn locate<'t>(t: &'t T, path: &[Value]) -> Option<&'t T> {

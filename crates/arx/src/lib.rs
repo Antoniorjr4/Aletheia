@@ -706,10 +706,9 @@ impl<'m> Arx<'m> {
         // registro reaceito, o tempo atestado. Sem isso, nada (`R0639`).
         self.lc_start()?;
         // **Os argumentos `Trusted` são de quem diz ser.** Com uma autoridade declarada, um
-        // parâmetro rotulado `Trusted` só é aceito com a assinatura dela sobre a execução e os
+        // parâmetro rotulado `Trusted` (também sob `own` ou `^ Internal`; revisão da E3, M2) só é aceito com a assinatura dela sobre a execução e os
         // argumentos: o pedido de uma execução não vale em outra.
-        let trusted_param =
-            h.params.iter().any(|p| matches!(&p.ty, TypeExpr::Labeled(_, ath_syntax::ast::Label::Trusted, _)));
+        let trusted_param = h.params.iter().any(|p| p.ty.top_label() == Some(ath_syntax::ast::Label::Trusted));
         if trusted_param && !self.authorities.is_empty() {
             let by = match self.args_attestation.as_ref() {
                 Some((raw, text)) => {

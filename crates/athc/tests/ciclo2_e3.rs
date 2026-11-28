@@ -305,3 +305,56 @@ fn toda_mudanca_de_veredito_tem_justificativa() {
         assert!(j["justificativa"].as_str().is_some_and(|s| s.len() > 40), "{f}");
     }
 }
+
+/// Os achados da revisão independente da E3 (`bench/fluxo/e3/revisao/RELATORIO.md`), corrigidos.
+#[test]
+fn achados_da_revisao_independente() {
+    if !have_flow() {
+        return;
+    }
+    for (caso, code) in [
+        // A1: nome de parâmetro repetido; no ARX vale a última ligação
+        ("p01_dup_param", "E0412"),
+        ("p02_dup_param_d15", "E0412"),
+        // A2: rótulo de confidencialidade dentro de `List[…]` e em campo de tipo
+        ("l01_list_elem_secret", "E0440"),
+        ("l02_adt_field_label", "E0440"),
+        // M1: parâmetro `^ Trusted` numa chamada decidida por dado Endorsed
+        ("t04_trusted_param_endorsed_pc", "E0412"),
+    ] {
+        let (ok, out) = check_file(&format!("bench/fluxo/e3/revisao/{caso}.ath"), &[]);
+        assert!(!ok, "{caso}: aceito\n{out}");
+        assert!(out.contains(&format!("[{code}]")) && out.contains(PROVED), "{caso}\n{out}");
+    }
+    // M3: o retorno do handler não é canal observado (declarado em docs/CICLO-2.md, seção 4)
+    let (ok, out) = check_file("bench/fluxo/e3/revisao/r01_handler_ret_public.ath", &[]);
+    assert!(ok && out.contains("fluxo `A.on go`: certificado"), "{out}");
+}
+
+/// M2: com autoridade declarada, `^ Trusted` sob `^ Internal` ou `own` também exige a assinatura.
+#[test]
+fn parametro_trusted_sob_outro_rotulo_exige_assinatura() {
+    for on in ["go", "go2"] {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_athc"));
+        c.args(["run", "bench/fluxo/e3/revisao/at01_trusted_conf_unattested.ath", "--on", on]).current_dir(root());
+        for _ in 0..(if on == "go" { 2 } else { 1 }) {
+            c.args(["--arg", "\"x\""]);
+        }
+        let o = c.env("NO_COLOR", "1").output().unwrap();
+        let out = format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+        assert!(out.contains("R0636"), "{on}: executou sem a assinatura\n{out}");
+    }
+}
+
+/// B1: um bind com o nome do escrutínio não muda de onde os outros binds são lidos.
+#[test]
+fn bind_com_o_nome_do_escrutinio() {
+    let t = {
+        let src = prog("    let m = Pay { to: req, memo: web }\n    match m { Pay { to: m, memo: y } => { pay2(bank, y)\n      \"p\" }, Skip { why } => \"s\" }");
+        ath_syntax::parse_module(&src).unwrap()
+    };
+    let tr = ath_check::flow::translate(&t);
+    let term = tr.units[0].1.as_ref().expect("em F").json().to_string();
+    // os dois campos são lidos do mesmo temporário, não de `m` religado
+    assert!(term.contains(r#"".to",[["v","%"#) && term.contains(r#"".memo",[["v","%"#), "{term}");
+}

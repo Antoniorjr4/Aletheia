@@ -231,9 +231,7 @@ pub fn python(m: &Module, _check: &CheckResult, codex: &Codex, source: &str) -> 
         for i in &m.items {
             if let Item::Agent(a) = i {
                 for h in &a.handlers {
-                    let t = |p: &ath_syntax::ast::Param| {
-                        matches!(&p.ty, ath_syntax::ast::TypeExpr::Labeled(_, ath_syntax::ast::Label::Trusted, _))
-                    };
+                    let t = |p: &ath_syntax::ast::Param| p.ty.top_label() == Some(ath_syntax::ast::Label::Trusted);
                     if h.params.iter().any(t) {
                         trusted.push(json!(format!("{}.{}", a.name.name, h.event.name)));
                     }

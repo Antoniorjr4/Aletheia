@@ -9,6 +9,7 @@ O resultado está em [`docs/CICLO-2.md`](../../../docs/CICLO-2.md), seção 11.
 | `depois.json` | o veredito com o compilador da E3; o job `rust` do CI confere que o compilador atual o reproduz |
 | `vereditos.py` | acrescenta a chave `ciclo2_e3` aos registros de veredito das sondas, sem mudar as chaves anteriores |
 | `mudancas.json` | a justificativa de cada sonda cujo veredito mudou do Ciclo 1 para a E3 |
+| `revisao/` | o relatório da revisão independente da E3 e as sondas dele |
 | `gerados.json` | a precisão do `ath-flow` nos programas gerados do núcleo (200 por gerador) |
 
 Reproduzir (sem rede, sem API):
