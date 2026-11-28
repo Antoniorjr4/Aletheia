@@ -616,3 +616,17 @@ open Aletheia
 
 /-- info: 'Aletheia.Conf.a_real_leak_is_rejected' does not depend on any axioms -/
 #guard_msgs in #print axioms Conf.a_real_leak_is_rejected
+
+/-! ## Ciclo 2: o verificador de fluxo provado (`Aletheia/Flow`) -/
+
+/-- info: 'Aletheia.Flow.flow_integrity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.flow_integrity
+
+/-- info: 'Aletheia.Flow.flow_confidentiality' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.flow_confidentiality
+
+/-- info: 'Aletheia.Flow.ni' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.ni
+
+/-- info: 'Aletheia.Flow.confine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.confine

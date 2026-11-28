@@ -454,6 +454,7 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
             (fun _ h => by cases h)
         · exact C1.only _ hB.quiet (fun _ h => by cases h) (fun _ h => by cases h)
         · next m hm =>
+          simp only [afterFail]
           generalize hcl : compL o P (eval o P n ρ body).ops = cl
           obtain ⟨ctr, bad⟩ := cl
           have hP := (ih _ _ _ _ _ _ hp hb).down hkc
