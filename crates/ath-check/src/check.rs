@@ -162,7 +162,7 @@ pub struct InferCost {
     pub wall: f64,
 }
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone)]
 pub struct Facts {
     /// `let` que vinculam valores lineares (`IdemKey`).
     pub linear_lets: HashSet<Span>,
@@ -1288,9 +1288,24 @@ impl<'m> Ctx<'m> {
                 );
             }
         }
-        let (rt, _) = self.resolve(&t.ret);
+        let (rt, rl) = self.resolve(&t.ret);
         if rt.is_linear() {
             self.push(Diag::new(E0, "E0040", "ferramentas não devolvem valores lineares", t.ret.span(), "tipo linear"));
+        }
+        // 28/11 (R6): `Endorsed` é o veredito de uma política no `refine`. Uma ferramenta que o
+        // declarasse no retorno concederia endosso sem política.
+        if rl == Some(Label::Endorsed) {
+            self.push(
+                Diag::new(
+                    E3,
+                    "E0416",
+                    format!("o retorno de `{}` não pode ser `^ Endorsed`", t.name.name),
+                    t.ret.span(),
+                    "endosso sem política",
+                )
+                .note("só `refine … by <política>` concede Endorsed")
+                .help("declare o retorno sem rótulo (herda os argumentos), `^ Trusted` ou `^ Untrusted`, e endosse com `refine`"),
+            );
         }
         for p in &t.params {
             let (pt, _) = self.resolve(&p.ty);
@@ -1908,19 +1923,41 @@ impl<'m> Ctx<'m> {
                     self.scopes.pop();
                     return LTy::trusted(want);
                 };
-                let saved = (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span);
-                if it.lab < self.pc {
-                    self.pc = it.lab;
-                    self.pc_span = Some(iter.span);
-                }
-                if it.conf > self.pc_conf {
-                    self.pc_conf = it.conf;
-                    self.pc_conf_span = Some(iter.span);
-                }
-                self.scopes.push(vec![(var.name.clone(), elem)]);
-                let b = self.expr(body);
-                self.scopes.pop();
-                (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span) = saved;
+                // 28/11 (R2): o corpo roda uma vez por elemento (como num `for`: a lista decide,
+                // inclusive `pc_data`, para D15); em `any`/`all`, o curto-circuito faz o valor do
+                // corpo numa iteração decidir se as seguintes rodam. O corpo é conferido sob o
+                // contexto rebaixado pelo próprio valor, até estabilizar (no máximo três passadas;
+                // os diagnósticos e os fatos das passadas descartadas são desfeitos).
+                let saved = (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span, self.pc_data);
+                let (mut lab, mut conf, mut lspan) = (it.lab, it.conf, iter.span);
+                let mut pass = 0;
+                let b = loop {
+                    let mark = (self.diags.len(), self.facts.clone(), self.used.clone(), self.atomic_stack.clone());
+                    self.pc_data = saved.4.meet(lab);
+                    if lab < saved.0 {
+                        self.pc = lab;
+                        self.pc_span = Some(lspan);
+                    }
+                    if conf > saved.2 {
+                        self.pc_conf = conf;
+                        self.pc_conf_span = Some(lspan);
+                    }
+                    self.scopes.push(vec![(var.name.clone(), elem.clone())]);
+                    let b = self.expr(body);
+                    self.scopes.pop();
+                    (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span, self.pc_data) = saved;
+                    pass += 1;
+                    let more = !sum && (b.lab < lab || b.conf > conf) && pass < 3;
+                    if !more {
+                        break b;
+                    }
+                    self.diags.truncate(mark.0);
+                    (self.facts, self.used, self.atomic_stack) = (mark.1, mark.2, mark.3);
+                    lab = lab.meet(b.lab);
+                    conf = conf.join(b.conf);
+                    lspan = body.span;
+                };
+                self.apply_exit_floor();
                 if !assignable(&b.ty, &want) {
                     self.mismatch(body.span, &want, &b.ty);
                 }
@@ -1992,6 +2029,8 @@ impl<'m> Ctx<'m> {
                 _ => None,
             };
             out.meet_from(&t);
+            // 28/11 (R3): a confidencialidade da lista é a do item mais secreto
+            out.join_conf_from(&t);
         }
         let n = items.len() as u32;
         LTy {
@@ -3052,7 +3091,26 @@ impl<'m> Ctx<'m> {
 
     fn binary(&mut self, e: &Expr, op: BinOp, l: &Expr, r: &Expr) -> LTy {
         let lt = self.expr(l);
-        let rt = self.expr(r);
+        // 28/11 (R1): `&&` e `||` avaliam o lado direito só conforme o esquerdo (curto-circuito,
+        // nos dois runtimes): o direito roda num ramo decidido pelo esquerdo, como num `if`
+        let rt = if matches!(op, BinOp::And | BinOp::Or) {
+            let saved = (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span, self.pc_data);
+            self.pc_data = self.pc_data.meet(lt.lab);
+            if lt.lab < self.pc {
+                self.pc = lt.lab;
+                self.pc_span = Some(l.span);
+            }
+            if lt.conf > self.pc_conf {
+                self.pc_conf = lt.conf;
+                self.pc_conf_span = Some(l.span);
+            }
+            let rt = self.expr(r);
+            (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span, self.pc_data) = saved;
+            self.apply_exit_floor();
+            rt
+        } else {
+            self.expr(r)
+        };
         let (want, result) = match op {
             BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div => (Some(Ty::Int), Ty::Int),
             BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => (Some(Ty::Int), Ty::Bool),
@@ -3442,6 +3500,8 @@ impl<'m> Ctx<'m> {
             };
             tok_in += 4 + ft;
             acc.meet_from(&t);
+            // 28/11 (R4): o rascunho é tão secreto quanto o campo mais secreto do prompt
+            acc.join_conf_from(&t);
             fconf = fconf.join(t.conf);
         }
         // a chamada ao provedor do modelo pode falhar conforme o prompt: no corpo de um `atomic`,
@@ -3538,7 +3598,8 @@ impl<'m> Ctx<'m> {
         }
         let d = self.expr(draft);
         if let Some(k) = keep {
-            let dropped = self.keeping(&d.ty, k);
+            // 28/11 (R4): o que a política recusou é tão secreto quanto o rascunho
+            let dropped = self.keeping(&d.ty, k).map(|x| x.with_conf(d.conf));
             if let Some(b) = &k.bind {
                 if self.let_init != Some(e.span) {
                     self.push(
@@ -3638,13 +3699,19 @@ impl<'m> Ctx<'m> {
             }
         }
         self.use_effect("Infer", e.span);
-        let saved = (self.pc, self.pc_span);
+        let saved = (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span);
         if d.lab < self.pc {
             self.pc = d.lab;
             self.pc_span = Some(draft.span);
         }
+        // 28/11 (R4): o veredito da política é auditado para a integridade, mas não desclassifica:
+        // o `else` roda conforme um rascunho que pode carregar segredo
+        if d.conf > self.pc_conf {
+            self.pc_conf = d.conf;
+            self.pc_conf_span = Some(draft.span);
+        }
         let eb = self.block(els);
-        (self.pc, self.pc_span) = saved;
+        (self.pc, self.pc_span, self.pc_conf, self.pc_conf_span) = saved;
         if unify(&eb.ty, &inner).is_none() {
             self.push(Diag::new(
                 E0,
@@ -3657,9 +3724,12 @@ impl<'m> Ctx<'m> {
         let base = if d.lab >= Label::Endorsed { d.lab } else { Label::Endorsed };
         // A saída decodificada carrega o refinamento do tipo; um `else` com valor próprio não.
         let refn = if eb.ty.is_never() { d.refn } else { None };
-        let mut out = LTy::declared(inner, base, refn, Vec::new());
+        // 28/11 (R4): a política concede integridade (Endorsed); não desclassifica: a
+        // confidencialidade do rascunho continua, e um `else` com valor junta a sua
+        let mut out = LTy::declared(inner, base, refn, Vec::new()).with_conf(d.conf);
         if !eb.ty.is_never() {
             out.meet_from(&eb);
+            out.join_conf_from(&eb);
         }
         out
     }
