@@ -200,3 +200,57 @@ Pendências para a decisão, sem frente aberta neste pacote:
 A meta continua sendo uma linguagem independente melhor para construir agentes. O que está
 demonstrado até aqui é uma vantagem em detecção estrutural, e ela não substitui autoria, utilidade e
 manutenção.
+
+## 6. Pacote documental de 28/11 (tarde), para o checkpoint
+
+Autorizado em 28/11, 13:34: só documentação. Gasto com API US$ 0,00; nenhum merge; nenhuma mudança no
+compilador, nos runtimes ou nas provas; nenhum resultado histórico alterado; site não publicado; o
+interpretador de referência e o gerador **não** foram implementados. A régua e o resultado do Ciclo 1
+ficam como estão, e a decisão formal continua em 08/12.
+
+| entregável | documento | estado |
+| --- | --- | --- |
+| alcance das garantias em quatro classes: provado no núcleo, verificado em testes, parcial, contraexemplos conhecidos | [GARANTIAS.md](GARANTIAS.md); seção nova no [README](../README.md); nota em [RC10.md](RC10.md) | pronto |
+| errata proposta para a Especificação Arquitetural v0.2 | [GARANTIAS.md](GARANTIAS.md), seção F | proposta; o PDF não foi alterado |
+| `^ Trusted` e `^ Public` explícitos como decisão arquitetural pendente | [DECISAO-ROTULOS.md](DECISAO-ROTULOS.md) | pendente; nada implementado |
+| protocolo de medição do checker | [PROTOCOLO-MEDICAO.md](PROTOCOLO-MEDICAO.md) | proposta para avaliação; execução não autorizada |
+| proposta de conteúdo para o site | [PROPOSTA-SITE.md](PROPOSTA-SITE.md) | proposta; nada publicado |
+
+**Decisões pendentes com o Antonio:**
+
+1. rótulos explícitos de retorno: proibir, teto ou asserção registrada ([DECISAO-ROTULOS.md](DECISAO-ROTULOS.md));
+2. aprovar, alterar ou recusar o protocolo de medição, e os parâmetros da seção 7 dele;
+3. as decisões abertas da especificação do verificador (terminação, falha de transporte, estado do
+   mundo, veredito de política no contexto), que só importam se houver Ciclo 2;
+4. aplicar a errata à Especificação v0.2 e publicar a proposta do site;
+5. em 08/12: encerrar, reduzir as afirmações e parar, ou autorizar um Ciclo 2.
+
+**Desvios declarados neste pacote:**
+
+- o README ganhou as linhas E0440 e E0416 na tabela de erros, que não constavam; é correção de
+  documentação, sem mudança de comportamento;
+- foi versionado um script de contagem textual
+  ([rotulos_explicitos.py](../bench/fluxo/rotulos_explicitos.py)) para dimensionar a decisão dos
+  rótulos; não é teste, não roda no CI e não decide veredito;
+- [GARANTIAS.md](GARANTIAS.md) corrige uma imprecisão de [VERIFICADOR-FLUXO.md](VERIFICADOR-FLUXO.md),
+  seção 0: a prova de confidencialidade da RC10 (`no_toxic_flow`) é sobre um modelo abstrato de
+  expressões, não sobre o núcleo λ_Ath. O documento do verificador não foi editado.
+
+**Revisão independente deste pacote** (agente separado, só leitura, sem custo de API). Conferiu as
+contagens, os identificadores de caso, os nomes e os objetos dos teoremas e os resultados citados
+contra as fontes do repositório. Achou e foram corrigidos antes do commit:
+
+- a afirmação "só r6c e r6d mudam com o teto": t2b, t16, a15, a16 e a19 também mudariam, e um teste
+  teria de mudar junto ([DECISAO-ROTULOS.md](DECISAO-ROTULOS.md), seção 4.2);
+- os enunciados de T1, T2, T3 e T6 sem as hipóteses (`keyless`, corpo sem saga aninhada, mesmo mundo
+  inicial);
+- `mint` listado como ausente do núcleo: está no núcleo desde a Rev12;
+- uma frase da proposta do site que dava ao M11 um resultado que ele não tem;
+- no protocolo: cota e teto incoerentes, a direção dos limites das taxas, e a independência do oráculo
+  descrita como mais forte do que é.
+
+Achado lateral, **não corrigido**: [`lean/README.md`](../lean/README.md) e o item 1 de "Próximos
+marcos" do README estão desatualizados em relação à Rev12 (`mint` no núcleo, chaves no tripé).
+
+Não conferido pela revisão: as citações da Especificação v0.2 (o PDF está fora do repositório) e os
+textos do site de 24/11.
