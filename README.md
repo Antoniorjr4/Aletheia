@@ -37,6 +37,22 @@ $ athc check examples/rollout.ath
 ✓ Codex              12 objetos BLAKE3, raiz #9ecbfccad097
 ```
 
+## Alcance das garantias (28/11/2026)
+
+A referência é [`docs/GARANTIAS.md`](docs/GARANTIAS.md). Onde este README e os documentos de release
+disserem mais do que ela, vale ela.
+
+| classe | o que está nela |
+| --- | --- |
+| **Provado em Lean**, no núcleo λ_Ath ou em modelos separados | T1, T2, T3, T6 e T9 no núcleo; transação, ciclo de vida, retomada, poda, relatório e confidencialidade em modelos próprios. **Nenhuma prova é sobre o checker de superfície**, que é o que decide se um `.ath` compila |
+| **Verificado em testes** | a equivalência de execução Lean × ARX × Python; efeito sem capacidade (E0502); `requires` conferido em execução nos dois runtimes (R0630); E0421 e E0422; orçamento de pior caso; journal encadeado |
+| **Parcial** | E0412, D15 e E0440 (fluxo de informação): o compilador recusa as formas diretas, por derivação e por ramo, mas **aceitar um programa não certifica essas propriedades**. E0453 é aviso experimental. Rótulos `^ Trusted` e `^ Public` explícitos no retorno de ferramenta são asserções não conferidas |
+| **Contraexemplos conhecidos** | 21 programas aceitos que violam E0412, D15 ou E0440 por saídas abruptas (`return` em argumento ou entre iterações, falha capturada em `atomic`, sonda `recover`, timeout): 12 reproduzidos nos dois runtimes, 9 por análise. Mais 3 fora do alcance por hipótese escrita (terminação, estado do mundo) e 5 fugas da E0453 |
+
+Decisões pendentes, sem implementação: [`docs/DECISAO-ROTULOS.md`](docs/DECISAO-ROTULOS.md) (rótulos
+explícitos) e [`docs/PROTOCOLO-MEDICAO.md`](docs/PROTOCOLO-MEDICAO.md) (protocolo de medição do
+checker, proposta). O relatório de decisão do ciclo é [`docs/DECISAO-08-12.md`](docs/DECISAO-08-12.md).
+
 ## Estado atual (25/11/2026): Ciclo 1 de consolidação
 
 O que está medido, a favor e contra. Registro completo em [`docs/CICLO-1.md`](docs/CICLO-1.md).
@@ -56,6 +72,11 @@ confidencialidade por iteração fechados (D14). As regras de negócio que os ag
 violaram são expressáveis e testadas nos dois runtimes ([`docs/p4/DIAGNOSTICO.md`](docs/p4/DIAGNOSTICO.md)).
 O que falta provar é uma nova campanha de autoria com especificações cegas novas.
 
+A tabela acima é o registro de 25/11 e não foi alterada. As medições posteriores (P3, P3b, M11) e a
+auditoria das garantias de fluxo estão em [`docs/CHECKPOINT-01-12.md`](docs/CHECKPOINT-01-12.md) e
+[`docs/DECISAO-08-12.md`](docs/DECISAO-08-12.md). Pela régua fixada antes do ciclo, a recomendação
+registrada é encerrar; a decisão formal é de 08/12/2026.
+
 ## v1.0-RC10: confidencialidade — o fluxo tóxico barrado por tipo
 
 ```sh
@@ -72,6 +93,12 @@ a um canal mais público — por derivação ou por fluxo implícito, antes de q
 que seja a decisão do modelo. Com a integridade (RC5+), as três pernas do trifecta caem por eixos
 independentes. Em Lean, `no_toxic_flow` prova a não-interferência; em runtime, o rótulo do
 servidor MCP só eleva (`R0648`). Detalhes em [`docs/RC10.md`](docs/RC10.md).
+
+**Alcance revisto em 28/11.** O parágrafo acima é o texto da release. `no_toxic_flow` é provado sobre
+um modelo abstrato de expressões, não sobre o checker. Na implementação, a E0440 recusa o fluxo
+direto, por derivação e por ramo, mas há programas aceitos que a violam por saídas abruptas, e um
+retorno `^ Public` explícito desclassifica sem conferência. "Qualquer caminho" e "as três pernas
+caem" não estão demonstrados. Ver [`docs/GARANTIAS.md`](docs/GARANTIAS.md).
 
 ## v1.0-RC9: ferramentas de um servidor MCP, sob os tipos do programa
 
@@ -805,7 +832,9 @@ docs/            registros da Rev6 e da Rev7: execuções reais, decisões e lim
 
 | Código | Estrato | Situação |
 | --- | --- | --- |
-| E0412 | E3 | valor Untrusted, ou ramo decidido por Untrusted, chega a um parâmetro `^ Endorsed` |
+| E0412 | E3 | valor Untrusted, ou ramo decidido por Untrusted, chega a um parâmetro `^ Endorsed` (cobertura parcial: ver a nota abaixo da tabela) |
+| E0440 | E3 | dado `Secret` ou `Internal`, ou ramo decidido por ele, alcança um canal que aceita menos (cobertura parcial) |
+| E0416 | E3 | retorno de ferramenta declarado `^ Endorsed`: concederia endosso sem política |
 | E0415 | E3 | dado Untrusted entra no prompt sem `quote(…)` |
 | E0417 | E3 | pós-condição ou sonda de recuperação decididas por dado Untrusted |
 | E1104 / E1105 / E1107 | E1 | valor linear usado duas vezes, não consumido, ou obrigação `Pending` descartada |
@@ -827,7 +856,20 @@ docs/            registros da Rev6 e da Rev7: execuções reais, decisões e lim
 | B0301 | E6 | prompt + overhead + saída máxima acima da janela do modelo |
 | B0302 | E6 | overhead declarado não cobre o esquema de decodificação do tipo de saída |
 
+Pegar um erro não é garantir a ausência dele. Para E0412, D15 (dado não confiável decidindo efeito
+irrevogável) e E0440 há programas aceitos que violam a regra; a lista está em
+[`docs/GARANTIAS.md`](docs/GARANTIAS.md), seção D. A E0453 (mistura de operações aprovadas) é só um
+aviso experimental: não recusa e não certifica.
+
 ## O que ainda não existe
+
+- **Garantias de fluxo demonstradas na implementação:** E0412, D15 e E0440 não têm demonstração
+  completa no checker de superfície. O verificador de fluxo uniforme está só especificado
+  ([`docs/VERIFICADOR-FLUXO.md`](docs/VERIFICADOR-FLUXO.md)), não implementado nem autorizado.
+- **Correspondência entre o checker e o núcleo:** a decisão do checker de superfície não é comparada
+  com a tipagem do núcleo provado, nem por prova nem por teste.
+- **Desclassificação de confidencialidade:** não há procedimento auditado; o único caminho é a
+  declaração `^ Public` no retorno, que não é conferida.
 
 - **Backends nativos:** não há MLIR nem LLVM. O ARX interpreta a árvore, e o backend Python
   roda sobre o `aletheia_runtime`. O provedor mascarado (decodificação token a token) existe
@@ -867,6 +909,9 @@ docs/            registros da Rev6 e da Rev7: execuções reais, decisões e lim
   chave (Rev11), mas sem `drop` na superfície.
 
 ## Próximos marcos
+
+Lista anterior ao fechamento do Ciclo 1. Nenhum item está autorizado: a decisão sobre o projeto é de
+08/12/2026 ([`docs/DECISAO-08-12.md`](docs/DECISAO-08-12.md)).
 
 1. **A chave cunhada no núcleo** (Fase 2 da Rev11): `mint` separado da capacidade, uma
    segunda classe de recurso linear em `Linear`, e o T1, o T2 e o T9 refeitos sobre ela. As

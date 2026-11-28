@@ -1,0 +1,48 @@
+{
+ "arquivos_ath": 703,
+ "declaracoes_de_ferramenta": 5536,
+ "retorno_com_rotulo_explicito": {
+  "Endorsed": 72,
+  "Internal": 191,
+  "Public": 213,
+  "Secret": 2,
+  "Trusted": 262,
+  "Untrusted": 606
+ },
+ "explicito_que_pode_subir_com_argumento_de_dado": {
+  "Internal": 191,
+  "Public": 213,
+  "Trusted": 205
+ },
+ "por_pasta": {
+  "bench/ferramentas": {
+   "Internal": 89,
+   "Public": 111,
+   "Trusted": 98
+  },
+  "bench/fluxo": {
+   "Internal": 102,
+   "Public": 102,
+   "Trusted": 102
+  },
+  "bench/m10": {
+   "Trusted": 5
+  }
+ },
+ "ferramentas_por_pasta": {
+  "bench/ferramentas": {
+   "echoi": 89,
+   "echop": 89,
+   "echot": 98,
+   "pubret": 22
+  },
+  "bench/fluxo": {
+   "echoi": 102,
+   "echop": 102,
+   "echot": 102
+  },
+  "bench/m10": {
+   "get_page": 5
+  }
+ }
+}
