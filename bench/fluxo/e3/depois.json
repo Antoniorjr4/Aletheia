@@ -311,6 +311,7 @@
 {"programa": "bench/ferramentas/t7b_misto_publicos.ath", "conjunto": "P0", "compila": true, "codigos": [], "fluxo": [{"handler": "A.on go", "estado": "certificado", "motivo": null}]},
 {"programa": "bench/ferramentas/t8_sem_rotulo_args_confiaveis.ath", "conjunto": "P0", "compila": true, "codigos": [], "fluxo": [{"handler": "A.on go", "estado": "certificado", "motivo": null}]},
 {"programa": "bench/ferramentas/t9_sem_argumentos.ath", "conjunto": "P0", "compila": true, "codigos": [], "fluxo": [{"handler": "A.on go", "estado": "certificado", "motivo": null}]},
+{"programa": "bench/fluxo/e3/e3b/sonda_provedor_com_estado.ath", "conjunto": "P0", "compila": false, "codigos": ["E0412"], "fluxo": [{"handler": "A.on go", "estado": "recusado", "motivo": "ath-flow"}]},
 {"programa": "bench/fluxo/e3/revisao/at01_trusted_conf_unattested.ath", "conjunto": "P0", "compila": true, "codigos": [], "fluxo": [{"handler": "A.on go", "estado": "certificado", "motivo": null}, {"handler": "A.on go2", "estado": "certificado", "motivo": null}]},
 {"programa": "bench/fluxo/e3/revisao/l01_list_elem_secret.ath", "conjunto": "P0", "compila": false, "codigos": ["E0440"], "fluxo": [{"handler": "A.on go", "estado": "recusado", "motivo": "ath-flow"}]},
 {"programa": "bench/fluxo/e3/revisao/l02_adt_field_label.ath", "conjunto": "P0", "compila": false, "codigos": ["E0440"], "fluxo": [{"handler": "A.on go", "estado": "recusado", "motivo": "ath-flow"}]},

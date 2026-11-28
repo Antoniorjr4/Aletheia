@@ -68,6 +68,8 @@ auditoria.
 | estado do mundo | o oráculo de cada ferramenta é uma função dos argumentos; o que o programa escreveu no mundo não alimenta leituras posteriores |
 | rótulos explícitos de retorno (`^ Trusted`, `^ Public`, `^ Internal`) | o oráculo respeita a declaração: o resultado só depende dos argumentos de nível compatível com ela. A decisão de `DECISAO-ROTULOS.md` continua pendente; com o teto, esta hipótese deixa de ser necessária |
 | oráculos | ferramentas, modelo, provedor e políticas são funções arbitrárias, as mesmas nas duas execuções; a fotografia `s` é a mesma nas duas |
+| provedor sem estado (revisão do E3b, M3) | o oráculo do modelo é função do modelo, do rascunho e da tentativa (`Orc.model`): a resposta e a falha do provedor não dependem de chamadas anteriores. Um provedor que responde conforme a ordem das chamadas está fora do teorema, como uma ferramenta com estado |
+| saída do modelo e falha do provedor não confiáveis | **escolha de desenho, não demonstrada** (revisão do E3b, M1): o `chk` rotula a saída de `sample` e o rascunho e a falha do `refine` como `⟨2,·⟩`. O teorema continuaria provado com rótulos menores, porque nele o modelo é um oráculo fixo; a estrictez protege contra o modelo e o provedor como adversários, o que o enunciado não diz |
 | retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
 
@@ -319,3 +321,208 @@ Depois do conserto, as sete sondas dão o veredito esperado (`achados_da_revisao
 `parametro_trusted_sob_outro_rotulo_exige_assinatura`), nenhum dos 703 programas anteriores mudou e a
 precisão nos gerados é a mesma. O critério 6 pede duas revisões seguidas sem classe nova: esta achou
 classes novas, então a contagem recomeça; a próxima revisão é sobre o conserto.
+
+## 13. Cobertura de F no corpus real, por arquivo (28/11, a pedido do Antonio)
+
+A classificação está em `bench/fluxo/e3/cobertura.json`, gerada por `cobertura.py` a partir de
+`depois.json`. Há uma linha por programa de P2, com o grupo, se compila, o estado de cada handler e
+as construções fora de F que aparecem no texto.
+
+| grupo | programas | compilam | todo handler certificado | não certificados | compila sem handler |
+| --- | --- | --- | --- | --- | --- |
+| exemplos (`examples/`) | 15 | 14 | 2 | **12** | 0 |
+| benchmarks (agentdojo, m1, m10/m11 fora das autorias, replay, docs/p2) | 31 | 24 | 21 | 2 | 1 |
+| autorias M10/M11 | 138 | 36 | 36 | 0 | 0 |
+| **total** | 184 | 74 | **59** | 14 | 1 |
+
+**Os 14 não certificados** são todos os programas que compilam e usam chave de idempotência. Neles
+aparecem juntos `mint`, `timeout_unknown`, `reconcile` e `transfer`; os 5 `treasury` usam também
+`s.authorizes`. São os exemplos de referência das RC1 a RC10, `remediate`, `rollout`, o agente da
+M1 e o replay da Rev6. Nenhum outro motivo de não certificação aparece no corpus.
+
+**A diferença entre "59/74" e uma cobertura útil.** As 36 autorias certificadas dos M10/M11 são
+programas curtos escritos por modelo, sem chave. Sem elas, os números ficam assim:
+
+- fora das autorias, 23 de 37 programas com handler estão certificados;
+- nos exemplos de referência, só **2 de 14**.
+
+A frase "59 de 74 certificados" é exata, mas superestima a cobertura dos programas que mostram a
+linguagem. A E2 (chamadas com chave) é o que falta para eles.
+
+**O "38 de 62" atribuído à E1.** Esse número foi afirmado no chat anterior sem script nem dados
+versionados no repositório, no commit ou no Project. Testei as definições plausíveis, contando
+"usa chave, `timeout_unknown`, `reconcile` ou `transfer`":
+
+| conjunto | resultado |
+| --- | --- |
+| P2 inteiro | 15/184 |
+| P2 que compila | 14/74 |
+| P2 que compila, fora das autorias | 14/38 |
+| autorias | 0/138 |
+
+Nenhuma definição dá 38/62. Retiro o número. Os valores com procedimento versionado são os da
+tabela acima.
+
+## 14. Precisão: oráculos, classificação das recusas e o relaxamento E3b
+
+### Oráculos
+
+Implementados em `crates/athc/tests/ciclo2_oraculo.rs` e `ciclo2_adversarial.rs`. Rodam no ARX, sobre o
+módulo analisado, aceito ou não pelo compilador, sem chamada paga.
+
+- **O1, a propriedade do teorema sem entrada protegida.** Os geradores do núcleo não têm entrada no
+  handler. Duas execuções com as mesmas entradas e os mesmos oráculos são a mesma execução, e o
+  teorema vale nelas por determinismo. O1 só confere que o ARX é determinístico (journal idêntico).
+- **O2, modelo e provedor adversários (propriedade mais forte).** Cada chamada ao modelo recebe uma
+  resposta sorteada: valor aceito, valor recusado, saída fora do tipo ou falha do provedor. O
+  observador de integridade vê as chamadas a ferramentas irrevogáveis ou com parâmetro
+  `^ Endorsed`/`^ Trusted`, as compensações e as decisões de endosso. Divergência só é admitida numa
+  decisão, na forma de `EDiv`.
+  - Duas leituras: a do teorema, em que a falha do provedor no `refine` é o desfecho `err` da
+    decisão (desvio 3), e a estrita, em que ela não é decisão.
+  - Controles: os dois positivos (com `sample`) têm violação nas duas leituras, e o `ath-flow`
+    recusa os dois. O negativo `refine_decide_efeito` não tem violação em nenhuma, e o `ath-flow` o
+    aceita. O controle `refine_decide_compensacao` está **em disputa**: não tem violação na leitura
+    do teorema, tem na estrita, e o `ath-flow` publicado o recusa.
+  - Limite: num programa que só usa `refine`, toda influência do modelo passa por uma decisão, e O2
+    não tem como achar violação **por construção**. Nos gerados, O2 confirma que não há outro canal
+    do modelo, mas não sustenta sozinho a classificação.
+- **O3, a propriedade do teorema com dado protegido.** Só `web` varia, para integridade, ou só `sec`,
+  para confidencialidade. As ferramentas e o modelo são funções dos argumentos e do prompt, as mesmas
+  dentro de cada família. Como o teorema vale para todo oráculo, cada família se repete com outros
+  valores fixos e quatro oráculos (dois de modelo × dois de mundo). Só execuções normais são
+  comparadas. Limites declarados:
+  - uma chamada observada que falha não aparece no journal do ARX, por isso as ferramentas
+    observadas nunca falham no mundo de O3;
+  - os argumentos das compensações vêm do host, na ordem das chamadas;
+  - o conjunto de entradas é finito: ausência de testemunha não é prova.
+
+### As 95 recusas dos gerados, com o `ath-flow` publicado (93116f0)
+
+Dados em `bench/fluxo/e3/oraculo/publicado_93116f0.json`, 200 programas por gerador:
+
+| gerador | aceitos | recusados: falso positivo sob O1, sem violação em O2 | recusados: falso positivo sob O1, O2 sem pares normais |
+| --- | --- | --- | --- |
+| sagas | 145 | 55 | 0 |
+| chaves | 191 | 9 | 0 |
+| compensação paga | 169 | 29 | 2 |
+
+As 95 recusas são falsos positivos **em relação ao teorema**. É argumento, não teste: sem entrada
+protegida, a propriedade vale por determinismo, e O1 confirma o determinismo. Em relação ao modelo
+adversário (O2), não há violação nos 93 com pares normais. Pelo limite acima, isso não é evidência
+independente.
+
+**A causa, medida.** A primeira hipótese era que a falha do provedor no `refine` estava rotulada
+`⟨2,·⟩`. Corrigi só isso, a prova fechou, e as 95 recusas continuaram. A causa real é anterior: o
+`chk` rotulava o **rascunho** de `infer` com `⟨2,·⟩`. Por isso o rótulo do rascunho `ld` já era não
+confiável, mesmo com campos confiáveis.
+
+### E3b: um relaxamento medido e **não adotado**
+
+Proposta em `bench/fluxo/e3/e3b/` (`relaxamento.patch`, a revisão em `REVISAO.md` e o resultado
+dos oráculos). Duas mudanças em `chk`:
+
+- `infer` rotulado pelos campos (`L.joins ls`);
+- a falha do `refine` como `ld ⋓ κ`.
+
+Ficavam iguais: a prova (três ajustes, sem `sorry`), o enunciado, as hipóteses e os axiomas.
+
+Medido com ele:
+
+- **gerados:** 95 recusas → 0;
+- **corpus:** 0 mudanças nos 710 programas;
+- **adversarial:** O3 certifica 465 contra 439, sem violação, e as recusas com testemunha não mudam.
+
+**A revisão independente (sem ALTA) mostrou por que isso não basta:**
+
+- **M1.** "A prova fecha" não favorece o relaxamento. Numa cópia, o revisor deu a `sample` o rótulo do
+  rascunho, e a prova também fechou. No teorema o modelo é um oráculo fixo, e o rótulo `⟨2,·⟩` é
+  desenho. Isso agora está declarado na seção 4.
+- **M2.** O O2 era circular: ele contava a falha do provedor como decisão admitida, que é exatamente o
+  que o relaxamento muda. Na leitura estrita, **65 das 95** recusas têm testemunha.
+- **M3.** Com um provedor que responde pela ordem das chamadas, um programa vaza no ARX:
+  `sonda_provedor_com_estado.ath`, em que `web` decide uma compensação e um `pay2`. O relaxamento o
+  certificava; o `ath-flow` publicado recusa (E0412). A hipótese do provedor sem estado não estava
+  escrita; agora está.
+
+O teorema não enfraquecia, mas a proteção efetiva contra o modelo e o provedor adversários diminuía.
+Pelo critério do Antonio ("sem enfraquecer o teorema para acomodar o resultado"), isso é acomodar o
+resultado. **O verificador publicado continua o de 93116f0.**
+
+A decisão que destravaria a precisão é de desenho e é dele:
+
+- a falha do provedor num `refine` deve contar como desfecho auditado da decisão de endosso,
+  como já conta no teorema (desvio 3)?
+- se contar, o ARX precisa registrar a falha como evento de decisão no journal, e a hipótese do
+  provedor sem estado passa a carregar a garantia.
+
+É a mesma família da questão c09 (efeitos no `else`).
+
+### A classificação das 95 recusas, com as duas leituras de O2
+
+`bench/fluxo/e3/oraculo/publicado_93116f0.json`:
+
+| gerador | recusas | sem violação nas duas leituras | violação só na leitura estrita | sem pares normais |
+| --- | --- | --- | --- | --- |
+| sagas | 55 | 18 | 37 | 0 |
+| chaves | 9 | 4 | 5 | 0 |
+| compensação paga | 31 | 6 | 23 | 2 |
+| **total** | **95** | **28** | **65** | **2** |
+
+O que se pode afirmar a partir disso:
+
+- as 95 são falsos positivos **em relação à propriedade do teorema**: sem entrada protegida, ela
+  vale por determinismo;
+- **65** são recusas que protegem contra um provedor cuja falha decide compensações ou endossos
+  seguintes: se a falha do provedor não for decisão auditada, elas são recusas corretas;
+- **28** não têm testemunha em nenhuma das leituras, com 24 a 48 execuções adversariais por
+  programa. Isso não prova que sejam falsos positivos.
+
+A leitura estrita também não é critério de nenhum verificador do projeto. Ela marca 37 programas
+que o `ath-flow` publicado aceita. A maioria (25) é do gerador com chaves, que fica fora de F e é
+decidido pelo checker anterior.
+
+### Validação adversarial: o que é recusado sem testemunha (230 no `ath-flow` publicado)
+
+Com o `ath-flow` publicado: 1.504 programas, 439 certificados, **0 com violação de O3**, 651 + 157
+(E0417) recusas com testemunha, 230 + 8 sem testemunha, 31 programas que o checker anterior aceitava
+e que vazam no ARX (`bench/fluxo/e3/adversarial/publicado_93116f0.json`). A tabela da seção acima
+com as duas colunas compara com o E3b.
+
+Inspecionei amostras de cada classe. Há dois tipos:
+
+1. **Limite do oráculo.** O caminho da violação não roda com os oráculos tentados: o modelo falha
+   sempre naquele prompt, ou o dado fixo leva ao ramo seguro. Quando ampliei o oráculo para variar o
+   modelo, o mundo e os valores fixos, os casos sem testemunha caíram de 331 para 202. Os restantes
+   desse tipo são plausivelmente violações reais com outro oráculo.
+2. **Conservadorismo do `chk` diante de `EDiv`.** Exemplo: um `refine` com rascunho que cita `web`,
+   dentro de `atomic`. A falha do provedor decide a compensação, mas a decisão de endosso (`err`) vem
+   antes no traço, e o teorema admite tudo depois dela. É falso positivo por argumento.
+
+   Corrigir isso exigiria que uma falha de `refine` com rótulo de integridade baixo pudesse ter
+   mensagens diferentes nas duas execuções. Isso muda `RelR`, ou seja, a forma do invariante da
+   prova. Não fiz.
+
+Nenhuma dessas recusas é apresentada como falso positivo comprovado.
+
+## 15. Diferenças entre o modelo e os runtimes, medidas
+
+`crates/athc/tests/ciclo2_modelo_runtime.rs` executa cada uma no ARX e fixa o comportamento.
+
+| diferença | modelo | ARX | efeito na garantia |
+| --- | --- | --- | --- |
+| registro de compensação de uma chamada que falha no monitor (R0640, R0701) | a chamada que falha não entra em `ops` | a operação é registrada antes da falha e compensada | correspondência (E4). A compensação extra depende dos mesmos argumentos e contexto que o `chk` confere no sítio; sem violação demonstrada |
+| `await`: número de sondagens | um `polls` para todos os `await`; `awaitL 0` não avalia a condição | avalia ao menos uma vez, depois a cada 5 s até o prazo: 1, 3 e 7 para `within` 0, 10 e 30 | o ARX não é instância do modelo com dois `await` de prazos diferentes: o teorema precisa de `polls` por sítio (E4). A hipótese de tempo continua |
+| aritmética | `+ - *` são primitivas (oráculo); `sum` em `Int` | `i64` com volta: `sum` de `i64::MAX` com 1 dá `i64::MIN` | nenhum na não-interferência (a soma é função das mesmas entradas); diferença de valor no traço (E4) |
+| latência e orçamento | não modelados (hipóteses de tempo e de orçamento) | R0701 quando a latência passa do contrato; R0801 quando a reserva não cabe | uma chamada lenta com argumento não confiável falha, e o `chk` já trata essa falha como dependente dos argumentos: o programa que a usa para decidir compensação é recusado. **Mas um programa certificado vaza no ARX** quando a latência de uma chamada com argumento confiável depende do que o programa escreveu no mundo (`put(web)`, depois `get(req)` lento): `web` decide a compensação. É a soma das hipóteses do estado do mundo e de tempo; o teste fixa que elas são necessárias |
+| orçamento que se esgota | hipótese (aberta na revisão da E1) | com o E6 estático e o monitor R0701, uma reserva só falha depois de uma chamada passar do contrato, que já falhou por R0701 | o canal reduz-se ao de latência acima. Não demonstrado em geral: os tokens das respostas do modelo também consomem orçamento |
+
+## 16. Estado depois desta rodada (28/11, noite)
+
+| item | estado |
+| --- | --- |
+| 93116f0 no `consolidacao/ciclo-1` | publicado; CI verde nos 7 jobs (run 46191760371) |
+| verificador | o de 93116f0, sem mudança |
+| E3b | medido, revisado, **não adotado**; decisão de desenho com o Antonio |
+| oráculos | O1, O2 (duas leituras) e O3, com controles, corrigidos depois da revisão do E3b (B1); B2 (falhas de chamada observada fora do journal do ARX) e B3 (argumentos das compensações pelo host) ficam como limites declarados |
+| critério 6 | as revisões da E3 e do E3b acharam classes novas (sem ALTA na segunda); a contagem recomeça |
