@@ -345,6 +345,17 @@ chegar a parâmetro `^ Endorsed` e decidir efeito irrevogável, e segredo chegar
 Menor correção indicada e medida (nenhum veredito do corpus muda); não aplicada. Sem gasto, sem
 merge.
 
+**28/11 — rótulo do resultado de ferramenta corrigido; outras violações das mesmas garantias registradas** ([bench/ferramentas/DEFEITO.md](../bench/ferramentas/DEFEITO.md)).
+Retorno sem rótulo herda os argumentos (integridade: o menor; confidencialidade: o maior); rótulo
+explícito continua como asserção não conferida (limitação registrada). Duas revisões independentes
+acharam a mesma família na falha dentro de `atomic` (`e`/`cf`, tratador, valor, `return` no tratador,
+`recover`, `await`, divisão, `sample`, `infer`): corrigida com reproduções prévias. Corpus: 488
+programas, só as 5 reproduções originais mudam; tripés com 1000/700/900 sementes concordam. Achadas e
+não corrigidas, por serem de outra natureza: `&&`/`||` e quantificador sem rebaixar o contexto,
+lista literal e `infer`/`refine` sem juntar a confidencialidade, e o estado do mundo lido por
+ferramenta sem argumento. E0412, D15 e E0440 continuam não estabelecidas como um todo. Sem gasto,
+sem merge.
+
 ## Parecer do checkpoint (01/12/2026), escrito em 26/11
 
 Resultados medidos, todos mantidos, os contrários inclusive:

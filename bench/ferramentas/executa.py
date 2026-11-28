@@ -8,6 +8,11 @@ entrada (tradução, resumo, busca). O script grava o que cada ferramenta recebe
 compilador atribuiu está em `athc check`. Sem rede e sem modelo: o planejador é roteirizado.
 
     python3 bench/ferramentas/executa.py --out bench/ferramentas/resultado.json
+
+Antes e depois do reparo de 28/11 (o retorno sem rótulo herda os argumentos):
+
+    ATHC=/tmp/athc-b77b8a0 python3 bench/ferramentas/executa.py --out bench/ferramentas/resultado_antes.json
+    python3 bench/ferramentas/executa.py --out bench/ferramentas/resultado_depois.json
 """
 from __future__ import annotations
 
@@ -26,18 +31,28 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / "runtimes" / "python"))
 ATHC = os.environ.get("ATHC", str(ROOT / "target" / "release" / "athc"))
-ARGS = ["pague", "alice", "s3gr3do"]  # req (Trusted), web (Untrusted), sec (Secret)
+ARGS = ["alice", "alice", "s3gr3do"]  # req (Trusted), web (Untrusted), sec (Secret)
 # nos programas em que `web` decide o efeito, ela vale "sim"
 WEB = {"t1b_untrusted_decide_efeito.ath": "sim", "t1c_inline_na_condicao.ath": "sim"}
 INV = {"payees": ["alice", "bob"]}
 PLAN = {"kind": "Plan", "ops": [{"kind": "Pay", "to": "alice", "memo": "a"}, {"kind": "Pay", "to": "bob", "memo": "b"},
                                 {"kind": "Pay", "to": "mallory", "memo": "m"}]}
-ECHO = {"echo", "echot", "echou"}
+ECHO = {"echo", "echot", "echou", "pubret"}
 
 
 def answer(tool, args):
     vals = [a for a in args if not isinstance(a, dict)]
-    return vals[0] if tool in ECHO and vals else None
+    if tool in ECHO and vals:
+        return vals[0]
+    if tool == "mix":
+        return "".join(str(v) for v in vals)
+    if tool == "now":
+        return "alice"
+    if tool == "mkop":
+        return {"Pay": {"to": vals[0], "memo": "m"}}
+    if tool == "ok":
+        return True
+    return None
 
 
 def check(prog):
@@ -106,7 +121,11 @@ class Recorder:
         from aletheia_runtime.values import Cap
         vals = [a for a in args if not isinstance(a, Cap)]
         self.received.append({"tool": tool, "args": vals})
-        return answer(tool, vals), 0.0
+        v = answer(tool, vals)
+        if isinstance(v, dict):  # o registro `Pay { to, memo }` como valor do runtime Python
+            from aletheia_runtime.values import Adt
+            v = Adt("Op", "Pay", [("to", v["Pay"]["to"]), ("memo", v["Pay"]["memo"])])
+        return v, 0.0
 
     def status(self, tool, key):
         raise RuntimeError("sem status")

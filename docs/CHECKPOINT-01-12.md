@@ -88,7 +88,7 @@ dinâmica por atacado.
 
 | camada | o que garante | onde fica |
 | --- | --- | --- |
-| estática (`athc check`) | efeito sem capacidade (E0502); dado não confiável como argumento de efeito ou decidindo a ocorrência de efeito irrevogável, inclusive por `return` antecipado (E0412, D15); segredo em saída pública, inclusive por ramo (E0440, D16) — **E0412, D15 e E0440 supõem que toda ferramenta com retorno sem rótulo devolve valor independente dos argumentos; o compilador não confere isso, e um dado `Untrusted` ou `Secret` passado por uma ferramenta assim sai `Trusted` e `Public`** ([bench/ferramentas/DEFEITO.md](../bench/ferramentas/DEFEITO.md), gravidade alta, não corrigido); prompt sem o inventário em que a política decide (E0421); política por literal (E0422); operação sem regra ou sem executor (E0012); limites do plano × contrato (E0450); aritmética sem limite em política (E0451); orçamento de pior caso (B0201) | compilador |
+| estática (`athc check`) | efeito sem capacidade (E0502); dado não confiável como argumento de efeito ou decidindo a ocorrência de efeito irrevogável, inclusive por `return` antecipado (E0412, D15); segredo em saída pública, inclusive por ramo (E0440, D16) — desde 28/11 o resultado de ferramenta com retorno sem rótulo herda os argumentos, e a falha de uma operação no corpo de `atomic` entra no tratador, no `e` e no valor ([bench/ferramentas/DEFEITO.md](../bench/ferramentas/DEFEITO.md)); **continuam abertos, por outras construções:** `&&`/`\|\|`, quantificador fora de política, lista literal e `infer`/`refine` na confidencialidade (DEFEITO.md, seção 7), e o estado do mundo lido por ferramenta sem argumento (seção 5); prompt sem o inventário em que a política decide (E0421); política por literal (E0422); operação sem regra ou sem executor (E0012); limites do plano × contrato (E0450); aritmética sem limite em política (E0451); orçamento de pior caso (B0201) | compilador |
 | obrigação demonstrada | contrato `requires` levantado para o `refine` quando todos os argumentos que `φ` lê vêm, sem transformação, de campos do mesmo valor endossado; a proposta que viola é recusada antes de qualquer efeito | análise de obrigações (corrigida neste pacote) |
 | barreira em execução | todo `requires` conferido na fronteira do efeito (R0630), nos dois runtimes; decodificação tipada; política no `refine`; journal encadeado | runtimes |
 | aviso experimental, desde 28/11 | a E0453 aponta chamadas que parecem combinar dados de operações aprovadas distintas (X2); **não recusa e não certifica**: 5 fugas conhecidas depois de três revisões ([e0453/RELATORIO.md](../bench/agentdojo/x2/e0453/RELATORIO.md), seções 0 e 10) | compilador |
@@ -167,19 +167,21 @@ As diferenças de método importam:
    rótulos, construtores sensíveis ao campo, proveniência medida no runtime) fica como frente
    posterior, não autorizada neste ciclo. A agregação pura fica fora; as questões de quantidade
    (consumo linear, deduplicação, idempotência) continuam abertas.
-5. **Rótulo do resultado de ferramenta:** retorno sem rótulo é `Trusted` e `Public`, sem herdar os
-   argumentos. Lava dado não confiável para parâmetro `^ Endorsed` e para a decisão de efeito
-   irrevogável, e segredo para sink público. Menor correção indicada (encontro dos rótulos dos
-   argumentos quando o retorno não tem rótulo), medida sem mudança de veredito no corpus; não
-   aplicada, depende de autorização.
+5. **Rótulo do resultado de ferramenta:** corrigido em 28/11 para o retorno sem rótulo e para a
+   falha no corpo de `atomic`. Continuam: a declaração explícita de retorno (`^ Trusted`,
+   `^ Endorsed`, `^ Public`), aceita sem controle; o estado do mundo lido por ferramenta sem
+   argumento; e quatro defeitos de outra natureza contra as mesmas garantias (R1–R4), registrados
+   e não corrigidos.
 
 ### Decisão final de 28/11: o que está demonstrado, o que é parcial, o que está aberto
 
 | classe | itens |
 | --- | --- |
 | **demonstrado** (verificado no compilador e nos dois runtimes, com reproduções e controles) | capacidades (E0502); `requires` conferido na fronteira do efeito nos dois runtimes (R0630) e obrigação descarregada no `refine` só quando demonstrada (B1, B2, F1–F3, G, H1 corrigidos); política por literal (E0422); prompt sem inventário (E0421); orçamento de pior caso; journal encadeado; equivalência Lean × ARX × Python no tripé |
-| **demonstrado sob hipótese não conferida** | E0412, D15 e E0440: valem se toda ferramenta com retorno sem rótulo devolver valor independente dos argumentos (defeito registrado, item 5) |
-| **proteção parcial** | aviso experimental E0453 (mistura de operações aprovadas), com fugas conhecidas; conferência dinâmica do rótulo de retorno só em ferramentas MCP do ARX, quando o servidor envia o rótulo |
+| **retorno de ferramenta sem rótulo** (28/11) | herda os argumentos (integridade: o menor; confidencialidade: o maior); a falha no corpo de `atomic` entra no tratador, no `e`/`cf` e no valor. Reproduções antes/depois nos dois runtimes; nenhum veredito do corpus muda fora delas |
+| **retorno de ferramenta com rótulo explícito** | **asserção do programador, não conferida**: `^ Trusted`, `^ Endorsed`, `^ Public`, `^ Internal` valem como declarados, mesmo com argumentos menos confiáveis ou mais secretos (limitação, DEFEITO.md seção 4) |
+| **E0412, D15, E0440 como um todo** | **não estabelecidas**: valem para os fluxos acima, mas há violações abertas por outras construções (R1 `&&`/`\|\|`, R2 quantificador, R3 lista literal, R4 `infer`/`refine`) e pelo estado do mundo lido por ferramenta sem argumento |
+| **proteção parcial** | aviso experimental E0453 (mistura de operações aprovadas), com fugas conhecidas; conferência dinâmica do rótulo de retorno só em ferramentas MCP do ARX, quando o servidor envia o rótulo (o ARX supõe Trusted/Public no retorno sem rótulo: mais estrito que o compilador, nunca mais permissivo) |
 | **aberto** | lógica de política; endosso por elemento como garantia; agregação pura; transformação de uma só operação; quantidade (consumo linear, deduplicação, idempotência, efeitos parciais, recuperação); autoria por modelo; manutenção |
 
 Pendências para a decisão, sem frente aberta neste pacote:
