@@ -1023,7 +1023,8 @@ impl<'m> Arx<'m> {
             ExprKind::Binary(op, l, r) => self.binary(*op, l, r),
             ExprKind::Unary(op, x) => match (op, self.eval(x)?) {
                 (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
-                (UnOp::Neg, Value::Int(n)) => Ok(Value::Int(-n)),
+                // `i64` com volta, como `+ - *` e o runtime Python (E4: `-i64::MIN` abortava o processo)
+                (UnOp::Neg, Value::Int(n)) => Ok(Value::Int(n.wrapping_neg())),
                 _ => Err(rt("R0103", "operando inválido").into()),
             },
             ExprKind::If { cond, then, els } => match self.eval(cond)? {
@@ -1438,23 +1439,34 @@ impl<'m> Arx<'m> {
     }
 
     /// Pós-condição observada: sonda até ser verdadeira ou até o prazo esgotar.
+    ///
+    /// O prazo é contado em µs inteiros desde a entrada, não no relógio absoluto em `f64` (Ciclo 2,
+    /// E4, revisão A1): com `deadline = start + within`, o arredondamento fazia o número de
+    /// avaliações depender do relógio na entrada, que pode depender de dado protegido (chamadas
+    /// num ramo anterior). Assim, o número depende só do prazo e das latências da condição.
     fn await_cond(&mut self, cond: &Expr, within: f64) -> R<Value> {
         let start = self.clock;
-        let deadline = start + within;
+        let within_us = (within * 1e6).round() as i64;
+        let poll_us = (AWAIT_POLL * 1e6).round() as i64;
+        let mut elapsed_us: i64 = 0;
         loop {
+            let before = self.clock;
             let ok = match self.eval(cond)? {
                 Value::Bool(b) => b,
                 _ => return Err(rt("R0103", "pós-condição não booleana").into()),
             };
+            elapsed_us += ((self.clock - before) * 1e6).round() as i64;
             if ok {
                 self.journal.push(self.clock, "await_ok", json!({ "after_s": self.clock - start }));
                 return Ok(Value::Unit);
             }
-            if self.clock >= deadline {
+            if elapsed_us >= within_us {
                 self.journal.push(self.clock, "await_timeout", json!({ "within_s": within }));
                 return Err(rt("R0910", format!("pós-condição não observada em {within:.0} s")).into());
             }
-            let step = (deadline - self.clock).min(AWAIT_POLL);
+            let step_us = (within_us - elapsed_us).min(poll_us);
+            let step = step_us as f64 / 1e6;
+            elapsed_us += step_us;
             self.clock += step;
             self.meter.settle(0, 0.0, step);
         }
@@ -1979,7 +1991,8 @@ impl<'m> Arx<'m> {
             (BinOp::Sub, Value::Int(a), Value::Int(b)) => Value::Int(a.wrapping_sub(b)),
             (BinOp::Mul, Value::Int(a), Value::Int(b)) => Value::Int(a.wrapping_mul(b)),
             (BinOp::Div, Value::Int(_), Value::Int(0)) => return Err(rt("R0107", "divisão por zero").into()),
-            (BinOp::Div, Value::Int(a), Value::Int(b)) => Value::Int(a / b),
+            // `i64::MIN / -1` volta a `i64::MIN` (E4: abortava o processo)
+            (BinOp::Div, Value::Int(a), Value::Int(b)) => Value::Int(a.wrapping_div(b)),
             (BinOp::Lt, Value::Int(a), Value::Int(b)) => Value::Bool(a < b),
             (BinOp::Le, Value::Int(a), Value::Int(b)) => Value::Bool(a <= b),
             (BinOp::Gt, Value::Int(a), Value::Int(b)) => Value::Bool(a > b),

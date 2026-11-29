@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from . import blake3
 import json
+import math
 
 from .canon import dumps, est_tokens, loads, wrap_i64
 from .journal import Journal
@@ -317,7 +318,8 @@ class Runtime:
                 if b == 0:
                     raise RtErr("R0107", "divisão por zero")
                 q = abs(a) // abs(b)
-                return q if (a >= 0) == (b >= 0) else -q
+                # `i64::MIN / -1` volta a `i64::MIN`, como no ARX (E4)
+                return wrap_i64(q if (a >= 0) == (b >= 0) else -q)
             if op == "<":
                 return a < b
             if op == "<=":
@@ -1051,19 +1053,28 @@ class Runtime:
         raise RtErr("R0920", f"CompensationFailed: {cf}")
 
     def await_(self, cond, within: float):
+        # O prazo em µs inteiros desde a entrada, como no ARX (Ciclo 2, E4, revisão A1): com o
+        # relógio absoluto em float, o número de avaliações dependia do relógio na entrada.
+        def us(x: float) -> int:
+            return math.floor(x * 1e6 + 0.5)
+
         start = self.clock
-        deadline = start + within
+        within_us, poll_us, elapsed_us = us(within), us(AWAIT_POLL), 0
         while True:
+            before = self.clock
             ok = cond()
             if type(ok) is not bool:
                 raise RtErr("R0103", "pós-condição não booleana")
+            elapsed_us += us(self.clock - before)
             if ok:
                 self.journal.push(self.clock, "await_ok", {"after_s": self.clock - start})
                 return None
-            if self.clock >= deadline:
+            if elapsed_us >= within_us:
                 self.journal.push(self.clock, "await_timeout", {"within_s": within})
                 raise RtErr("R0910", f"pós-condição não observada em {within:.0f} s")
-            step = min(deadline - self.clock, AWAIT_POLL)
+            step_us = min(within_us - elapsed_us, poll_us)
+            step = step_us / 1e6
+            elapsed_us += step_us
             self.clock += step
             self.meter.settle(0, 0.0, step)
 

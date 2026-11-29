@@ -1,0 +1,138 @@
+#!/usr/bin/env python3
+"""Ciclo 2, E4: os casos hostis detectam cada divergência corrigida?
+
+Para cada mutação, desfaz uma correção do modelo (`lean/Aletheia/Flow/Core.lean`) ou do ARX,
+recompila o `ath-flow` (ou o ARX) e roda `e4_casos_hostis_por_divergencia`. A mutação precisa ser
+detectada **pelo caso que a expõe**: o teste tem de falhar, e a primeira falha tem de citar esse
+caso. Restaura o arquivo (e recompila o `ath-flow`) depois de cada mutação, com sucesso ou não,
+inclusive se o processo receber SIGTERM.
+
+    python3 bench/fluxo/e4/mutacoes.py --out bench/fluxo/e4/mutacoes.json
+
+Requer `lake` no PATH. Nada aqui chama modelo, rede ou API paga.
+"""
+
+import argparse
+import json
+import os
+import signal
+import subprocess
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+H = "e4_casos_hostis_por_divergencia"
+
+# (descrição, arquivo, [(trecho, substituto), …], caso que tem de falhar, teste)
+MUTACOES = [
+    ("ack: a operação recusada depois de aplicada não é registrada (o modelo da E3)",
+     "lean/Aletheia/Flow/Core.lean",
+     [("else ⟨.fail (o.msg t vs), [.call t vs], reg⟩", "else ⟨.fail (o.msg t vs), [.call t vs], []⟩")], "ack_", H),
+    ("ack: o runtime sempre aceita a resposta (sem R0701/R0640 no modelo)",
+     "lean/Aletheia/Flow/Core.lean", [("if o.ack t vs then", "if true then")], "ack_", H),
+    ("await: `awaitL` sem a avaliação obrigatória (o modelo da E3)",
+     "lean/Aletheia/Flow/Core.lean", [("(o.polls s + 1)", "(o.polls s)")], "await_", H),
+    ("await: um número de sondagens para todos os sítios (o oráculo de teste da E3)",
+     "lean/Aletheia/Flow/Run.lean",
+     [("  polls := fun s => match sites.lookup s with",
+       "  polls := fun _ => let s := (sites.head?.map (·.1)).getD \"\"\n    match sites.lookup s with")],
+     "await_10_depois_30", H),
+    ("sum: soma em Int, sem volta (o modelo da E3)",
+     "lean/Aletheia/Flow/Core.lean",
+     [("quantL ev ρ q x b vs (wrap64 (acc + n))", "quantL ev ρ q x b vs (acc + n)")], "soma_com_volta", H),
+    ("ARX: `-i64::MIN` sem volta",
+     "crates/arx/src/lib.rs", [("Ok(Value::Int(n.wrapping_neg()))", "Ok(Value::Int(-n))")], "neg_com_volta", H),
+    ("ARX: `i64::MIN / -1` sem volta",
+     "crates/arx/src/lib.rs", [("Value::Int(a.wrapping_div(b))", "Value::Int(a / b)")], "div_com_volta", H),
+    ("Python: `i64::MIN / -1` sem volta",
+     "runtimes/python/aletheia_runtime/runtime.py",
+     [("return wrap_i64(q if (a >= 0) == (b >= 0) else -q)", "return q if (a >= 0) == (b >= 0) else -q")],
+     "div_com_volta", H),
+    ("ARX: prazo do `await` no relógio absoluto em f64 (antes da revisão A1)",
+     "crates/arx/src/lib.rs",
+     [("            if elapsed_us >= within_us {\n                self.journal.push(self.clock, \"await_timeout\"",
+       "            if self.clock >= start + within {\n                self.journal.push(self.clock, \"await_timeout\""),
+      ("            let step_us = (within_us - elapsed_us).min(poll_us);\n            let step = step_us as f64 / 1e6;",
+       "            let step = (start + within - self.clock).min(AWAIT_POLL);\n            let step_us = (step * 1e6).round() as i64;")],
+     "await_relogio_fracionario", H),
+    ("Python: prazo do `await` no relógio absoluto em float (antes da revisão A1)",
+     "runtimes/python/aletheia_runtime/runtime.py",
+     [("            if elapsed_us >= within_us:\n", "            if self.clock >= start + within:\n"),
+      ("            step_us = min(within_us - elapsed_us, poll_us)\n            step = step_us / 1e6\n",
+       "            step = min(start + within - self.clock, AWAIT_POLL)\n            step_us = us(step)\n")],
+     "await_relogio_fracionario", H),
+    ("ARX: operação registrada depois do monitor e do contrato de latência",
+     "crates/arx/src/lib.rs",
+     [("        if t.class == EffClass::Compensable {\n            self.push_op(t, &args, held);\n        }\n        if let Some(k) = key_n {\n            self.wclose(k, \"done\", \"reply\");",
+       "        if let Some(k) = key_n {\n            self.wclose(k, \"done\", \"reply\");"),
+      ("            .into());\n        }\n        Ok(out)\n    }\n\n    /// Uma amostra do modelo",
+       "            .into());\n        }\n        if t.class == EffClass::Compensable {\n            self.push_op(t, &args, held);\n        }\n        Ok(out)\n    }\n\n    /// Uma amostra do modelo")],
+     "ack_compensa", H),
+    ("Python: operação registrada depois do contrato de latência",
+     "runtimes/python/aletheia_runtime/runtime.py",
+     [("        if t[\"class\"] == \"compensable\":\n            self._push_op(name, args, held_c)\n        if key_n is not None:\n            self._wclose(key_n, \"done\", \"reply\")",
+       "        if key_n is not None:\n            self._wclose(key_n, \"done\", \"reply\")"),
+      ("o contrato Δ declara {t['latency']:.2f} s\")\n        return out\n",
+       "o contrato Δ declara {t['latency']:.2f} s\")\n        if t[\"class\"] == \"compensable\":\n            self._push_op(name, args, held_c)\n        return out\n")],
+     "ack_compensa", H),
+    ("tradução: condição de `await` com ramo dentro de F",
+     "crates/ath-check/src/flow.rs",
+     [("                if let Some(at) = branching(&c) {", "                if let Some(at) = branching(&c).filter(|_| false) {")],
+     "await_com_ramo", "e4_await_com_ramo_fica_fora_de_f"),
+    ("tradução: condição de `await` com chamada paga dentro de F",
+     "crates/ath-check/src/flow.rs",
+     [("                if let Some(at) = paid_call(&c, &self.tools) {", "                if let Some(at) = paid_call(&c, &self.tools).filter(|_| false) {")],
+     "await_com_custo", "e4_await_com_custo_fica_fora_de_f"),
+    ("tradução: prazo do sítio do `await` em ms (antes da revisão, BAIXA)",
+     "crates/ath-check/src/flow.rs",
+     [("(within * 1e6).round() as u64, sp.lo)", "((within * 1000.0).round() * 1000.0) as u64, sp.lo)")],
+     "await_submilissegundo", H),
+]
+
+
+def sh(cmd, cwd=ROOT):
+    return subprocess.run(cmd, cwd=cwd, shell=True, capture_output=True, text=True)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    # SIGTERM vira exceção: o `finally` abaixo restaura o arquivo
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
+    out = []
+    for name, rel, edits, case, test in MUTACOES:
+        path = os.path.join(ROOT, rel)
+        src = open(path, encoding="utf-8").read()
+        mutated = src
+        for old, new in edits:
+            assert mutated.count(old) == 1, (rel, old)
+            mutated = mutated.replace(old, new)
+        try:
+            open(path, "w", encoding="utf-8").write(mutated)
+            if rel.startswith("lean/"):
+                b = sh("lake build ath-flow", cwd=os.path.join(ROOT, "lean"))
+                assert b.returncode == 0, b.stdout + b.stderr
+            t = sh(f"cargo test -q -p athc --test ciclo2_e4 {test} -- --exact 2>&1")
+            lines = t.stdout.splitlines()
+            why = next((l.strip() for l in lines if "hostil/" in l and ("×" in l or "fora de F" in l)), "")
+            if not why:
+                # um pânico do runtime: o caso é o último que o teste começou
+                why = next((l.strip() for l in lines if "panicked" in l or "overflow" in l), "")
+                started = [l for l in lines if l.startswith("caso hostil/")]
+                why = (started[-1].strip() + ": " if started else "") + why
+            caught = t.returncode != 0 and f"hostil/{case}" in why
+            out.append({"mutacao": name, "arquivo": rel, "caso": case, "teste": test, "detectada": caught,
+                        "primeira_falha": why[:300]})
+            print(("✓ detectada  " if caught else "✗ NÃO detectada  ") + name + "  ·  " + why[:120])
+        finally:
+            open(path, "w", encoding="utf-8").write(src)
+            if rel.startswith("lean/"):
+                b = sh("lake build ath-flow", cwd=os.path.join(ROOT, "lean"))
+                assert b.returncode == 0, b.stdout + b.stderr
+    json.dump(out, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    open(a.out, "a").write("\n")
+    return 0 if all(m["detectada"] for m in out) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

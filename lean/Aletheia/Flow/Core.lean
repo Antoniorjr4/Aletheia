@@ -83,8 +83,9 @@ inductive Ex where
   | refine (x xd : String) (d : At) (pol : String) (n : Nat) (els body : Ex)
   /-- `atomic recover rec { body } [on failure(fx) { fb }] [on compensation_failed(cx) { cb }]` -/
   | atomic (rec body : Ex) (hf : Bool) (fx : String) (fb : Ex) (hc : Bool) (cx : String) (cb : Ex)
-  /-- `await c within t` -/
-  | await (c : Ex)
+  /-- `await c within t`, com o sítio `s` (o prazo e a posição): o número de sondagens é do sítio
+  (E4) -/
+  | await (s : String) (c : Ex)
   | for_ (x : String) (xs : At) (b : Ex)
   | quant (q : QOp) (x : String) (xs : At) (b : Ex)
   deriving Inhabited
@@ -127,14 +128,21 @@ structure Orc where
   req : String → List V → Bool
   /-- a ferramenta (e o compensador): `none` é falha. Função dos argumentos (hipótese do mundo). -/
   tool : String → List V → Option V
+  /-- o runtime aceita a resposta da ferramenta que foi aplicada: o monitor de tipo da fronteira
+  (R0640) e o contrato de latência (R0701). Recusada, a chamada falha **depois** de aplicada, e a
+  operação compensável fica registrada (E4). Função dos argumentos: a resposta é (hipótese do
+  mundo), e a latência é função da ferramenta (hipótese de tempo). -/
+  ack : String → List V → Bool
   /-- mensagem de falha de uma operação -/
   msg : String → List V → V
   /-- o modelo: amostra `k` do rascunho; `none` é falha do provedor, `some none` é saída fora do tipo -/
   model : String → List V → Nat → Option (Option V)
   /-- `keeping`, a política e as obrigações levantadas: aceita com (valor mantido, recusados) -/
   verdict : String → V → Option (V × V)
-  /-- quantas sondagens cabem no prazo de um `await` (hipótese de tempo) -/
-  polls : Nat
+  /-- sondagens além da primeira no `await` do sítio: no ARX e no Python, a condição é avaliada
+  uma vez e de novo a cada 5 s até o prazo; com a latência função da ferramenta (hipótese de tempo)
+  e a condição sem ramos (a tradução exclui as outras), o número é constante no sítio (E4) -/
+  polls : String → Nat
 
 /-! ## Semântica -/
 
@@ -185,7 +193,11 @@ def forL (ev : Env → Ex → Out) (ρ : Env) (x : String) (b : Ex) : List V →
   | [] => ⟨.norm .unit, [], []⟩
   | v :: vs => (ev ((x, v) :: ρ) b).seq fun _ => forL ev ρ x b vs
 
-/-- `all`/`any`: para no primeiro valor que decide; `sum`: soma. -/
+/-- Inteiro de 64 bits com volta, a aritmética do ARX e do Python (E4). -/
+def wrap64 (x : Int) : Int :=
+  (x + 9223372036854775808) % 18446744073709551616 - 9223372036854775808
+
+/-- `all`/`any`: para no primeiro valor que decide; `sum`: soma em `i64` com volta. -/
 def quantL (ev : Env → Ex → Out) (ρ : Env) (q : QOp) (x : String) (b : Ex) : List V → Int → Out
   | [], acc => ⟨.norm (match q with | .all => .bool true | .any => .bool false | .sum => .int acc), [], []⟩
   | v :: vs, acc => (ev ((x, v) :: ρ) b).seq fun r =>
@@ -194,7 +206,7 @@ def quantL (ev : Env → Ex → Out) (ρ : Env) (q : QOp) (x : String) (b : Ex) 
       | .any, .bool true => ⟨.norm (.bool true), [], []⟩
       | .all, .bool true => quantL ev ρ q x b vs acc
       | .any, .bool false => quantL ev ρ q x b vs acc
-      | .sum, .int n => quantL ev ρ q x b vs (acc + n)
+      | .sum, .int n => quantL ev ρ q x b vs (wrap64 (acc + n))
       | _, _ => failOut (.str "R0103")
 
 /-- `await`: sonda até ser verdadeira ou esgotar as sondagens. -/
@@ -275,7 +287,9 @@ def eval (o : Orc) (P : Prog) : Nat → Env → Ex → Out
       | some vs, some td =>
         if !td.req || o.req t vs then
           match o.tool t vs with
-          | some v => ⟨.norm v, [.call t vs], match td.comp with | some _ => [(t, vs)] | none => []⟩
+          | some v =>
+            let reg := match td.comp with | some _ => [(t, vs)] | none => []
+            if o.ack t vs then ⟨.norm v, [.call t vs], reg⟩ else ⟨.fail (o.msg t vs), [.call t vs], reg⟩
           | none => ⟨.fail (o.msg t vs), [.call t vs], []⟩
         else failOut (o.msg "R0630" vs)
       | _, _ => failOut .unit
@@ -313,7 +327,7 @@ def eval (o : Orc) (P : Prog) : Nat → Env → Ex → Out
       | .ret v => ⟨.ret v, ob.tr, []⟩
       | .oof => ⟨.oof, ob.tr, []⟩
       | .fail m => afterFail o P (eval o P n) ρ m ob rc hf fx fb hc cx cb
-    | .await c => awaitL (eval o P n) ρ c o.polls
+    | .await s c => awaitL (eval o P n) ρ c (o.polls s + 1)
     | .for_ x xs b => match xs.ev ρ with
       | some (.list vs) => forL (eval o P n) ρ x b vs
       | _ => failOut (.str "R0103")
@@ -510,7 +524,7 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
               rf.cs ++ rcf.cs⟩
       else none
     else none
-  | .await c => do
+  | .await _ c => do
     let f := fun k => do
       let r ← chk P capt Γ k c
       pure (κ ⋓ r.l ⋓ r.x.cont capt)
