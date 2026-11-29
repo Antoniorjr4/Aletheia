@@ -948,4 +948,3 @@ axioma extra, e o `chk` e o publicado estão intactos.
 
 A contagem do critério 6 continua zerada. **Com a prova fechada e a revisão de tempo sem ALTA, a
 condição posta para a E2 está cumprida. A E2 não foi iniciada.**
-
