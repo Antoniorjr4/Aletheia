@@ -84,7 +84,7 @@ segunda está na seção C.
 | `requires` conferido na fronteira do efeito (R0630) | monitores nos dois runtimes, não tocados no ciclo; testes de reprodução | toda chamada com contrato, em execução |
 | obrigação descarregada no `refine` só quando demonstrada | B1, B2, F1, F2, G1 e H1 reproduzidos, corrigidos e revisados (F3, G2 e G3 eram excesso de cautela); varredura de 2.412 execuções com R0631 258 → 0 | a análise de obrigações; um erro dela aparece como R0631 em execução |
 | prompt com o inventário da política (E0421); política por literal (E0422) | checker e testes | superfície |
-| orçamento de pior caso (B0201, B0202, B0207) | checker e testes; T1 limita o gasto no núcleo | superfície testada; núcleo provado. **Subestimações conhecidas na superfície** (Ciclo 2, revisões da E4; [CICLO-2.md](CICLO-2.md), seções 4 e 20): a condição de `await` conta uma avaliação; `compensable_calls` não desce em expressão binária, construtor, método nem campo de `infer`; a espera em fila do provedor (429) entra no tempo sem conferência de contrato. Em todos, o runtime recusa as reservas seguintes (R0801), e o programa aceito pode falhar por orçamento; na fila do provedor, o tempo já gasto pode passar do teto. A correção muda vereditos do Ciclo 1 e está como proposta |
+| orçamento de pior caso (B0201, B0202, B0207) | checker e testes; T1 limita o gasto no núcleo | superfície testada; núcleo provado. **Subestimações achadas nas revisões da E4** ([CICLO-2.md](CICLO-2.md), seções 4, 20 e 21): a condição de `await` contava uma avaliação, e `compensable_calls` não descia em expressão binária, construtor, método nem campo de `infer`. As duas foram **corrigidas em 29/11** (desvio 19), sem mudar veredito no corpus. Continua aberta a espera em fila do provedor (429), que entra no tempo sem conferência de contrato: o runtime recusa as reservas seguintes (R0801), e o tempo já gasto pode passar do teto |
 | journal encadeado e adulteração detectada | `verify-journal` e testes | os journals produzidos pelos runtimes |
 | retorno de ferramenta **sem rótulo** herda os argumentos | reproduções antes e depois nos dois runtimes ([bench/ferramentas/DEFEITO.md](../bench/ferramentas/DEFEITO.md)) | as formas reproduzidas; ver C para o que ficou sem terceira revisão |
 | retorno `^ Endorsed` recusado (E0416); `sample` devolve `Untrusted` | checker e testes de 28/11 | superfície |
@@ -115,7 +115,8 @@ retorno que sobem, provedor sem estado, falha de transporte estrita, `ack` como 
 argumentos, latência arredondada a 1 µs função só da ferramenta na condição de `await`, retorno do
 handler não observado, e orçamento que não se esgota (a composição do E6 com o teorema não é
 demonstrada). A retomada depois de queda (RC5) dentro de `await` é testada
-(`e4_retomada_no_await_e_fiel`), não demonstrada.
+(`e4_retomada_no_await_e_fiel` sem WAL; `ciclo2_e4_retomada.rs` com WAL, fita e compensação
+pulada antes do `await`), não demonstrada. Retomada de fita anterior a 29/11 fica fora.
 
 O que não afirma:
 

@@ -45,7 +45,7 @@
     "caso": "neg_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (7299) panicked at crates/arx/src/lib.rs:1032:61:"
+    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (12321) panicked at crates/arx/src/lib.rs:1032:61:"
   },
   {
     "mutacao": "ARX: `i64::MIN / -1` sem volta",
@@ -53,7 +53,7 @@
     "caso": "div_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (8273) panicked at crates/arx/src/lib.rs:2006:70:"
+    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (13296) panicked at crates/arx/src/lib.rs:2024:70:"
   },
   {
     "mutacao": "Python: `i64::MIN / -1` sem volta",
@@ -150,6 +150,22 @@
     "teste": "e4_retomada_no_await_e_fiel",
     "detectada": true,
     "primeira_falha": "assertion `left == right` failed: hostil/retomada × y=a, queda depois da chamada 3: chamadas"
+  },
+  {
+    "mutacao": "ARX: retomada avança o relógio em µs até o absoluto da fita (antes da quarta revisão, R4-A1)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "retomada_wal",
+    "teste": "ciclo2_e4_retomada:retomada_com_compensacao_pulada_nao_desloca_o_await",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/retomada_wal × R4-A1: com queda e retomada, o observável depende do dado protegido"
+  },
+  {
+    "mutacao": "ARX: compensações sem chave com uma só identidade na retomada (antes da quarta revisão)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "compensacoes_sem_chave",
+    "teste": "ciclo2_e4_retomada:compensacoes_sem_chave_nao_colidem_na_retomada",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/compensacoes_sem_chave × a retomada compensa cada operação uma vez"
   },
   {
     "mutacao": "tradução: prazo do sítio do `await` em ms (antes da revisão, BAIXA)",

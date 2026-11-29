@@ -244,6 +244,24 @@ fn agree_int_err_no_evento(a: &[Ev], b: &[Ev]) -> bool {
     i == a.len() && j == b.len()
 }
 
+/// A leitura que o `chk` publicado pretende sustentar (Decisão 1, segundo contraexemplo de
+/// 29/11): numa divergência em que um lado é `err`, a falha só **suprime**. O lado que falhou não
+/// faz nada observável que o outro não faça: o outro pode ter um bloco a mais (o resto do corpo que
+/// a falha interrompeu), e depois os dois seguem relacionados. Entre `acc`/`exh`, como no teorema.
+fn agree_int_supressao(a: &[Ev], b: &[Ev]) -> bool {
+    let i = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+    let (a, b) = (&a[i..], &b[i..]);
+    match (a.first(), b.first()) {
+        (None, None) => true,
+        (Some(Ev::Dec(x)), Some(Ev::Dec(y))) if x == "err" || y == "err" => {
+            let (f, o) = if x == "err" { (&a[1..], &b[1..]) } else { (&b[1..], &a[1..]) };
+            (0..=o.len()).any(|k| agree_int_supressao(f, &o[k..]))
+        }
+        (Some(Ev::Dec(_)), Some(Ev::Dec(_))) => true,
+        _ => false,
+    }
+}
+
 fn agree_int(a: &[Ev], b: &[Ev]) -> bool {
     for (x, y) in a.iter().zip(b) {
         if x != y {
@@ -447,6 +465,34 @@ fn generate_atomic(seed: u64) -> String {
     )
 }
 
+/// Uma saga sem operação compensável antes do `refine` (Decisão 1, 29/11): sem ela, a falha do
+/// provedor não decide compensação, e o `chk` pode certificar um efeito depois do `refine`. É o
+/// caso do segundo contraexemplo de `lean/Aletheia/Flow/Decisao1.lean`, que a família `a` não gera.
+fn generate_atomic_refine(seed: u64) -> String {
+    let mut g = Gen { r: Rng(seed.wrapping_mul(0xA24B_AED4_963E_E407) | 1), vars: Vec::new(), n: 0, in_atomic: true };
+    let src = if g.r.pick(2) == 0 { "web".to_string() } else { g.atom() };
+    // o campo `k` muda o prompt de programa para programa: sem ele, os prompts se repetem entre
+    // programas e a falha do provedor (função do prompt) cai sempre nos mesmos valores de `web`
+    let mut body = vec![format!(
+        "let v = refine infer planner -> Text[..16] {{ q = quote({src}), k = quote(\"s{seed}\") }} by P else {{ \"e\" }}"
+    )];
+    for _ in 0..1 + g.r.pick(3) {
+        // efeitos que o `chk` aceita depois do `refine` (sem compensável: a falha não decide
+        // compensação), para que a família tenha certificados com rascunho não confiável
+        body.push(match g.r.pick(5) {
+            0 | 1 => "pay2(c, v)".to_string(),
+            2 => "pay2(c, req)".to_string(),
+            3 => format!("chk(c, {})", g.atom()),
+            _ => "pub(c, \"x\")".to_string(),
+        });
+    }
+    let after = ["pay2(c, req)", "pub(c, \"y\")", "\"z\""][g.r.pick(3) as usize];
+    format!(
+        "{HEAD}{AGENT}  on go({SIG}) {EFFECTS} {{\n    let r = atomic recover okp(c) {{\n      {}\n      \"ok\"\n    }} on failure(e) {{\n      \"f\"\n    }} on compensation_failed(cf) {{ \"cf\" }}\n    {after}\n    \"ok\"\n  }}\n}}\n",
+        body.join("\n      ")
+    )
+}
+
 const SIG: &str = "req: Text[..16] ^ Trusted, web: Text[..16] ^ Untrusted, sec: Text[..16] ^ Secret";
 
 fn generate(seed: u64) -> String {
@@ -528,6 +574,8 @@ struct O3 {
     int_violation: bool,
     /// violação na leitura "`err` só no evento" (Decisão 1, revisão de 29/11)
     int_violation_err: bool,
+    /// violação na leitura "a falha só suprime" (Decisão 1, segundo contraexemplo de 29/11)
+    int_violation_sup: bool,
     conf_violation: bool,
     normal: usize,
 }
@@ -550,6 +598,9 @@ fn o3(src: &str, template: &str) -> O3 {
                         }
                         if !agree_int_err_no_evento(&runs[i].1, &runs[j].1) {
                             v.int_violation_err = true;
+                        }
+                        if !agree_int_supressao(&runs[i].1, &runs[j].1) {
+                            v.int_violation_sup = true;
                         }
                     }
                 }
@@ -620,6 +671,9 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         let src = format!("{HEAD}{AGENT}  on go({}) {EFFECTS} {{\n    {}\n    \"ok\"\n  }}\n}}\n", f.sig, f.body);
         progs.push((f.name.into(), src, f.args.into()));
     }
+    // a família da Decisão 1, depois dos modelos fixos (a conferência deles abaixo usa a posição)
+    let n_sup: u64 = std::env::var("ATH_ADV_SUP_N").ok().and_then(|v| v.parse().ok()).unwrap_or(n / 4);
+    progs.extend((0..n_sup).map(|s| (format!("s{s}"), generate_atomic_refine(s), r#"[{R}, {W}, {S}]"#.to_string())));
     let mut counts = BTreeMap::<&str, usize>::new();
     let mut rows = Vec::new();
     let mut unsound = Vec::new();
@@ -663,6 +717,14 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         if class.contains("defeito de solidez") {
             unsound.push(format!("{name}\n{src}"));
         }
+        if o.int_violation_sup && !o.int_violation {
+            let k = if class.starts_with("certificado") {
+                "(certificado: viola só a leitura de supressão)"
+            } else {
+                "(não certificado: viola só a leitura de supressão)"
+            };
+            *counts.entry(k).or_default() += 1;
+        }
         if o.int_violation_err && !o.int_violation {
             let k = if class.starts_with("certificado") {
                 "(certificado: viola só a leitura `err` no evento)"
@@ -699,6 +761,7 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         rows.push(json!({ "programa": name, "classe": class, "motivo": why, "construcoes": cons, "checker_anterior_aceita": legacy_ok,
                           "violacao_integridade": o.int_violation, "violacao_confidencialidade": o.conf_violation,
                           "violacao_integridade_err_no_evento": o.int_violation_err,
+                          "violacao_integridade_supressao": o.int_violation_sup,
                           "execucoes_normais": o.normal }));
     }
     eprintln!("adversarial: {counts:?}");
@@ -722,7 +785,7 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
     }
     assert!(unsound.is_empty(), "programas certificados com violação de O3:\n{}", unsound.join("\n---\n"));
     // os modelos fixos de A1/A2 são recusados e têm testemunha
-    for (name, _) in progs.iter().skip((n + n / 2) as usize).map(|p| (&p.0, ())) {
+    for (name, _) in progs.iter().skip((n + n / 2) as usize).take(FIXED.len()).map(|p| (&p.0, ())) {
         let row = rows.iter().find(|r| r["programa"] == **name).unwrap();
         assert_eq!(row["classe"], "recusado: violação confirmada", "{name}: {row}");
     }
@@ -733,8 +796,10 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
 fn depura() {
     let src = std::fs::read_to_string(std::env::var("ATH_ADV_FILE").unwrap()).unwrap();
     let m = ath_syntax::parse_module(&src).unwrap();
-    for w in VALS {
-        let (ok, int, _) = run(&m, args_for(r#"[{R}, {W}, {S}]"#, "a", w, "a"), 0, true);
-        eprintln!("{w}: normal={ok} {int:?}");
+    for salt in SAIS {
+        for w in VALS {
+            let (ok, int, _) = run(&m, args_for(r#"[{R}, {W}, {S}]"#, "a", w, "a"), salt, true);
+            eprintln!("sal {salt} · {w}: normal={ok} {int:?}");
+        }
     }
 }

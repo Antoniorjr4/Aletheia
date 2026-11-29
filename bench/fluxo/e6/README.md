@@ -1,7 +1,8 @@
-# Ciclo 2: correção do E6 medida, não adotada
+# Ciclo 2: correção do E6, medida e adotada (29/11)
 
 As subestimações do verificador de orçamento (E6) achadas nas revisões da E4 (`docs/CICLO-2.md`,
-seções 4, 20 e 21) e uma correção, medida.
+seções 4, 20 e 21) e a correção, medida antes de adotar. Adotada em 29/11 (desvio 19 da seção 9);
+regressões em `crates/athc/tests/ciclo2_e6.rs`.
 
 | arquivo | o que é |
 | --- | --- |

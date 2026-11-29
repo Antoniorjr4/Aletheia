@@ -98,4 +98,76 @@ example : projT .int P (eval o P 20 ρ₁ term).tr = projT .int P (eval o P 20 �
   obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp certificado
   exact flow_integrity o P resp hr low_eq 20 normal₁ normal₂
 
+/-! ## Segundo contraexemplo: "`err` só no evento" também é falsa para o `chk` publicado
+
+A formulação corrigida (proposta, seção 5.2) admitia a divergência em `err` só no evento, com o
+resto do traço relacionado. Com um efeito depois do `refine` dentro do `atomic`, o lado que aceitou
+executa o efeito e o lado que falhou não: o resto difere. A falha **suprime** o efeito; não o causa.
+-/
+
+/-- `err` só no evento: o resto do traço tem de continuar relacionado. -/
+inductive RelE : List SEv → List SEv → Prop
+  | nil : RelE [] []
+  | same (e : SEv) {s₁ s₂} : RelE s₁ s₂ → RelE (e :: s₁) (e :: s₂)
+  | aud {e₁ e₂ : SEv} (s₁ s₂) : isAudited e₁ → isAudited e₂ → e₁ ≠ e₂ → RelE (e₁ :: s₁) (e₂ :: s₂)
+  | errL (d) {s₁ s₂} : RelE s₁ s₂ → RelE (.endorse .err :: s₁) (.endorse d :: s₂)
+  | errR (d) {s₁ s₂} : RelE s₁ s₂ → RelE (.endorse d :: s₁) (.endorse .err :: s₂)
+
+def pay : Tool := { ps := [⟨none, 2⟩, ⟨some 1, 2⟩], irrev := false, req := false, comp := none,
+                     reti := none, retc := none }
+def P₂ : Prog := ⟨[("pay2", pay)]⟩
+
+/-- `atomic recover true { let d = infer m { w }; let x = refine d by P else { "e" };
+pay2(c, x); "ok" } on failure(e) { "f" } on compensation_failed(cf) { "cf" }` -/
+def term₂ : Ex :=
+  .atomic (.atom (.lit (.bool true)))
+    (.let_ "d" (.infer "m" [.var "w"])
+      (.refine "x" "xd" (.var "d") "P@0" 1 (.atom (.lit (.str "e")))
+        (.let_ "_" (.call "pay2" [.var "c", .var "x"]) (.atom (.lit (.str "ok"))))))
+    true "e" (.atom (.lit (.str "f"))) true "cf" (.atom (.lit (.str "cf")))
+
+def Γ₂ : Ctx := [("c", ⟨0, 0⟩), ("w", ⟨2, 0⟩)]
+def o₂ : Orc := { o with tool := fun _ _ => some .unit }
+def σ₁ : Env := [("c", .str "%cap"), ("w", .str "a")]
+def σ₂ : Env := [("c", .str "%cap"), ("w", .str "b")]
+
+theorem certificado₂ : (chk P₂ false Γ₂ L.bot term₂).isSome = true := by decide
+
+theorem traco₂₁ : projT .int P₂ (eval o₂ P₂ 30 σ₁ term₂).tr = [.endorse .err] := rfl
+theorem traco₂₂ : projT .int P₂ (eval o₂ P₂ 30 σ₂ term₂).tr =
+    [.endorse (.acc (.str "v")), .call "pay2" [.str "v"]] := rfl
+theorem desfecho₂₁ : (eval o₂ P₂ 30 σ₁ term₂).r = .norm (.str "f") := rfl
+theorem desfecho₂₂ : (eval o₂ P₂ 30 σ₂ term₂).r = .norm (.str "ok") := rfl
+
+theorem corrigida_falsa :
+    ¬ RelE (projT .int P₂ (eval o₂ P₂ 30 σ₁ term₂).tr) (projT .int P₂ (eval o₂ P₂ 30 σ₂ term₂).tr) := by
+  rw [traco₂₁, traco₂₂]
+  intro h
+  cases h with
+  | aud _ _ a₁ _ _ => exact a₁
+  | errL _ h' => cases h'
+
+/-! ## Terceiro: em F, sem a restrição da superfície, a falha pode até causar efeito
+
+A leitura que o `chk` sustenta nos programas da superfície é "a falha só suprime": o lado que
+falhou não faz nada observável que o outro não faça. Em F ela precisa de uma hipótese que a
+superfície já impõe (E0602, `return` dentro de `atomic`): com `ret` no corpo do `atomic`, o lado
+que aceitou sai do handler e o lado que falhou continua depois do `atomic` e executa `pay2`.
+-/
+
+/-- `let r = atomic { …; let x = refine d by P else { "e" }; return "r" } …; pay2(c, "k"); "ok"` -/
+def term₃ : Ex :=
+  .let_ "r" (.atomic (.atom (.lit (.bool true)))
+    (.let_ "d" (.infer "m" [.var "w"])
+      (.refine "x" "xd" (.var "d") "P@0" 1 (.atom (.lit (.str "e"))) (.ret (.lit (.str "r")))))
+    true "e" (.atom (.lit (.str "f"))) true "cf" (.atom (.lit (.str "cf"))))
+  (.let_ "_" (.call "pay2" [.var "c", .lit (.str "k")]) (.atom (.lit (.str "ok"))))
+
+theorem certificado₃ : (chk P₂ false Γ₂ L.bot term₃).isSome = true := by decide
+
+/-- O lado que falhou executa `pay2(c, "k")`; o que aceitou sai por `return` antes. -/
+theorem traco₃₁ : projT .int P₂ (eval o₂ P₂ 30 σ₁ term₃).tr =
+    [.endorse .err, .call "pay2" [.str "k"]] := rfl
+theorem traco₃₂ : projT .int P₂ (eval o₂ P₂ 30 σ₂ term₃).tr = [.endorse (.acc (.str "v"))] := rfl
+
 end Aletheia.Flow.Decisao1

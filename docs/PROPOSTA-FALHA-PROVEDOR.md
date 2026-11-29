@@ -5,6 +5,10 @@ Ciclo 2, Decisão 1 (28/11/2026). **Proposta. Nada disto foi implementado.** O t
 continua em vigor, agora com as correções do modelo da E4. Essas correções são de correspondência e
 não tocam o tratamento do `refine` (`docs/CICLO-2.md`, §17). A tentativa E3b continua rejeitada.
 
+**Atualização de 29/11 (2): a formulação corrigida da seção 5.2 também é falsa para o `chk`
+publicado.** O alvo passou a ser "a falha só suprime", com a hipótese "sem `return` dentro de
+`atomic`" (seção 6). A medição da seção 5.2 não cobria o caso decisivo.
+
 **Atualização de 29/11: a prova da seção 3.1 foi tentada, e a propriedade proposta é falsa.** Há
 um contraexemplo verificado em Lean: um termo certificado pelo `chk` publicado em que o próprio
 evento de decisão difere. Não há verificador útil que a satisfaça. A seção 5 propõe a formulação
@@ -274,3 +278,63 @@ Rel t₁ t₂ :=
   implementados.
 
 **A decidir:** adotar a formulação corrigida e fazer a reescrita da prova.
+
+## 6. Segundo e terceiro contraexemplos; o alvo "a falha só suprime" (29/11)
+
+### 6.1 "`err` só no evento" é falsa
+
+`corrigida_falsa`, em `lean/Aletheia/Flow/Decisao1.lean`:
+
+```
+atomic { let x = refine (infer m { w }) by P else { "e" }; pay2(c, x); "ok" } …
+```
+
+- É certificado.
+- Os traços são `[err]` contra `[acc v, pay2 v]`: o lado que aceitou executa o efeito, e o que
+  falhou não.
+- A falha **suprime** o efeito; não o causa.
+
+A medição da seção 5.2 não via isso. A família `a` do gerador sempre tinha uma operação
+compensável antes do `refine`, e aí a falha decide compensação e o `chk` recusa. Com a família `s`
+(sem compensável antes do `refine`, com efeitos depois dele), `ATH_ADV_N=1000`, 1.754 programas
+(`bench/fluxo/decisao1/adversarial_1000.json`):
+
+| leitura | certificados que a violam |
+| --- | --- |
+| teorema publicado (`EDiv`) | 0 de 664 |
+| "`err` só no evento" (5.2) | **116** de 664 |
+| "a falha só suprime" (6.2) | **0** de 664 |
+
+Na leitura de supressão, 3 não certificados a violam.
+
+### 6.2 O alvo: a falha só suprime
+
+`Sup` (`lean/Aletheia/Flow/Lemmas.lean`):
+
+- numa divergência em que um lado tem `err` e o outro uma decisão `d`, o lado que falhou **não faz
+  nada observável que o outro não faça**;
+- o outro pode ter um bloco a mais (o resto do trecho que a falha interrompeu);
+- depois, os dois seguem relacionados.
+
+Entre `acc` e `exh`, a divergência continua livre, como no teorema publicado. `Sup` implica o
+teorema publicado (`Sup.eq_or_ediv`) e, para a confidencialidade, a igualdade
+(`Sup.eq_of_noEnd`).
+
+### 6.3 Em F, a falha pode até causar efeito: a hipótese "sem `return` dentro de `atomic`"
+
+`term₃`, em `Decisao1.lean`:
+
+- `return` no corpo do `atomic`, depois do `refine`;
+- o lado que aceitou sai por `return`;
+- o lado que falhou continua depois do `atomic` e executa `pay2`: traços `[err, pay2 k]` contra
+  `[acc v]`.
+
+A superfície já proíbe isso (E0602), e a tradução nunca produz esse termo. Mas o teorema vale para
+todo termo de F. A propriedade de supressão é enunciada com a hipótese "nenhum `ret` no corpo de
+um `atomic`", conferível no termo.
+
+### 6.4 Estado
+
+- A prova de `Sup`, sem mudar o `chk`, está em andamento.
+- Os contraexemplos estão verificados.
+- Nada no teorema publicado nem no `chk` mudou.

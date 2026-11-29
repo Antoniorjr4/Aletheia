@@ -299,12 +299,18 @@ impl Walker<'_, '_> {
                 let failure = self.block(body).seq(PCost::leaf(comp)).seq(self.expr(recover)).seq(handlers);
                 success.alt(failure)
             }
-            ExprKind::Await { cond, within } => self.expr(cond).seq(PCost::leaf(Cost {
-                tok: 0,
-                usd: 0.0,
-                wall: *within,
-                trace: vec![("await".into(), *within)],
-            })),
+            // Ciclo 2, revisões da E4 (adotado em 29/11): a condição é avaliada até ⌈prazo/5 s⌉ + 1
+            // vezes; tokens e US$ pagos a cada uma. O tempo fica: o pior caso já é uma avaliação
+            // mais o prazo. A reserva do compensador de cada avaliação entra em `compensable_calls`.
+            ExprKind::Await { cond, within } => {
+                let n = (within / 5.0).ceil().max(0.0) as u32 + 1;
+                let mut c = self.expr(cond);
+                for side in [&mut c.fall, &mut c.ret].into_iter().flatten() {
+                    side.tok *= n as u64;
+                    side.usd *= n as f64;
+                }
+                c.seq(PCost::leaf(Cost { tok: 0, usd: 0.0, wall: *within, trace: vec![("await".into(), *within)] }))
+            }
             // Reconciliação é obrigação fora do contrato Δ (spec 2.7): não entra no pior caminho.
             ExprKind::Reconcile { .. } | ExprKind::Transfer(_) => PCost::zero(),
             ExprKind::List(items) => self.seq_all(items.iter()),
@@ -347,8 +353,38 @@ fn compensable_calls<'m>(cx: &Ctx<'m>, b: &Block) -> Vec<(String, &'m ToolDecl)>
                     blk(cx, b, out);
                 }
             }
-            ExprKind::Match { arms, .. } => arms.iter().for_each(|a| ex(cx, &a.body, out)),
+            ExprKind::Match { scrut, arms } => {
+                ex(cx, scrut, out);
+                arms.iter().for_each(|a| ex(cx, &a.body, out));
+            }
             ExprKind::Field(r, _) | ExprKind::Unary(_, r) | ExprKind::Quote(r) | ExprKind::Commit(r) => ex(cx, r, out),
+            // Ciclo 2, revisão do conserto da E4 (adotado em 29/11): também dentro de expressão
+            // binária, construtor, método, campo de `infer`, `return`, rascunho e `else` de `refine`,
+            // e na condição de `await` (uma reserva por avaliação)
+            ExprKind::Binary(_, l, r) => {
+                ex(cx, l, out);
+                ex(cx, r, out);
+            }
+            ExprKind::Ctor { fields, .. } | ExprKind::Infer { fields, .. } => {
+                fields.iter().for_each(|(_, v)| ex(cx, v, out))
+            }
+            ExprKind::Method { recv, args, .. } => {
+                ex(cx, recv, out);
+                args.iter().for_each(|a| ex(cx, a, out));
+            }
+            ExprKind::Return(v) => ex(cx, v, out),
+            ExprKind::Refine { draft, els, .. } => {
+                ex(cx, draft, out);
+                blk(cx, els, out);
+            }
+            ExprKind::Await { cond, within } => {
+                let n = (within / 5.0).ceil().max(0.0) as usize + 1;
+                let mut inner = Vec::new();
+                ex(cx, cond, &mut inner);
+                for _ in 0..n {
+                    out.extend(inner.iter().cloned());
+                }
+            }
             ExprKind::List(items) => items.iter().for_each(|a| ex(cx, a, out)),
             // Cada iteração registra seus efeitos compensáveis: o pior caso compensa `hi` vezes.
             ExprKind::For { iter, body, .. } => {
