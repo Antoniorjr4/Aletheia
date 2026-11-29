@@ -2235,7 +2235,14 @@ impl<'m> Arx<'m> {
                 }
                 // a entrada observada antes da queda: o relógio e o medidor voltam ao que eram
                 self.clock = rec["clock"].as_f64().unwrap_or(0.0).max(self.clock);
-                self.ticks_us = self.ticks_us.max((self.clock * 1e6).round() as i64);
+                // o relógio em µs vem da fita, como foi ao vivo: recalculá-lo do relógio em `f64`
+                // refazia, na retomada, o arredondamento do A1' (terceira revisão da E4, R3-A1).
+                // Fita sem o campo (anterior a 29/11): o cálculo antigo, e o `await` depois da
+                // retomada pode avaliar a condição um número diferente de vezes
+                self.ticks_us = match rec["ticks_us"].as_i64() {
+                    Some(t) => self.ticks_us.max(t),
+                    None => self.ticks_us.max((self.clock * 1e6).round() as i64),
+                };
                 if let Some(m) = rec["meter"].as_array() {
                     // (só para cima: a fita nunca diminui o que a re-execução já contou)
                     self.meter.tok = m.first().and_then(|x| x.as_u64()).unwrap_or(0).max(self.meter.tok);
@@ -2549,6 +2556,7 @@ impl<'m> Arx<'m> {
         self.tlog(
             "ret",
             json!({ "key": key, "n": n, "tool": tool, "args": ah, "r": body, "clock": self.clock,
+                    "ticks_us": self.ticks_us,
                     "meter": [self.meter.tok, self.meter.usd, self.meter.wall], "pushed": pushed }),
         );
     }

@@ -221,6 +221,29 @@ fn run(m: &ath_syntax::ast::Module, args: Vec<Value>, salt: u8, refine_only: boo
     (ok, int, conf)
 }
 
+/// A leitura proposta na Decisão 1 (revisão de 29/11): uma divergência entre decisões em que um
+/// lado é `err` (falha do provedor) é admitida **só no evento**; o resto do traço precisa
+/// continuar igual (a falha não autoriza nada). Entre `acc`/`exh`, como no teorema publicado.
+fn agree_int_err_no_evento(a: &[Ev], b: &[Ev]) -> bool {
+    let (mut i, mut j) = (0, 0);
+    while i < a.len() && j < b.len() {
+        if a[i] == b[j] {
+            i += 1;
+            j += 1;
+            continue;
+        }
+        match (&a[i], &b[j]) {
+            (Ev::Dec(x), Ev::Dec(y)) if x == "err" || y == "err" => {
+                i += 1;
+                j += 1;
+            }
+            (Ev::Dec(_), Ev::Dec(_)) => return true,
+            _ => return false,
+        }
+    }
+    i == a.len() && j == b.len()
+}
+
 fn agree_int(a: &[Ev], b: &[Ev]) -> bool {
     for (x, y) in a.iter().zip(b) {
         if x != y {
@@ -503,6 +526,8 @@ fn args_for(template: &str, r: &str, w: &str, s: &str) -> Vec<Value> {
 #[derive(Debug, Default)]
 struct O3 {
     int_violation: bool,
+    /// violação na leitura "`err` só no evento" (Decisão 1, revisão de 29/11)
+    int_violation_err: bool,
     conf_violation: bool,
     normal: usize,
 }
@@ -522,6 +547,9 @@ fn o3(src: &str, template: &str) -> O3 {
                     for j in i + 1..runs.len() {
                         if !agree_int(&runs[i].1, &runs[j].1) {
                             v.int_violation = true;
+                        }
+                        if !agree_int_err_no_evento(&runs[i].1, &runs[j].1) {
+                            v.int_violation_err = true;
                         }
                     }
                 }
@@ -635,6 +663,14 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         if class.contains("defeito de solidez") {
             unsound.push(format!("{name}\n{src}"));
         }
+        if o.int_violation_err && !o.int_violation {
+            let k = if class.starts_with("certificado") {
+                "(certificado: viola só a leitura `err` no evento)"
+            } else {
+                "(não certificado: viola só a leitura `err` no evento)"
+            };
+            *counts.entry(k).or_default() += 1;
+        }
         if legacy_ok && (o.int_violation || o.conf_violation) {
             *counts.entry("(checker anterior aceitava, com violação)").or_default() += 1;
         }
@@ -662,6 +698,7 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         }
         rows.push(json!({ "programa": name, "classe": class, "motivo": why, "construcoes": cons, "checker_anterior_aceita": legacy_ok,
                           "violacao_integridade": o.int_violation, "violacao_confidencialidade": o.conf_violation,
+                          "violacao_integridade_err_no_evento": o.int_violation_err,
                           "execucoes_normais": o.normal }));
     }
     eprintln!("adversarial: {counts:?}");

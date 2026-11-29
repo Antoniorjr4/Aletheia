@@ -630,3 +630,8 @@ open Aletheia
 
 /-- info: 'Aletheia.Flow.confine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Flow.confine
+
+/-! ## Ciclo 2, Decisão 1: o contraexemplo da proposta "`EDiv` sem `err`" -/
+
+/-- info: 'Aletheia.Flow.Decisao1.proposta_falsa' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Flow.Decisao1.proposta_falsa
