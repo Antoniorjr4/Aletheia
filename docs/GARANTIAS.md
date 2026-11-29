@@ -113,10 +113,24 @@ sob as hipóteses da seção E e as do enunciado. A lista completa está na seç
 [CICLO-2.md](CICLO-2.md); entre elas: terminação, estado do mundo, `Resp` para os rótulos de
 retorno que sobem, provedor sem estado, falha de transporte estrita, `ack` como função dos
 argumentos, latência arredondada a 1 µs função só da ferramenta na condição de `await`, retorno do
-handler não observado, e orçamento que não se esgota (a composição do E6 com o teorema não é
+handler não observado, e orçamento que não se esgota (o medidor liquida o tempo em µs arredondados, e o E6 soma o contrato e o prazo arredondados para cima) (a composição do E6 com o teorema não é
 demonstrada). A retomada depois de queda (RC5) dentro de `await` é testada
 (`e4_retomada_no_await_e_fiel` sem WAL; `ciclo2_e4_retomada.rs` com WAL, fita e compensação
 pulada antes do `await`), não demonstrada. Retomada de fita anterior a 29/11 fica fora.
+
+**Falha do provedor (Decisão 1, 29/11).**
+
+- O teorema publicado deixa livre o traço depois de qualquer evento de decisão, inclusive do
+  `err` do `refine` (falha do modelo ou do provedor, ou R0105).
+- Para os mesmos certificados, com a hipótese adicional de que nenhum `atomic` tem `return` no
+  corpo, vale um teorema mais forte: `Aletheia.Flow.S.flow_integrity_sup`.
+  - A superfície impõe essa hipótese (E0602).
+  - O `ath-flow check` a confere por unidade (`sem_ret_atomic`).
+- O que ele garante: no ponto do `err`, a falha não abre divergência livre. Sem decisão depois
+  do `err`, o lado que falhou não faz nada observável que o outro não faça.
+- O limite: com decisões depois do `err`, o pareamento é existencial
+  ([CICLO-2.md](CICLO-2.md), seção 23).
+- A falha **não** é tratada como decisão auditada de endosso.
 
 O que não afirma:
 

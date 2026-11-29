@@ -176,10 +176,11 @@ theorem EDiv.pre {O t₁ t₂} (h : EDiv O t₁ t₂) (c : List SEv) : EDiv O (c
 
 /-! ## Decisão 1: a falha do provedor só suprime
 
-`Sup t₁ t₂`: os traços coincidem, ou divergem numa decisão auditada (`acc`/`exh`, e daí em diante
-livres), ou um lado tem `err` onde o outro tem uma decisão `d`: o lado que falhou não faz nada
-observável que o outro não faça. O outro pode ter um bloco `q` a mais (o resto do trecho que a
-falha interrompeu), e depois os dois seguem relacionados por `Sup`. -/
+`Sup t₁ t₂`: os traços coincidem, ou divergem num par de decisões auditadas diferentes (`acc`/`exh`,
+e daí em diante livres), ou um lado tem `err` onde o outro tem uma decisão `d`: o outro tem um bloco
+`q` a mais, e depois os dois seguem relacionados por `Sup`. O bloco `q` é qualquer lista: sem
+decisão depois do `err`, a cauda do lado que falhou é sufixo literal da do outro
+(`Sup.err_suffix`); com decisões depois, o pareamento delas é existencial. -/
 
 inductive Sup : List SEv → List SEv → Prop
   | nil : Sup [] []
@@ -247,6 +248,10 @@ theorem PendS.close {t₁ t₂} (h : PendS t₁ t₂) {c₁ c₂ : List SEv} (hc
   obtain ⟨p₁, p₂, d, q, hp, rfl, rfl, hd⟩ := h
   simpa using hp.app (Sup.errL q hd hc)
 
+/-- Uma falha pendente já é uma supressão. -/
+theorem PendS.sup {t₁ t₂} (h : PendS t₁ t₂) : Sup t₁ t₂ := by
+  simpa using h.close (c₁ := []) (c₂ := []) .nil
+
 theorem PendS.closeR {t₁ t₂} (h : PendS t₁ t₂) {c₁ c₂ : List SEv} (hc : Sup c₂ c₁) :
     Sup (t₂ ++ c₂) (t₁ ++ c₁) := by
   obtain ⟨p₁, p₂, d, q, hp, rfl, rfl, hd⟩ := h
@@ -292,6 +297,29 @@ theorem Sup.eq_of_noEnd {a b : List SEv} (h : Sup a b) (ha : ∀ e ∈ a, ¬ isE
   | aud => exact absurd (show isEnd (.endorse _) from trivial) (ha _ List.mem_cons_self)
   | errL => exact absurd (show isEnd (.endorse .err) from trivial) (ha _ List.mem_cons_self)
   | errR => exact absurd (show isEnd (.endorse .err) from trivial) (hb _ List.mem_cons_self)
+
+theorem Sup.eq_of_noEnd_l {a b : List SEv} (h : Sup a b) (ha : ∀ e ∈ a, ¬ isEnd e) : a = b := by
+  induction h with
+  | nil => rfl
+  | cons e _ ih => rw [ih (fun x hx => ha x (by simp [hx]))]
+  | aud => exact absurd trivial (ha _ List.mem_cons_self)
+  | errL => exact absurd trivial (ha _ List.mem_cons_self)
+  | errR => exact absurd trivial (ha _ List.mem_cons_self)
+
+/-- **"Só suprime", na forma literal.** Sem decisão depois do `err`, a cauda do lado que falhou é
+sufixo da cauda do outro: ele não faz nada observável que o outro não faça. -/
+theorem Sup.err_suffix {d : Dec} {s r : List SEv} (h : Sup (.endorse .err :: s) (.endorse d :: r))
+    (hd : d ≠ .err) (hs : ∀ e ∈ s, ¬ isEnd e) : ∃ q, r = q ++ s := by
+  generalize ha : (SEv.endorse .err :: s) = x at h
+  generalize hb : (SEv.endorse d :: r) = y at h
+  cases h with
+  | nil => cases ha
+  | cons e h' => cases ha; cases hb; exact (hd rfl).elim
+  | aud _ _ h₁ => cases ha; exact absurd rfl h₁
+  | errL q _ h' =>
+    cases ha; cases hb
+    exact ⟨q, by rw [h'.eq_of_noEnd_l hs]⟩
+  | errR q hd' _ => cases ha; exact absurd rfl hd'
 
 theorem projT_conf_noEnd (c : Nat) (P : Prog) (t : List Ev) : ∀ e ∈ projT (.conf c) P t, ¬ isEnd e := by
   intro e he

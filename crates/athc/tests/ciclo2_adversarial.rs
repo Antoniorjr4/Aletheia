@@ -656,6 +656,22 @@ fn verdict(src: &str) -> (Verdict, bool, String) {
     (v, legacy_ok, why)
 }
 
+/// A hipótese da supressão (`Aletheia.Flow.atomicNoRet`, Decisão 1) em todas as unidades do termo
+/// traduzido, como o `ath-flow check` a calcula.
+fn sem_ret_atomic(src: &str) -> bool {
+    let m = ath_syntax::parse_module(src).unwrap();
+    let tr = ath_check::flow::translate(&m);
+    let input = ath_check::flow::input(&tr);
+    let dir = std::env::temp_dir().join(format!("ath-adv-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("termo.json");
+    std::fs::write(&p, input.to_string()).unwrap();
+    let out = std::process::Command::new(ath_check::flow::binary().unwrap()).arg("check").arg(&p).output().unwrap();
+    assert!(out.status.success(), "ath-flow check: {}", String::from_utf8_lossy(&out.stderr));
+    let vs: Vec<Json> = serde_json::from_slice(&out.stdout).unwrap();
+    vs.iter().all(|v| v["sem_ret_atomic"] == json!(true))
+}
+
 #[test]
 fn validacao_adversarial_com_o_oraculo_do_teorema() {
     if ath_check::flow::binary().is_none() {
@@ -716,6 +732,14 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         };
         if class.contains("defeito de solidez") {
             unsound.push(format!("{name}\n{src}"));
+        }
+        // o teorema da supressão cobre o certificado só com a hipótese; a superfície a impõe (E0602)
+        let hip = if class.starts_with("certificado") { Some(sem_ret_atomic(src)) } else { None };
+        if hip == Some(false) {
+            unsound.push(format!("{name}: certificado sem a hipótese da supressão (return no corpo de um atomic)\n{src}"));
+        }
+        if hip == Some(true) {
+            *counts.entry("(certificado: com a hipótese da supressão)").or_default() += 1;
         }
         if o.int_violation_sup && !o.int_violation {
             let k = if class.starts_with("certificado") {

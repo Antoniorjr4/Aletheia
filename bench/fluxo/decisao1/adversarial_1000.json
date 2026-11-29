@@ -28507,6 +28507,7 @@
     }
   ],
   "resumo": {
+    "(certificado: com a hipótese da supressão)": 664,
     "(certificado: viola só a leitura `err` no evento)": 116,
     "(checker anterior aceitava, com violação)": 55,
     "(não certificado: viola só a leitura `err` no evento)": 5,

@@ -2,6 +2,7 @@ import Aletheia.Flow.Core
 import Aletheia.Flow.Wire
 import Aletheia.Flow.Why
 import Aletheia.Flow.Run
+import Aletheia.Flow.NoRet
 
 /-!
 # `ath-flow`: o verificador de fluxo provado, compilado
@@ -15,9 +16,10 @@ O veredito de cada unidade é `Aletheia.Flow.chk P false Γ L.bot e`, **a mesma 
 a qual `flow_integrity` e `flow_confidentiality` são provados (`Aletheia/Flow/NI.lean`). Nada
 aqui reimplementa a regra: o leitor (`Wire`) só monta o termo, e `chkW` (`Why`) só localiza a
 recusa para a mensagem. Se `chkW` discordar de `chk`, a saída diz `"located": false` e o
-veredito continua o de `chk`.
+veredito continua o de `chk`. `sem_ret_atomic` diz se o termo satisfaz a hipótese da supressão
+(`Aletheia.Flow.atomicNoRet`, Decisão 1); não muda o veredito.
 
-Saída: `[{"name": s, "ok": b, "int_ok": b, "located": b, "path": [n], "code": c, "msg": m,
+Saída: `[{"name": s, "ok": b, "int_ok": b, "sem_ret_atomic": b, "located": b, "path": [n], "code": c, "msg": m,
 "arg": null|n}]`. Termo malformado: código 2.
 -/
 
@@ -28,7 +30,8 @@ def verdict (P : Prog) (u : Wire.Unit') : Json :=
   let ok := (chk P false u.ctx L.bot u.term).isSome
   let iok := (chk P.relaxConf false u.ctx L.bot u.term).isSome
   let w := chkW P false u.ctx L.bot u.term
-  let base := [("name", Json.str u.name), ("ok", Json.bool ok), ("int_ok", Json.bool iok)]
+  let base := [("name", Json.str u.name), ("ok", Json.bool ok), ("int_ok", Json.bool iok),
+    ("sem_ret_atomic", Json.bool (atomicNoRet u.term))]
   match ok, w with
   | true, .ok _ => Json.mkObj (base ++ [("located", Json.bool true)])
   | false, .error why =>
