@@ -551,6 +551,81 @@ fn e4_orcamento_violacao_capturada_esgota_a_reserva() {
     assert_eq!((&l, &x), (&x, &p), "com folga");
 }
 
+/// **Retomada depois de queda (RC5) dentro de `await`** (terceira revisão da E4, R3-A1). A fita
+/// guarda o relógio em µs de cada chamada; a retomada o restaura em vez de recalculá-lo do relógio
+/// em `f64`. Para cada ponto de queda (depois de cada chamada gravada), o total de chamadas (as da
+/// fita mais as vivas) e o desfecho têm de ser os da execução sem queda. E as execuções sem queda
+/// não podem depender de `y ^ Secret`. O programa é certificado.
+#[test]
+fn e4_retomada_no_await_e_fiel() {
+    let sig = "x: Text[..16] ^ Trusted, y: Text[..16] ^ Secret, n: Int ^ Trusted";
+    let body = "if y == \"a\" { odd(c, y) }\n    let r = atomic recover okp(c) {\n      await { pub(c, \"p\")\n        okq(c) } within 5.000004\n      \"ok\"\n    } on failure(e) { \"f\" } on compensation_failed(cf) { \"cf\" }\n    r";
+    let src = format!("{HEAD}{AGENT}  on go({sig}) {EFFECTS} {{\n    {body}\n  }}\n}}\n");
+    let c =
+        athc::compile(&src).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| (&x.code, &x.msg)).collect::<Vec<_>>()));
+    assert!(
+        c.check.flow.iter().all(|u| matches!(u.state, ath_check::flow::State::Certified { ok: true })),
+        "o programa deveria ser certificado"
+    );
+    let dir = scratch();
+    let calls = |l: &Shared| -> Vec<String> {
+        l.borrow()
+            .iter()
+            .filter_map(|e| if let Log::Call(t, a) = e { Some(format!("{t}{a:?}")) } else { None })
+            .filter(|s| s.starts_with("pub"))
+            .collect()
+    };
+    let mut seen = Vec::new();
+    for y in ["a", "b"] {
+        let a = Args { x: "q", y, n: 0, salt: "s0" };
+        let log1: Shared = Rc::new(RefCell::new(Vec::new()));
+        let mut arx = Arx::new(
+            &c.module,
+            Box::new(World::new(log1.clone(), false)),
+            Box::new(Model { salt: "s0".into(), log: log1.clone() }),
+        );
+        let tp = dir.join(format!("retomada-{y}.jsonl"));
+        let _ = std::fs::remove_file(&tp);
+        arx.tape = Some(arx::wal::Wal::open(tp).unwrap());
+        let r1 = arx.run("A", "go", args_values(&a)).map(|v| canon(&v)).map_err(|e| e.code.clone());
+        let all1: Vec<String> = log1
+            .borrow()
+            .iter()
+            .filter_map(|e| if let Log::Call(t, a) = e { Some(format!("{t}{a:?}")) } else { None })
+            .collect();
+        seen.push((calls(&log1), r1.clone()));
+        let tape = arx.tape.as_ref().unwrap().log.entries.clone();
+        let rets: Vec<usize> = tape.iter().enumerate().filter(|(_, e)| e["kind"] == "ret").map(|(i, _)| i).collect();
+        assert!(rets.len() >= 3, "a fita precisa ter chamadas dentro do `await`");
+        for k in 1..=rets.len() {
+            let mut cut = arx::journal::Journal::default();
+            cut.entries = tape[..=rets[k - 1]].to_vec();
+            let log2: Shared = Rc::new(RefCell::new(Vec::new()));
+            let mut arx2 = Arx::new(
+                &c.module,
+                Box::new(World::new(log2.clone(), false)),
+                Box::new(Model { salt: "s0".into(), log: log2.clone() }),
+            );
+            let tp2 = dir.join(format!("retomada-{y}-{k}.jsonl"));
+            let _ = std::fs::remove_file(&tp2);
+            arx2.tape = Some(arx::wal::Wal::open(tp2).unwrap());
+            arx2.resume = Some(arx::resume::Resume::of(&arx::journal::Journal::default(), &cut));
+            let r2 = arx2.run("A", "go", args_values(&a)).map(|v| canon(&v)).map_err(|e| e.code.clone());
+            let mut total: Vec<String> = all1[..k].to_vec();
+            total.extend(log2.borrow().iter().filter_map(|e| {
+                if let Log::Call(t, a) = e {
+                    Some(format!("{t}{a:?}"))
+                } else {
+                    None
+                }
+            }));
+            assert_eq!(total, all1, "hostil/retomada × y={y}, queda depois da chamada {k}: chamadas");
+            assert_eq!(r2, r1, "hostil/retomada × y={y}, queda depois da chamada {k}: desfecho");
+        }
+    }
+    assert_eq!(seen[0], seen[1], "sem queda, o observável `^ Public` não depende de `y ^ Secret`");
+}
+
 /// Uma condição de `await` que o tradutor tem de deixar fora de F, com o motivo.
 fn fora_de_f(name: &str, bodies: &[&str], motivo: &str) {
     for body in bodies {

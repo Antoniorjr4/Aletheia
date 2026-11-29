@@ -1,0 +1,101 @@
+import Aletheia.Flow.NI
+
+/-!
+# Decisão 1: a proposta "`EDiv` sem `err`" é falsa para o `chk` publicado
+
+A proposta (`docs/PROPOSTA-FALHA-PROVEDOR.md`, versão de 28/11) restringia `EDiv` a pares de
+decisões auditadas (`acc`, `exh`): uma execução com `err` e outra com `acc` teriam de produzir o
+mesmo traço observável. Aqui, um termo **certificado** pelo `chk` publicado, duas entradas que só
+diferem no dado não confiável `w`, as duas execuções terminando normalmente, e traços que diferem
+exatamente no evento de decisão: `err` numa, `acc` na outra. Nenhum verificador que aceite um
+`refine` com rascunho não confiável dentro de `atomic` satisfaz a proposta: o próprio evento de
+decisão é observável e difere.
+
+Compilado com a biblioteca (`lake build`): o CI confere o contraexemplo.
+-/
+
+namespace Aletheia.Flow.Decisao1
+
+open Aletheia.Flow
+
+/-- A proposta: divergência admitida só entre decisões auditadas. -/
+def isAudited : SEv → Prop
+  | .endorse (.acc _) => True
+  | .endorse .exh => True
+  | _ => False
+
+def EDivA (t₁ t₂ : List SEv) : Prop :=
+  ∃ p e₁ e₂ s₁ s₂, t₁ = p ++ e₁ :: s₁ ∧ t₂ = p ++ e₂ :: s₂ ∧ isAudited e₁ ∧ isAudited e₂ ∧ e₁ ≠ e₂
+
+def P : Prog := ⟨[]⟩
+
+/-- `atomic recover true { let d = infer m { w }; let x = refine d by P retry 1 else { "e" }; "ok" }
+on failure(e) { "f" } on compensation_failed(cf) { "cf" }` -/
+def term : Ex :=
+  .atomic (.atom (.lit (.bool true)))
+    (.let_ "d" (.infer "m" [.var "w"])
+      (.refine "x" "xd" (.var "d") "P@0" 1 (.atom (.lit (.str "e"))) (.atom (.lit (.str "ok")))))
+    true "e" (.atom (.lit (.str "f"))) true "cf" (.atom (.lit (.str "cf")))
+
+/-- `w` é não confiável. -/
+def Γ : Ctx := [("w", ⟨2, 0⟩)]
+
+/-- O provedor falha no prompt com `"a"` e responde nos outros; a política aceita tudo. -/
+def o : Orc where
+  prim := fun _ _ => none
+  req := fun _ _ => true
+  tool := fun _ _ => none
+  ack := fun _ _ => true
+  msg := fun _ _ => .unit
+  model := fun _ vs _ => match vs with
+    | [.str "a"] => none
+    | _ => some (some (.str "v"))
+  verdict := fun _ v => some (v, .list [])
+  polls := fun _ => 0
+
+def ρ₁ : Env := [("w", .str "a")]
+def ρ₂ : Env := [("w", .str "b")]
+
+theorem certificado : (chk P false Γ L.bot term).isSome = true := by decide
+
+theorem low_eq : LowEq .int Γ ρ₁ ρ₂ := by
+  intro x l h
+  by_cases hx : x = "w"
+  · subst hx
+    simp [Γ, List.lookup] at h; subst h
+    exact ⟨.str "a", .str "b", rfl, rfl, by simp [low]⟩
+  · have : (x == "w") = false := by simpa using hx
+    simp [Γ, List.lookup, this] at h
+
+theorem resp : Resp o P := by
+  intro t td ht; simp [P, Prog.tool, List.lookup] at ht
+
+/-- Com `w = "a"`, o provedor falha, o `atomic` captura e o tratador devolve `"f"`. -/
+theorem desfecho₁ : (eval o P 20 ρ₁ term).r = .norm (.str "f") := rfl
+/-- Com `w = "b"`, a política aceita `"v"` e o corpo devolve `"ok"`. -/
+theorem desfecho₂ : (eval o P 20 ρ₂ term).r = .norm (.str "ok") := rfl
+
+theorem normal₁ : Normal (eval o P 20 ρ₁ term).r := by rw [desfecho₁]; trivial
+theorem normal₂ : Normal (eval o P 20 ρ₂ term).r := by rw [desfecho₂]; trivial
+
+theorem traco₁ : projT .int P (eval o P 20 ρ₁ term).tr = [.endorse .err] := rfl
+theorem traco₂ : projT .int P (eval o P 20 ρ₂ term).tr = [.endorse (.acc (.str "v"))] := rfl
+
+/-- A conclusão da proposta falha neste par. -/
+theorem proposta_falsa :
+    ¬ (projT .int P (eval o P 20 ρ₁ term).tr = projT .int P (eval o P 20 ρ₂ term).tr ∨
+       EDivA (projT .int P (eval o P 20 ρ₁ term).tr) (projT .int P (eval o P 20 ρ₂ term).tr)) := by
+  rw [traco₁, traco₂]
+  rintro (h | ⟨p, e₁, e₂, s₁, s₂, h₁, h₂, a₁, _, _⟩)
+  · simp at h
+  · cases p with
+    | nil => simp at h₁; obtain ⟨rfl, -⟩ := h₁; exact a₁
+    | cons _ _ => simp at h₁
+
+/-- O teorema publicado (com `EDiv`, que admite `err`) continua valendo neste par. -/
+example : projT .int P (eval o P 20 ρ₁ term).tr = projT .int P (eval o P 20 ρ₂ term).tr ∨
+    EDiv .int (projT .int P (eval o P 20 ρ₁ term).tr) (projT .int P (eval o P 20 ρ₂ term).tr) := by
+  obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp certificado
+  exact flow_integrity o P resp hr low_eq 20 normal₁ normal₂
+
+end Aletheia.Flow.Decisao1

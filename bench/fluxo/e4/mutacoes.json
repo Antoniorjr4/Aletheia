@@ -45,7 +45,7 @@
     "caso": "neg_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (4054) panicked at crates/arx/src/lib.rs:1032:61:"
+    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (7299) panicked at crates/arx/src/lib.rs:1032:61:"
   },
   {
     "mutacao": "ARX: `i64::MIN / -1` sem volta",
@@ -53,7 +53,7 @@
     "caso": "div_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (5026) panicked at crates/arx/src/lib.rs:2006:70:"
+    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (8273) panicked at crates/arx/src/lib.rs:2006:70:"
   },
   {
     "mutacao": "Python: `i64::MIN / -1` sem volta",
@@ -142,6 +142,14 @@
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
     "primeira_falha": "assertion `left == right` failed: hostil/infer_dois_campos#0: Lean × ARX, primeira diferença no evento 0: Some(Object {\"dec\": String(\"acc\"), \"value\": String(\"a\")}) × Some(Object {\"dec\": String(\"acc\"), \"value\": String(\"bb\")})"
+  },
+  {
+    "mutacao": "ARX: retomada recalcula o relógio em µs do relógio em f64 (antes da terceira revisão, R3-A1)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "retomada",
+    "teste": "e4_retomada_no_await_e_fiel",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/retomada × y=a, queda depois da chamada 3: chamadas"
   },
   {
     "mutacao": "tradução: prazo do sítio do `await` em ms (antes da revisão, BAIXA)",

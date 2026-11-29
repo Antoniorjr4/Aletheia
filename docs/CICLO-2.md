@@ -73,7 +73,7 @@ auditoria.
 | retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
 | resposta recusada depois de aplicada (E4) | `Orc.ack`: o runtime aceita ou recusa a resposta de uma ferramenta já aplicada (monitor de tipo R0640, contrato de latência R0701), em função dos argumentos. Recusada, a chamada falha e a operação compensável fica registrada |
-| latência (E4) | a latência de uma chamada é função da ferramenta e dos argumentos; a das chamadas na condição de um `await`, só da ferramenta. Os runtimes contam o prazo do `await` num relógio em µs inteiros, em que cada avanço é arredondado uma vez na fronteira (revisões da E4, A1 e A1': pelo relógio em `f64`, o arredondamento fazia o número depender do relógio na entrada). A hipótese, precisamente: **a latência arredondada a 1 µs na fronteira** é função da ferramenta. Com isso e com a condição sem ramos e sem chamada paga ou compensável (a tradução exclui as outras), o número de avaliações é constante no sítio (`Orc.polls`, por sítio, com ao menos uma avaliação) |
+| latência (E4) | a latência de uma chamada é função da ferramenta e dos argumentos; a das chamadas na condição de um `await`, só da ferramenta. Os runtimes contam o prazo do `await` num relógio em µs inteiros, em que cada avanço é arredondado uma vez na fronteira (revisões da E4, A1 e A1': pelo relógio em `f64`, o arredondamento fazia o número depender do relógio na entrada). A hipótese tem duas metades: **a latência crua** (`f64`) é função da ferramenta e dos argumentos, para o `ack` (o R0701 compara a latência crua com o contrato); e **a latência arredondada a 1 µs na fronteira** é função só da ferramenta, para as chamadas na condição de um `await`. A retomada depois de queda (RC5) restaura o relógio em µs da fita (terceira revisão da E4, R3-A1). Com isso e com a condição sem ramos e sem chamada paga ou compensável (a tradução exclui as outras), o número de avaliações é constante no sítio (`Orc.polls`, por sítio, com ao menos uma avaliação) |
 | orçamento (revisão da E1; revista na E4) | o orçamento não se esgota em execução. O E6 calcula um pior caminho sob os contratos Δ, mas **esse cálculo não é demonstrado e tem subestimações conhecidas**, e a composição dele com o teorema também não é demonstrada. Formas conhecidas de esgotar o orçamento num programa aceito: o custo e a reserva do compensador na condição de `await` contados uma vez e pagos a cada avaliação (revisões da E4, A2 e do conserto; essa condição ficou fora de F); compensáveis dentro de expressão binária, construtor, método ou campo de `infer` omitidos por `compensable_calls`; a espera em fila do provedor (429) somada ao tempo sem conferência de contrato; uma violação de contrato capturada (`e4_orcamento_violacao_capturada_esgota_a_reserva`). Não há afirmação de que estas sejam as únicas |
 
 ## 5. O que continua sem prova, e como será conferido
@@ -582,7 +582,7 @@ O gerador produz:
 - falhas de ferramenta, do provedor e de contrato de latência.
 
 **Mutações** (`bench/fluxo/e4/mutacoes.py`, resultado em `mutacoes.json`). Cada correção abaixo foi
-desfeita, uma de cada vez, e o teste correspondente foi rodado de novo. São 19 mutações:
+desfeita, uma de cada vez, e o teste correspondente foi rodado de novo. São 20 mutações:
 
 - no modelo e no oráculo de teste;
 - nos dois runtimes: aritmética, prazo do `await` e a ordem do registro da operação em relação ao
@@ -609,7 +609,7 @@ medir. Com o modelo da E3 ou com os runtimes antes das correções, há discord�
 | chamada sem chave que falha não aparece no journal do ARX | **sem mudança no journal** (a régua do Ciclo 1 fica intacta). O observável da E4 vem do host, que registra toda tentativa | `World` em `ciclo2_e4.rs` e `mundo.py` |
 | o valor de `cf` (e de `e`) nos tratadores: no modelo, `.list` das falhas (e `o.msg`); nos runtimes, um texto, com "a sonda de recuperação não observou o invariante" quando é o caso (revisão da E4, M1) | **limite declarado:** as mensagens não são comparadas, e o gerador não as usa em chamada nem no retorno. A revisão não achou vazamento: o texto é função da lista do modelo. Modelar `cf` como texto fica para quando o gerador usar as mensagens | — |
 | `sample` sem cobertura (revisão da E4, M2) | **coberto:** o gerador produz `sample` (campo `s…`), sem decisão de endosso; falha do provedor e saída fora do tipo são falhas, nos três | caso `sample`; gerador |
-| falha do provedor e recusa de contrato dentro de `atomic` | **sem divergência:** os runtimes capturam R0621 e R0630 como o modelo captura `.fail`, e compensam | `provedor_na_saga`; 619 decisões `err` nos gerados |
+| falha do provedor e recusa de contrato dentro de `atomic` | **sem divergência:** os runtimes capturam R0621 e R0630 como o modelo captura `.fail`, e compensam | `provedor_na_saga`; 491 decisões `err` nos gerados (`gerados_1500.json`) |
 
 ### Limites da conferência
 
@@ -627,7 +627,11 @@ medir. Com o modelo da E3 ou com os runtimes antes das correções, há discord�
   dependência fora da hipótese de latência, como uma chamada na condição cuja latência depende do
   argumento (revisão da E4, M4). O relógio de entrada fracionário e decidido por dado é conferido,
   também com latências fora de µs inteiros. O oráculo de teste usa as latências já arredondadas a
-  µs, como os runtimes.
+  µs, como os runtimes. `Run.condLat` ignora os argumentos das chamadas da condição: as condições
+  com `get`/`hold` e `sl` só concordam porque o R0701 para a primeira avaliação. E o `ack` do
+  oráculo compara µs inteiros, enquanto os runtimes comparam a latência crua (`lat > contrato +
+  1e-9`): numa latência em (contrato + 1e-9, contrato + 0,5 µs], os runtimes recusam e o oráculo
+  aceita. O mundo de teste não tem latência nesse intervalo (terceira revisão da E4, BAIXA).
 - **O que o gerador não produz:**
   - entradas não confiáveis ou secretas: os rótulos não mudam a semântica, e o termo é o mesmo;
   - `keeping`, chamadas de política, `s.*`, `retry` maior que 1 (o harness casa uma decisão por
@@ -758,3 +762,75 @@ Pela regra do critério 6, a contagem de revisões sem classe nova recomeça.
 | `certified(..).unwrap_or(true)` na regressão; `sample` distinguido pelo prefixo do campo; frase da proposta afirmando como fato que a exceção não é usada | BAIXA | a regressão exige `Some(true)`; o prefixo fica como convenção do gerador, declarada aqui; a frase foi corrigida |
 
 A contagem do critério 6 continua zerada: esta revisão achou uma classe nova (A1'), variante do A1.
+
+## 21. Depois da E4 (29/11): Decisão 1, E6 e terceira revisão
+
+Ordem combinada com o Antonio: (1) provar o teorema mais forte da Decisão 1 sem mudar o `chk`;
+(2) medir a correção do E6; (3) terceira revisão independente da E4, em paralelo; (4) só depois,
+a E2.
+
+### Decisão 1: a prova não fecha, porque a propriedade proposta é falsa
+
+`lean/Aletheia/Flow/Decisao1.lean`, compilado com a biblioteca, verifica um contraexemplo:
+
+- um `refine` com rascunho não confiável dentro de `atomic`, certificado pelo `chk` publicado;
+- duas execuções normais, com traços `[endorse err]` e `[endorse (acc v)]`;
+- a conclusão da proposta ("`EDiv` sem `err`") não vale nesse par. O teorema publicado continua
+  valendo nele;
+- os axiomas estão auditados.
+
+O próprio evento de decisão difere, e nenhum verificador útil evita isso. Pela regra combinada, a
+prova parou aqui. O teorema e o `chk` não mudaram.
+
+A formulação corrigida está na seção 5 de [PROPOSTA-FALHA-PROVEDOR.md](PROPOSTA-FALHA-PROVEDOR.md):
+"`err` só no evento", em que o resto do traço continua relacionado. Ela é mais forte que o teorema
+publicado e mais fraca que a proposta refutada.
+
+Medida na validação adversarial (`ATH_ADV_N=1000`, `bench/fluxo/decisao1/adversarial_1000.json`):
+
+- **0 dos 439 certificados** violam a leitura corrigida;
+- 3 não certificados a violam;
+- os demais números são idênticos à medição publicada.
+
+Isso é evidência, não prova. Provar exige trocar a igualdade de traços do invariante (`Lock.tr`)
+por uma relação, o que é uma reescrita de boa parte de `NI.lean`. **A decisão é do Antonio.**
+
+Os eventos de journal da proposta (`provider_error`, `refine_failed`) não foram implementados,
+porque dependiam da prova. Nenhum resultado versionado do repositório contém R0621.
+
+### E6: a correção, medida e não adotada
+
+`bench/fluxo/e6/` contém o patch, o resultado e duas sondas. O patch corrige:
+
+- a condição de `await`, multiplicada pelo número máximo de avaliações;
+- `compensable_calls`, que agora desce em expressão binária, construtor, método, campo de `infer`,
+  `return`, `refine` e `await`.
+
+Resultado:
+
+- o corpus ficou **idêntico** (711 programas, 0 mudanças);
+- `cargo test --all` passou com `ATH_REQUIRE_FLOW=1`;
+- as sondas mostram a correção funcionando: B0207 e B0202 nos casos que o E6 atual aceita.
+
+A fila 429 é do runtime e fica como proposta. **Adotar o patch depende de autorização**, porque é
+mudança no checker do Ciclo 1, mesmo sem mudar veredito no corpus.
+
+### Terceira revisão independente da E4 (sobre de8f36f)
+
+O revisor reproduziu tudo:
+
+- 1.500 gerados byte a byte, 52 suítes, `mede.py` e as 19 mutações;
+- 27 programas próprios nos três backends, sem discordância de correspondência;
+- 9.108 execuções de um fuzz de não-interferência ponta a ponta, sem violação fora de `EDiv`.
+
+| achado | gravidade | tratamento |
+| --- | --- | --- |
+| **R3-A1.** Na retomada depois de queda (RC5, só no ARX), o relógio em µs era recalculado do relógio absoluto em `f64` (`round(clock·10⁶)`). É o A1' de novo, dentro de `await`: num programa certificado, com queda logo depois de uma avaliação, 3 contra 2 chamadas `^ Public` conforme `y ^ Secret`; e uma divergência espúria da retomada (R0650). Em 93116f0 a retomada era fiel: **regressão introduzida pelo conserto da E4** | ALTA | **corrigido:** a fita grava `ticks_us` em cada `ret`, e a retomada o restaura. Fita anterior, sem o campo: o cálculo antigo, declarado na seção 4. Regressão `e4_retomada_no_await_e_fiel`: queda depois de cada chamada, mesmo total de chamadas e mesmo desfecho, e sem dependência de `y`. Mutação 20 |
+| "619 decisões `err`" não corresponde a nenhum JSON publicado | BAIXA | corrigido: 491 |
+| a hipótese de latência não separava a latência crua (do `ack`) da arredondada (das sondagens); o `ack` do oráculo de teste compara µs | BAIXA | seção 4 com as duas metades; limite do oráculo declarado na seção 17 |
+| `Run.condLat` ignora os argumentos | BAIXA | citado explicitamente na seção 17 |
+| a lista de hipóteses da GARANTIAS C.1 parecia completa | BAIXA | passa a remeter à seção 4, com a lista ampliada |
+
+**Classes novas de violação dentro de F:** 1 (R3-A1). A contagem do critério 6 continua zerada.
+A causa comum das três revisões é a mesma: o tempo em `f64`. Vale considerar uma quarta revisão
+focada em tempo antes de a E2 introduzir `timeout_unknown`.

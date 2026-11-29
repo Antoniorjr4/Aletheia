@@ -109,10 +109,13 @@ ausência de falha nos testes atuais não é demonstração.
 diz, por handler, `fluxo certificado`, `recusado` ou `não certificado (motivo)`.
 
 O que "certificado" afirma: o teorema vale para o termo de F que o `athc` entregou ao `ath-flow`,
-sob as hipóteses da seção E e as do enunciado (terminação, estado do mundo, `Resp` para os rótulos
-de retorno que sobem, latência função da ferramenta e dos argumentos, e só da ferramenta na
-condição de `await`, orçamento que não se esgota; a composição do E6 com o teorema não é
-demonstrada).
+sob as hipóteses da seção E e as do enunciado. A lista completa está na seção 4 de
+[CICLO-2.md](CICLO-2.md); entre elas: terminação, estado do mundo, `Resp` para os rótulos de
+retorno que sobem, provedor sem estado, falha de transporte estrita, `ack` como função dos
+argumentos, latência arredondada a 1 µs função só da ferramenta na condição de `await`, retorno do
+handler não observado, e orçamento que não se esgota (a composição do E6 com o teorema não é
+demonstrada). A retomada depois de queda (RC5) dentro de `await` é testada
+(`e4_retomada_no_await_e_fiel`), não demonstrada.
 
 O que não afirma:
 

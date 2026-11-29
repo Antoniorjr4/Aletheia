@@ -5,6 +5,11 @@ Ciclo 2, Decisão 1 (28/11/2026). **Proposta. Nada disto foi implementado.** O t
 continua em vigor, agora com as correções do modelo da E4. Essas correções são de correspondência e
 não tocam o tratamento do `refine` (`docs/CICLO-2.md`, §17). A tentativa E3b continua rejeitada.
 
+**Atualização de 29/11: a prova da seção 3.1 foi tentada, e a propriedade proposta é falsa.** Há
+um contraexemplo verificado em Lean: um termo certificado pelo `chk` publicado em que o próprio
+evento de decisão difere. Não há verificador útil que a satisfaça. A seção 5 propõe a formulação
+corrigida, "`err` só no evento", com medição. Nada no teorema nem no verificador mudou.
+
 Revisada depois da revisão independente da E4 (`docs/CICLO-2.md`, seção 20). Na versão anterior,
 cada tentativa era um evento auditado, o que admitia divergência que hoje é proibida (M6). A
 versão anterior também afirmava que 65 das 95 recusas passariam a ser corretas em relação ao
@@ -107,7 +112,8 @@ execução não termina normalmente, ou tudo que é observado depois é calado.
 - **Fica estritamente mais forte.** Os eventos são os mesmos de hoje, e a nova `EDiv` admite um
   subconjunto dos pares que a atual admite: todos menos os que envolvem `err`. Em V2, também saem os
   pares com `exhV`. Isso só vale com as tentativas fora do observável (seção 2.2).
-- **O `chk` publicado não muda.** A expectativa é que ele satisfaça a nova propriedade, porque já
+- **Refutado em 29/11 (seção 5):** não há `chk` útil que satisfaça a propriedade desta seção.
+- **O `chk` publicado não muda.** A expectativa era que ele satisfizesse a nova propriedade, porque já
   rotula a falha do `refine` como não confiável. Isso é **expectativa, não prova**. A obrigação está
   em `ni_refine`, no caso em que uma execução tem `err` e a outra não:
   - capturada por `atomic`, a falha leva o rótulo `⟨2,·⟩` ao tratador e às compensações, e o `chk`
@@ -194,3 +200,77 @@ Regras:
    régua do Ciclo 1.
 
 Nada disso começa sem autorização.
+
+## 5. Tentativa de prova (29/11) e formulação corrigida
+
+### 5.1 A propriedade da seção 2.3 é falsa
+
+`lean/Aletheia/Flow/Decisao1.lean` (compilado com a biblioteca; axiomas auditados em
+`Aletheia/Axioms.lean`) verifica um contraexemplo:
+
+```
+atomic recover true {
+  let d = infer m { w }                 -- w não confiável
+  let x = refine d by P retry 1 else { "e" }
+  "ok"
+} on failure(e) { "f" } on compensation_failed(cf) { "cf" }
+```
+
+- `certificado`: o `chk` publicado aceita (`decide`).
+- O provedor falha no prompt com `w = "a"` e responde nos outros; a política aceita tudo.
+- As duas execuções terminam normalmente:
+  - com `w = "a"`, a falha é capturada pelo `atomic` e o tratador devolve `"f"`;
+  - com `w = "b"`, a política aceita `"v"`.
+- Os traços observáveis são `[endorse err]` e `[endorse (acc "v")]`. Diferem **só** no evento de
+  decisão, e não há nada observável depois dele.
+- `proposta_falsa`: a conclusão da seção 2.3 (traços iguais, ou divergência entre decisões
+  auditadas) **não vale** neste par. O teorema publicado continua valendo nele.
+
+O motivo é estrutural. O evento de decisão é observável para a integridade, e o `chk` exige
+contexto confiável num `refine`. Com rascunho não confiável dentro de `atomic`, o provedor pode
+falhar numa execução e não na outra, e o próprio evento difere. Para satisfazer a proposta, o
+verificador teria de recusar todo `refine` com rascunho não confiável que possa ser capturado. Isso
+elimina o uso para o qual o endosso robusto existe.
+
+### 5.2 Formulação corrigida: `err` só no evento
+
+O que "registrar uma falha não a transforma em autorização" exige não é que o evento seja igual. A
+exigência é que **nada observável depois dele dependa da falha**. A relação proposta, sobre os
+traços projetados:
+
+```
+Rel t₁ t₂ :=
+  | nil      : Rel [] []
+  | igual    : Rel s₁ s₂ → Rel (e :: s₁) (e :: s₂)
+  | auditado : e₁ ≠ e₂, os dois em {acc, exh} → Rel (e₁ :: s₁) (e₂ :: s₂)   -- o resto, livre
+  | falha    : e₁ ≠ e₂, os dois decisões, um deles err, Rel s₁ s₂
+               → Rel (e₁ :: s₁) (e₂ :: s₂)                                  -- o resto, relacionado
+```
+
+`flow_integrity'` seria: `Rel (projT …₁) (projT …₂)`, nas mesmas hipóteses.
+
+- **É mais forte que o teorema publicado.** Toda `Rel` é igualdade ou `EDiv`. A recíproca falha: com
+  `err`, `EDiv` deixa o resto livre, e `Rel` não.
+- **É mais fraca que a seção 2.3**, e por isso não cai no contraexemplo.
+- **Medição** (`crates/athc/tests/ciclo2_adversarial.rs`, leitura `agree_int_err_no_evento`, com
+  `ATH_ADV_N=1000`; resultado em `bench/fluxo/decisao1/adversarial_1000.json`):
+  - 1.504 programas, 439 certificados;
+  - **nenhum certificado viola a leitura corrigida**, contra 24 a 48 execuções adversariais por
+    programa;
+  - 3 não certificados a violam (sem violar a leitura do teorema publicado);
+  - os demais números são iguais à medição publicada.
+
+  Isso é evidência, não prova.
+- **Custo da prova.** O invariante de `ni` usa igualdade de traços (`Lock.tr`) e `EDiv` como
+  disjunção. Seria preciso trocar a igualdade por `Rel` e mostrar que `Rel` é congruente com a
+  concatenação. O ponto delicado é `atomic`: o lado que falhou percorre tratador e compensações, e o
+  outro, o resto do corpo. A relação vem dos rótulos de falha `⟨2,·⟩`, que o `chk` já impõe; só
+  com eles o sufixo de cada lado fica calado. É uma reescrita de boa parte de `NI.lean`, sem mudança
+  prevista no `chk`. Se a prova exigir mudança no `chk`, volta ao Antonio antes.
+- **V1/V2:** sem mudança. Com V1, a validação entra em `auditado`; com V2, iria para `falha`.
+- **Journal:** `refine_failed` marca o evento `err`, que continua no traço como evento de falha
+  e não de autorização. Nenhum resultado fixado do repositório tem R0621 (busca em todos os
+  `.json`/`.jsonl` versionados). Os eventos podem entrar sem mudar a régua do Ciclo 1. Não foram
+  implementados.
+
+**A decidir:** adotar a formulação corrigida e fazer a reescrita da prova.
