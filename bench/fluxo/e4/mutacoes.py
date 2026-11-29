@@ -103,8 +103,19 @@ MUTACOES = [
      "infer_dois_campos", H),
     ("ARX: retomada recalcula o relógio em µs do relógio em f64 (antes da terceira revisão, R3-A1)",
      "crates/arx/src/lib.rs",
-     [("                    Some(t) => self.ticks_us.max(t),\n", "                    Some(_) => self.ticks_us.max((self.clock * 1e6).round() as i64),\n")],
+     [("                    (Some(dt), _) => self.ticks_us + dt,\n",
+       "                    (Some(_), _) => self.ticks_us.max((self.clock * 1e6).round() as i64),\n")],
      "retomada", "e4_retomada_no_await_e_fiel"),
+    ("ARX: retomada avança o relógio em µs até o absoluto da fita (antes da quarta revisão, R4-A1)",
+     "crates/arx/src/lib.rs",
+     [("                    (Some(dt), _) => self.ticks_us + dt,\n",
+       "                    (Some(_), Some(t)) => self.ticks_us.max(t),\n                    (Some(dt), None) => self.ticks_us + dt,\n")],
+     "retomada_wal", "ciclo2_e4_retomada:retomada_com_compensacao_pulada_nao_desloca_o_await"),
+    ("ARX: compensações sem chave com uma só identidade na retomada (antes da quarta revisão)",
+     "crates/arx/src/lib.rs",
+     [("            let ident = key.clone().unwrap_or_else(|| format!(\"#{slot}\"));\n",
+       "            let ident = key.clone().unwrap_or_default();\n")],
+     "compensacoes_sem_chave", "ciclo2_e4_retomada:compensacoes_sem_chave_nao_colidem_na_retomada"),
     ("tradução: prazo do sítio do `await` em ms (antes da revisão, BAIXA)",
      "crates/ath-check/src/flow.rs",
      [("(within * 1e6).round() as u64, sp.lo)", "((within * 1000.0).round() * 1000.0) as u64, sp.lo)")],
@@ -119,11 +130,14 @@ def sh(cmd, cwd=ROOT):
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
+    ap.add_argument("--so", default="", help="só as mutações cujo nome contém este texto")
     a = ap.parse_args()
     # SIGTERM vira exceção: o `finally` abaixo restaura o arquivo
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     out = []
     for name, rel, edits, case, test in MUTACOES:
+        if a.so not in name:
+            continue
         path = os.path.join(ROOT, rel)
         src = open(path, encoding="utf-8").read()
         mutated = src
@@ -135,7 +149,8 @@ def main() -> int:
             if rel.startswith("lean/"):
                 b = sh("lake build ath-flow", cwd=os.path.join(ROOT, "lean"))
                 assert b.returncode == 0, b.stdout + b.stderr
-            t = sh(f"cargo test -q -p athc --test ciclo2_e4 {test} -- --exact 2>&1")
+            file, test_name = test.split(":") if ":" in test else ("ciclo2_e4", test)
+            t = sh(f"cargo test -q -p athc --test {file} {test_name} -- --exact 2>&1")
             lines = t.stdout.splitlines()
             why = next((l.strip() for l in lines if "hostil/" in l and ("×" in l or "fora de F" in l)), "")
             if not why:

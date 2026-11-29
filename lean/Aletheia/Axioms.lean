@@ -635,3 +635,6 @@ open Aletheia
 
 /-- info: 'Aletheia.Flow.Decisao1.proposta_falsa' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Flow.Decisao1.proposta_falsa
+
+/-- info: 'Aletheia.Flow.Decisao1.corrigida_falsa' does not depend on any axioms -/
+#guard_msgs in #print axioms Flow.Decisao1.corrigida_falsa

@@ -1331,17 +1331,23 @@ impl<'m> Arx<'m> {
 
         let prev = std::mem::replace(&mut self.obligation, true);
         let mut residual = Vec::new();
-        for op in ops.iter().rev() {
+        for (slot, op) in ops.iter().enumerate().rev() {
             let Some(comp) = op.tool.compensator.as_ref().and_then(|c| self.tools.get(c.name.as_str()).copied()) else {
                 residual.push(format!("{}: sem compensador", op.tool.name.name));
                 continue;
             };
             let key = op.args.iter().find_map(|v| if let Value::Key(k) = v { Some(format!("k{k}")) } else { None });
-            // RC5: uma compensação que a execução original já fez não é refeita
-            let done = self
-                .resume
-                .as_ref()
-                .and_then(|rs| rs.compensated.get(&(sid, key.clone().unwrap_or_default())).copied());
+            // RC5: uma compensação que a execução original já fez não é refeita. Sem chave, a
+            // operação é identificada pela posição na saga (`#slot`): com uma só identidade para
+            // todas, a retomada pulava compensações que não tinham sido feitas (quarta revisão da
+            // E4, achado incidental). WAL anterior, sem `slot`: a identidade antiga
+            let ident = key.clone().unwrap_or_else(|| format!("#{slot}"));
+            let done = self.resume.as_ref().and_then(|rs| {
+                rs.compensated
+                    .get(&(sid, ident.clone()))
+                    .or_else(|| if key.is_none() { rs.compensated.get(&(sid, String::new())) } else { None })
+                    .copied()
+            });
             if let Some(ok) = done {
                 self.journal.push(
                     self.clock,
@@ -1357,7 +1363,13 @@ impl<'m> Arx<'m> {
                 residual.push(format!("{}: retomada divergente, nada é enviado", comp.name.name));
                 continue;
             }
-            match self.host.call(&comp.name.name, &op.args) {
+            let res = match self.host.call(&comp.name.name, &op.args) {
+                Ok((_, lat)) if !(lat.is_finite() && lat >= 0.0) => {
+                    Err(HostError::Failed(format!("`{}`: latência inválida devolvida pelo host", comp.name.name)))
+                }
+                r => r,
+            };
+            match res {
                 Ok((out, lat)) => {
                     self.advance(lat);
                     self.meter.settle(0, comp.usd, lat);
@@ -1376,7 +1388,10 @@ impl<'m> Arx<'m> {
                         "compensate",
                         json!({ "of": op.tool.name.name, "tool": comp.name.name, "key": key, "ok": true, "result": out.to_json() }),
                     );
-                    self.wlog("compensated", json!({ "saga": sid, "of": op.tool.name.name, "key": key, "ok": true }));
+                    self.wlog(
+                        "compensated",
+                        json!({ "saga": sid, "of": op.tool.name.name, "key": key, "slot": slot, "ok": true }),
+                    );
                     self.line(format!("↩ {}({})", comp.name.name, key.unwrap_or_default()), out.show(), lat, None);
                 }
                 Err(e) => {
@@ -1392,7 +1407,10 @@ impl<'m> Arx<'m> {
                         "compensate",
                         json!({ "of": op.tool.name.name, "tool": comp.name.name, "key": key, "ok": false, "error": msg }),
                     );
-                    self.wlog("compensated", json!({ "saga": sid, "of": op.tool.name.name, "key": key, "ok": false }));
+                    self.wlog(
+                        "compensated",
+                        json!({ "saga": sid, "of": op.tool.name.name, "key": key, "slot": slot, "ok": false }),
+                    );
                     self.line(
                         format!("↩ {}({})", comp.name.name, key.unwrap_or_default()),
                         msg.clone(),
@@ -2235,13 +2253,18 @@ impl<'m> Arx<'m> {
                 }
                 // a entrada observada antes da queda: o relógio e o medidor voltam ao que eram
                 self.clock = rec["clock"].as_f64().unwrap_or(0.0).max(self.clock);
-                // o relógio em µs vem da fita, como foi ao vivo: recalculá-lo do relógio em `f64`
-                // refazia, na retomada, o arredondamento do A1' (terceira revisão da E4, R3-A1).
-                // Fita sem o campo (anterior a 29/11): o cálculo antigo, e o `await` depois da
-                // retomada pode avaliar a condição um número diferente de vezes
-                self.ticks_us = match rec["ticks_us"].as_i64() {
-                    Some(t) => self.ticks_us.max(t),
-                    None => self.ticks_us.max((self.clock * 1e6).round() as i64),
+                // O relógio em µs avança pelo que a chamada avançou ao vivo (`dt_us`), não até o valor
+                // absoluto da fita: eventos pulados na retomada (uma compensação já feita) não
+                // avançam o relógio, e saltar até o absoluto punha a latência deles dentro do tempo
+                // decorrido do `await` seguinte (quarta revisão da E4, R4-A1). Recalcular do relógio
+                // em `f64` refazia o arredondamento do A1' (terceira revisão, R3-A1). O relógio em µs
+                // só é usado por diferenças, no `await`. Fita sem `dt_us`: o valor da fita, e, sem
+                // ele (anterior a 29/11), o cálculo antigo; o `await` depois dessas retomadas pode
+                // avaliar a condição um número diferente de vezes (seção 4 de `docs/CICLO-2.md`)
+                self.ticks_us = match (rec["dt_us"].as_i64(), rec["ticks_us"].as_i64()) {
+                    (Some(dt), _) => self.ticks_us + dt,
+                    (None, Some(t)) => self.ticks_us.max(t),
+                    (None, None) => self.ticks_us.max((self.clock * 1e6).round() as i64),
                 };
                 if let Some(m) = rec["meter"].as_array() {
                     // (só para cima: a fita nunca diminui o que a re-execução já contou)
@@ -2407,9 +2430,11 @@ impl<'m> Arx<'m> {
             }
         }
         let depth = self.sagas.last().map_or(0, |f| f.len());
+        let t0 = self.ticks_us;
         let r = self.call_tool_live(t, args);
         let pushed = self.sagas.last().map_or(0, |f| f.len()) > depth;
-        self.record_ret(&name, &key, n, &ah, &r, pushed);
+        let dt = self.ticks_us - t0;
+        self.record_ret_dt(&name, &key, n, &ah, &r, pushed, Some(dt));
         r
     }
 
@@ -2542,6 +2567,22 @@ impl<'m> Arx<'m> {
 
     /// Grava no WAL o que a chamada devolveu ao programa, com o relógio e o medidor.
     fn record_ret(&mut self, tool: &str, key: &Option<String>, n: Option<u64>, ah: &str, r: &R<Value>, pushed: bool) {
+        self.record_ret_dt(tool, key, n, ah, r, pushed, None)
+    }
+
+    /// `dt_us`: quanto a chamada avançou o relógio em µs ao vivo. A retomada avança o relógio por
+    /// ele (quarta revisão da E4, R4-A1).
+    #[allow(clippy::too_many_arguments)]
+    fn record_ret_dt(
+        &mut self,
+        tool: &str,
+        key: &Option<String>,
+        n: Option<u64>,
+        ah: &str,
+        r: &R<Value>,
+        pushed: bool,
+        dt_us: Option<i64>,
+    ) {
         if self.diverged.is_some() {
             return;
         }
@@ -2556,7 +2597,7 @@ impl<'m> Arx<'m> {
         self.tlog(
             "ret",
             json!({ "key": key, "n": n, "tool": tool, "args": ah, "r": body, "clock": self.clock,
-                    "ticks_us": self.ticks_us,
+                    "ticks_us": self.ticks_us, "dt_us": dt_us,
                     "meter": [self.meter.tok, self.meter.usd, self.meter.wall], "pushed": pushed }),
         );
     }
@@ -2750,8 +2791,12 @@ impl<'m> Arx<'m> {
         if let Some(k) = key_n {
             self.wcrash(wal::CrashPoint::Sent, k);
         }
-        let (out, lat) = match hr {
-            Ok(r) => r,
+        let (out, lat, lat_ok) = match hr {
+            // Latência não finita ou negativa vinda do host (quarta revisão da E4, BAIXA): o
+            // relógio avança pelo contrato e a resposta é recusada depois de aplicada (R0701, o
+            // `ack` do modelo), em vez de o NaN desligar o medidor ou o `await` não terminar
+            Ok((out, lat)) if lat.is_finite() && lat >= 0.0 => (out, lat, true),
+            Ok((out, _)) => (out, t.latency, false),
             // `Unreachable` na primeira tentativa: a requisição não saiu do processo, a operação
             // não aconteceu. A evidência registrada diz qual dos dois foi.
             Err(e @ (HostError::Failed(_) | HostError::Unreachable(_))) => {
@@ -2864,11 +2909,11 @@ impl<'m> Arx<'m> {
             note: None,
             verdict: None,
         });
-        if lat > t.latency + 1e-9 {
+        if !lat_ok || lat > t.latency + 1e-9 {
             self.journal.push(
                 self.clock,
                 "contract_breach",
-                json!({ "tool": name, "declared": t.latency, "observed": lat }),
+                json!({ "tool": name, "declared": t.latency, "observed": if lat_ok { json!(lat) } else { json!("inválida") } }),
             );
             return Err(rt(
                 "R0701",

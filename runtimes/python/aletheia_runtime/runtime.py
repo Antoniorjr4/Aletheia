@@ -786,6 +786,11 @@ class Runtime:
             finally:
                 if key_n is not None:
                     self._wcrash("sent", key_n)
+            # latência não finita ou negativa vinda do host: o relógio avança pelo contrato e a
+            # resposta é recusada depois de aplicada (R0701), como no ARX (quarta revisão da E4)
+            lat_ok = isinstance(lat, (int, float)) and not isinstance(lat, bool) and math.isfinite(lat) and lat >= 0
+            if not lat_ok:
+                lat = t["latency"]
         except HostFailed as e:
             # com chave, a recusa é um estado terminal da obrigação (`Failed`), como no ARX
             if key_n is not None:
@@ -818,8 +823,9 @@ class Runtime:
             "result": to_json(out),
             "latency": lat,
         })
-        if lat > t["latency"] + 1e-9:
-            self.journal.push(self.clock, "contract_breach", {"tool": name, "declared": t["latency"], "observed": lat})
+        if not lat_ok or lat > t["latency"] + 1e-9:
+            self.journal.push(self.clock, "contract_breach",
+                              {"tool": name, "declared": t["latency"], "observed": lat if lat_ok else "inválida"})
             raise RtErr("R0701", f"ContractBreach: `{name}` levou {lat:.2f} s; o contrato Δ declara {t['latency']:.2f} s")
         return out
 
@@ -1014,7 +1020,7 @@ class Runtime:
 
         prev, self.obligation = self.obligation, True
         residual = []
-        for tool, args, held_op in reversed(ops):
+        for slot, (tool, args, held_op) in reversed(list(enumerate(ops))):
             comp = self.p.tools[tool]["compensator"]
             if comp is None or comp not in self.p.tools:
                 residual.append(f"{tool}: sem compensador")
@@ -1028,6 +1034,12 @@ class Runtime:
                 self._advance(e.elapsed)
                 msg = f"`{comp}` sem resposta em {e.elapsed:.1f} s"
             else:
+                if not (isinstance(lat, (int, float)) and math.isfinite(lat) and lat >= 0):
+                    msg = f"`{comp}`: latência inválida devolvida pelo host"
+                    self.journal.push(self.clock, "compensate", {"of": tool, "tool": comp, "key": key, "ok": False, "error": msg})
+                    self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "slot": slot, "ok": False})
+                    residual.append(msg)
+                    continue
                 self._advance(lat)
                 self.meter.settle(0, self.p.tools[comp]["usd"], lat)
                 if self.p.tools[comp]["usd"] > held_op[0] + 1e-12 or lat > held_op[1] + 1e-9:
@@ -1036,10 +1048,10 @@ class Runtime:
                                        "usd": self.p.tools[comp]["usd"], "wall": lat})
                 self.journal.push(self.clock, "compensate",
                                   {"of": tool, "tool": comp, "key": key, "ok": True, "result": to_json(out)})
-                self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "ok": True})
+                self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "slot": slot, "ok": True})
                 continue
             self.journal.push(self.clock, "compensate", {"of": tool, "tool": comp, "key": key, "ok": False, "error": msg})
-            self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "ok": False})
+            self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "slot": slot, "ok": False})
             residual.append(msg)
         try:
             r = recover()

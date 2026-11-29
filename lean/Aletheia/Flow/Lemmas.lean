@@ -174,4 +174,137 @@ theorem EDiv.pre {O t₁ t₂} (h : EDiv O t₁ t₂) (c : List SEv) : EDiv O (c
   obtain ⟨hO, p, e₁, e₂, s₁, s₂, rfl, rfl, h₁, h₂, hne⟩ := h
   exact ⟨hO, c ++ p, e₁, e₂, s₁, s₂, by simp, by simp, h₁, h₂, hne⟩
 
+/-! ## Decisão 1: a falha do provedor só suprime
+
+`Sup t₁ t₂`: os traços coincidem, ou divergem numa decisão auditada (`acc`/`exh`, e daí em diante
+livres), ou um lado tem `err` onde o outro tem uma decisão `d`: o lado que falhou não faz nada
+observável que o outro não faça. O outro pode ter um bloco `q` a mais (o resto do trecho que a
+falha interrompeu), e depois os dois seguem relacionados por `Sup`. -/
+
+inductive Sup : List SEv → List SEv → Prop
+  | nil : Sup [] []
+  | cons (e : SEv) {s₁ s₂ : List SEv} : Sup s₁ s₂ → Sup (e :: s₁) (e :: s₂)
+  | aud {d₁ d₂ : Dec} (s₁ s₂ : List SEv) : d₁ ≠ .err → d₂ ≠ .err → SEv.endorse d₁ ≠ SEv.endorse d₂ →
+      Sup (.endorse d₁ :: s₁) (.endorse d₂ :: s₂)
+  | errL {d : Dec} (q : List SEv) {s₁ s₂ : List SEv} : d ≠ .err → Sup s₁ s₂ →
+      Sup (.endorse .err :: s₁) (.endorse d :: (q ++ s₂))
+  | errR {d : Dec} (q : List SEv) {s₁ s₂ : List SEv} : d ≠ .err → Sup s₁ s₂ →
+      Sup (.endorse d :: (q ++ s₁)) (.endorse .err :: s₂)
+
+theorem Sup.refl : ∀ t : List SEv, Sup t t
+  | [] => .nil
+  | e :: t => .cons e (Sup.refl t)
+
+theorem Sup.of_eq {t₁ t₂ : List SEv} (h : t₁ = t₂) : Sup t₁ t₂ := h ▸ Sup.refl _
+
+theorem Sup.app {a b : List SEv} (h : Sup a b) {c d : List SEv} (h' : Sup c d) : Sup (a ++ c) (b ++ d) := by
+  induction h with
+  | nil => simpa using h'
+  | cons e _ ih => exact .cons e ih
+  | aud s₁ s₂ h₁ h₂ hne => exact .aud _ _ h₁ h₂ hne
+  | errL q hd _ ih => simpa using Sup.errL q hd ih
+  | errR q hd _ ih => simpa using Sup.errR q hd ih
+
+theorem Sup.pre {a b : List SEv} (h : Sup a b) (c : List SEv) : Sup (c ++ a) (c ++ b) :=
+  (Sup.refl c).app h
+
+/-- A divergência numa decisão auditada, depois de um prefixo relacionado: o resto é livre. -/
+def EDivS (t₁ t₂ : List SEv) : Prop :=
+  ∃ p₁ p₂ d₁ d₂ s₁ s₂, Sup p₁ p₂ ∧ t₁ = p₁ ++ .endorse d₁ :: s₁ ∧ t₂ = p₂ ++ .endorse d₂ :: s₂ ∧
+    d₁ ≠ .err ∧ d₂ ≠ .err ∧ SEv.endorse d₁ ≠ SEv.endorse d₂
+
+theorem EDivS.app {t₁ t₂} (h : EDivS t₁ t₂) (a b : List SEv) : EDivS (t₁ ++ a) (t₂ ++ b) := by
+  obtain ⟨p₁, p₂, d₁, d₂, s₁, s₂, hp, rfl, rfl, h₁, h₂, hne⟩ := h
+  exact ⟨p₁, p₂, d₁, d₂, s₁ ++ a, s₂ ++ b, hp, by simp, by simp, h₁, h₂, hne⟩
+
+theorem EDivS.pre {t₁ t₂} (h : EDivS t₁ t₂) {c₁ c₂ : List SEv} (hc : Sup c₁ c₂) :
+    EDivS (c₁ ++ t₁) (c₂ ++ t₂) := by
+  obtain ⟨p₁, p₂, d₁, d₂, s₁, s₂, hp, rfl, rfl, h₁, h₂, hne⟩ := h
+  exact ⟨c₁ ++ p₁, c₂ ++ p₂, d₁, d₂, s₁, s₂, hc.app hp, by simp, by simp, h₁, h₂, hne⟩
+
+theorem EDivS.sup {t₁ t₂} (h : EDivS t₁ t₂) : Sup t₁ t₂ := by
+  obtain ⟨p₁, p₂, d₁, d₂, s₁, s₂, hp, rfl, rfl, h₁, h₂, hne⟩ := h
+  exact hp.app (.aud _ _ h₁ h₂ hne)
+
+/-- Um lado falhou com `err` no fim do traço; o outro tem uma decisão `d` no mesmo ponto e
+continua (`q`). O lado que falhou não fez nada observável depois. -/
+def PendS (t₁ t₂ : List SEv) : Prop :=
+  ∃ p₁ p₂ d q, Sup p₁ p₂ ∧ t₁ = p₁ ++ [.endorse .err] ∧ t₂ = p₂ ++ .endorse d :: q ∧ d ≠ .err
+
+theorem PendS.ext {t₁ t₂} (h : PendS t₁ t₂) (b : List SEv) : PendS t₁ (t₂ ++ b) := by
+  obtain ⟨p₁, p₂, d, q, hp, rfl, rfl, hd⟩ := h
+  exact ⟨p₁, p₂, d, q ++ b, hp, rfl, by simp, hd⟩
+
+theorem PendS.pre {t₁ t₂} (h : PendS t₁ t₂) {c₁ c₂ : List SEv} (hc : Sup c₁ c₂) :
+    PendS (c₁ ++ t₁) (c₂ ++ t₂) := by
+  obtain ⟨p₁, p₂, d, q, hp, rfl, rfl, hd⟩ := h
+  exact ⟨c₁ ++ p₁, c₂ ++ p₂, d, q, hc.app hp, by simp, by simp, hd⟩
+
+/-- O lado que falhou se recupera (no `atomic`) sem nada observável: depois, os dois seguem
+relacionados. -/
+theorem PendS.close {t₁ t₂} (h : PendS t₁ t₂) {c₁ c₂ : List SEv} (hc : Sup c₁ c₂) :
+    Sup (t₁ ++ c₁) (t₂ ++ c₂) := by
+  obtain ⟨p₁, p₂, d, q, hp, rfl, rfl, hd⟩ := h
+  simpa using hp.app (Sup.errL q hd hc)
+
+theorem PendS.closeR {t₁ t₂} (h : PendS t₁ t₂) {c₁ c₂ : List SEv} (hc : Sup c₂ c₁) :
+    Sup (t₂ ++ c₂) (t₁ ++ c₁) := by
+  obtain ⟨p₁, p₂, d, q, hp, rfl, rfl, hd⟩ := h
+  have hp' : Sup p₂ p₁ := by
+    clear hc hd q
+    induction hp with
+    | nil => exact .nil
+    | cons e _ ih => exact .cons e ih
+    | aud s₁ s₂ h₁ h₂ hne => exact .aud _ _ h₂ h₁ (Ne.symm hne)
+    | errL q hd _ ih => exact .errR q hd ih
+    | errR q hd _ ih => exact .errL q hd ih
+  simpa using hp'.app (Sup.errR q hd hc)
+
+theorem Sup.symm {a b : List SEv} (h : Sup a b) : Sup b a := by
+  induction h with
+  | nil => exact .nil
+  | cons e _ ih => exact .cons e ih
+  | aud s₁ s₂ h₁ h₂ hne => exact .aud _ _ h₂ h₁ (Ne.symm hne)
+  | errL q hd _ ih => exact .errR q hd ih
+  | errR q hd _ ih => exact .errL q hd ih
+
+/-- `Sup` é mais forte que o teorema publicado: igualdade ou divergência numa decisão. -/
+theorem Sup.eq_or_ediv {a b : List SEv} (h : Sup a b) : a = b ∨ EDiv .int a b := by
+  induction h with
+  | nil => exact .inl rfl
+  | cons e _ ih =>
+    rcases ih with rfl | hE
+    · exact .inl rfl
+    · exact .inr (by simpa using hE.pre [e])
+  | aud s₁ s₂ _ _ hne => exact .inr ⟨rfl, [], _, _, s₁, s₂, rfl, rfl, trivial, trivial, hne⟩
+  | errL q hd _ _ =>
+    exact .inr ⟨rfl, [], _, _, _, _, rfl, rfl, trivial, trivial, fun h => hd (by cases h; rfl)⟩
+  | errR q hd _ _ =>
+    exact .inr ⟨rfl, [], _, _, _, _, rfl, rfl, trivial, trivial, fun h => hd (by cases h; rfl)⟩
+
+/-- Sem decisões no traço (o observador de confidencialidade), `Sup` é igualdade. -/
+theorem Sup.eq_of_noEnd {a b : List SEv} (h : Sup a b) (ha : ∀ e ∈ a, ¬ isEnd e)
+    (hb : ∀ e ∈ b, ¬ isEnd e) : a = b := by
+  induction h with
+  | nil => rfl
+  | cons e _ ih =>
+    rw [ih (fun x hx => ha x (by simp [hx])) (fun x hx => hb x (by simp [hx]))]
+  | aud => exact absurd (show isEnd (.endorse _) from trivial) (ha _ List.mem_cons_self)
+  | errL => exact absurd (show isEnd (.endorse .err) from trivial) (ha _ List.mem_cons_self)
+  | errR => exact absurd (show isEnd (.endorse .err) from trivial) (hb _ List.mem_cons_self)
+
+theorem projT_conf_noEnd (c : Nat) (P : Prog) (t : List Ev) : ∀ e ∈ projT (.conf c) P t, ¬ isEnd e := by
+  intro e he
+  simp only [projT, List.mem_filterMap] at he
+  obtain ⟨ev, _, hev⟩ := he
+  cases ev with
+  | call t args =>
+    simp only [proj] at hev
+    split at hev
+    · split at hev
+      · cases hev; simp [isEnd]
+      · cases hev
+    · cases hev
+  | endorse d => simp [proj] at hev
+
 end Aletheia.Flow
