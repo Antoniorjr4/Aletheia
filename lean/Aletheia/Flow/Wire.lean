@@ -21,7 +21,7 @@ Termos, em arranjos com a tag na frente:
 ```
 ["atom", A] ["let", x, E, E] ["prim", op, [A]] ["call", t, [A]] ["ite", A, E, E] ["ret", A]
 ["infer", m, [A]] ["sample", A] ["refine", x, xd, A, pol, n, E, E]
-["atomic", E, E, hf, fx, E, hc, cx, E] ["await", E] ["for", x, A, E]
+["atomic", E, E, hf, fx, E, hc, cx, E] ["await", s, E] ["for", x, A, E]
 ["quant", "all"|"any"|"sum", x, A, E]
 ```
 
@@ -95,7 +95,7 @@ partial def ex (j : Json) : P Ex := do
       return .refine (← str x) (← str xd) (← atom d) (← str pol) (← nat n) (← ex els) (← ex body)
     | "atomic", [rc, body, hf, fx, fb, hc, cx, cb] =>
       return .atomic (← ex rc) (← ex body) (← bool hf) (← str fx) (← ex fb) (← bool hc) (← str cx) (← ex cb)
-    | "await", [c] => .await <$> ex c
+    | "await", [s, c] => .await <$> str s <*> ex c
     | "for", [x, xs, b] => return .for_ (← str x) (← atom xs) (← ex b)
     | "quant", [q, x, xs, b] => return .quant (← quantOp (← str q)) (← str x) (← atom xs) (← ex b)
     | k, _ => throw s!"termo de tag `{k}` com {rest.length} campo(s): {j.compress}"

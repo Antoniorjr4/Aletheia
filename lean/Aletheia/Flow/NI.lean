@@ -679,10 +679,14 @@ theorem eval_call_shape (o : Orc) (P : Prog) (n : Nat) (ρ : Env) (t : String) (
   · next g =>
     cases ho : o.tool t vs with
     | some v =>
-      refine ⟨.inl ⟨rfl, g⟩, ?_, .inl ⟨v, rfl, rfl⟩⟩
-      cases hc : td.comp with
-      | none => exact .inl rfl
-      | some c => exact .inr ⟨⟨c, rfl⟩, rfl⟩
+      have hreg : (match td.comp with | some _ => [(t, vs)] | none => []) = [] ∨
+          (∃ c, td.comp = some c) ∧ (match td.comp with | some _ => [(t, vs)] | none => []) = [(t, vs)] := by
+        cases hc : td.comp with
+        | none => exact .inl rfl
+        | some c => exact .inr ⟨⟨c, rfl⟩, rfl⟩
+      cases ha : o.ack t vs
+      · exact ⟨.inl ⟨rfl, g⟩, hreg, .inr ⟨_, rfl⟩⟩
+      · exact ⟨.inl ⟨rfl, g⟩, hreg, .inl ⟨v, rfl, rfl⟩⟩
     | none => exact ⟨.inl ⟨rfl, g⟩, .inl rfl, .inr ⟨_, rfl⟩⟩
   · next g => exact ⟨.inr ⟨rfl, by simpa using g⟩, .inl rfl, .inr ⟨_, rfl⟩⟩
 
@@ -1180,9 +1184,9 @@ set_option maxHeartbeats 4000000 in
 theorem ni_await (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) (n : Nat)
     (ih : ∀ (capt : Bool) (Γ : Ctx) (κ : L) (e : Ex) (r : Res) (ρ₁ ρ₂ : Env),
       chk P capt Γ κ e = some r → LowEq O Γ ρ₁ ρ₂ → Agree O P capt r (eval o P n ρ₁ e) (eval o P n ρ₂ e))
-    (capt : Bool) (Γ : Ctx) (κ : L) (r : Res) (ρ₁ ρ₂ : Env) (c : Ex)
-    (h : chk P capt Γ κ (.await c) = some r) (hlow : LowEq O Γ ρ₁ ρ₂) :
-    Agree O P capt r (eval o P (n + 1) ρ₁ (.await c)) (eval o P (n + 1) ρ₂ (.await c)) := by
+    (capt : Bool) (Γ : Ctx) (κ : L) (r : Res) (ρ₁ ρ₂ : Env) (s : String) (c : Ex)
+    (h : chk P capt Γ κ (.await s c) = some r) (hlow : LowEq O Γ ρ₁ ρ₂) :
+    Agree O P capt r (eval o P (n + 1) ρ₁ (.await s c)) (eval o P (n + 1) ρ₂ (.await s c)) := by
   have conf := confine O o P n
   have _ := hR
   have _ := ih
@@ -1346,8 +1350,8 @@ theorem ni (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) : ∀ (n : Nat) (capt 
       exact ni_refine O o P hR n ih capt Γ κ r ρ₁ ρ₂ x xd d pol k els body h hlow
     | atomic rc body hf fx fb hc cx cb =>
       exact ni_atomic O o P hR n ih capt Γ κ r ρ₁ ρ₂ rc body hf fx fb hc cx cb h hlow
-    | await c =>
-      exact ni_await O o P hR n ih capt Γ κ r ρ₁ ρ₂ c h hlow
+    | await s c =>
+      exact ni_await O o P hR n ih capt Γ κ r ρ₁ ρ₂ s c h hlow
     | for_ y xs b =>
       exact ni_for_ O o P hR n ih capt Γ κ r ρ₁ ρ₂ y xs b h hlow
     | quant q y xs b =>

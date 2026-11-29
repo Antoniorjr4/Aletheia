@@ -147,7 +147,7 @@ theorem chk_cs (P : Prog) : ∀ (e : Ex) (capt : Bool) (Γ : Ctx) (κ : L) (r : 
         exact ((ihf _ _ _ _ h1).mono (by simp [L.le]; omega)).app ((ihc _ _ _ _ h2).mono (by simp [L.le]; omega))
       · cases h
     · cases h
-  | await c ih =>
+  | await _ c ih =>
     intro capt Γ κ r h
     simp only [chk, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
     obtain ⟨k4, hk4, rc, hrc, h⟩ := h
@@ -360,22 +360,26 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
         simp only [eval, hvs, htd]
         have hq : ¬ low O κ → projT O P [.call t vs] = [] := fun hl => by
           simp [proj_call_none htd (unseen_of_high hok (L.le_refl _) hl)]
+        -- a operação compensável fica registrada se foi aplicada, aceita ou não pelo runtime
+        have hreg : OpsIn P cs (match td.comp with | some _ => [(t, vs)] | none => []) := by
+          unfold compCs at hcs
+          split at hcs
+          · next hc => simp only [hc]; exact OpsIn.nil _ _
+          · next c hc =>
+            simp only [hc]
+            split at hcs
+            · next cd hcd =>
+              split at hcs
+              · cases hcs
+                intro op hop; simp at hop; subst hop
+                exact ⟨c, cd, ls, κ, by simp [htd, hc], hcd, by simp⟩
+              · cases hcs
+            · cases hcs
         split
         · split
-          · refine ⟨hq, (fun _ h => by cases h), (fun _ h => by cases h), ?_⟩
-            unfold compCs at hcs
-            split at hcs
-            · next hc => simp only [hc]; exact OpsIn.nil _ _
-            · next c hc =>
-              simp only [hc]
-              split at hcs
-              · next cd hcd =>
-                split at hcs
-                · cases hcs
-                  intro op hop; simp at hop; subst hop
-                  exact ⟨c, cd, ls, κ, by simp [htd, hc], hcd, by simp⟩
-                · cases hcs
-              · cases hcs
+          · split
+            · exact ⟨hq, (fun _ h => by cases h), (fun _ h => by cases h), hreg⟩
+            · exact ⟨hq, (fun _ h => by cases h), (fun _ _ => L.le_join_l _ _), hreg⟩
           · exact ⟨hq, (fun _ h => by cases h), (fun _ _ => L.le_join_l _ _), OpsIn.nil _ _⟩
         · exact C1.failOut _ (L.le_join_l _ _)
       · cases h
@@ -481,7 +485,7 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
             | (refine (C1.pre hpre ((ih _ _ _ _ _ _ hrcf (hb.cons cx _ _)).down hkr)).weak ?_ ?_
                 (fun e he => List.mem_append_right _ he) <;> simp [L.le] <;> omega)
       · cases h
-    | await c =>
+    | await s c =>
       simp only [chk, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
       obtain ⟨k4, hk4, rc, hrc, h⟩ := h
       split at h

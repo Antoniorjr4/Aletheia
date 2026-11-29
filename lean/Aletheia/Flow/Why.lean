@@ -143,7 +143,7 @@ def chkW (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → W Res
         | some (c, m, a) => wfail c s!"compensação decidida pela saída do corpo: {m}" a
         | none => wfail "E0490" "compensação recusada sem causa localizada"
       | none => wfail "E0490" "compensação recusada sem causa localizada"
-  | .await c => do
+  | .await _ c => do
     let f := fun k => do
       let r ← wsub 0 (chkW P capt Γ k c)
       pure (κ ⋓ r.l ⋓ r.x.cont capt)

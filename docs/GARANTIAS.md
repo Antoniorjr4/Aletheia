@@ -110,15 +110,20 @@ diz, por handler, `fluxo certificado`, `recusado` ou `não certificado (motivo)`
 
 O que "certificado" afirma: o teorema vale para o termo de F que o `athc` entregou ao `ath-flow`,
 sob as hipóteses da seção E e as do enunciado (terminação, estado do mundo, `Resp` para os rótulos
-de retorno que sobem, tempo do `await`, orçamento que não se esgota).
+de retorno que sobem, latência função da ferramenta e dos argumentos, e só da ferramenta na
+condição de `await`, orçamento que não se esgota; a composição do E6 com o teorema não é
+demonstrada).
 
 O que não afirma:
 
 - a tradução do AST para o termo (Rust), o leitor de JSON do `ath-flow` e a correspondência do
-  termo com o ARX e o Python **não são provados**, e a correspondência **ainda não foi testada**
-  (etapa E4);
+  termo com o ARX e o Python **não são provados**. A correspondência é **testada** (E4,
+  [CICLO-2.md](CICLO-2.md), seção 17): 8.352 execuções de 1.392 programas gerados e 18 casos hostis,
+  com o mesmo traço observável no Lean, no ARX e no Python, sob um mundo e um modelo fixos. Isso
+  não demonstra equivalência para todo programa;
 - fora de F (chamadas com chave, `mint`, `reconcile`, `transfer`, `s.authorizes`, sonda `recover`
-  com chamada compensável) e sem o binário `ath-flow`, decide o checker anterior e o fluxo **não é
+  com chamada compensável, condição de `await` com ramo, `sample`, `refine`, `atomic`, `for`,
+  quantificador, `await`, `return` ou chamada que custa US$) e sem o binário `ath-flow`, decide o checker anterior e o fluxo **não é
   certificado**: valem as observações abaixo.
 
 Fora de F, o checker anterior recusa os fluxos diretos, por derivação e por ramo, mas um programa

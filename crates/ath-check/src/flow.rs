@@ -78,9 +78,36 @@ pub enum K {
         cx: Option<String>,
         cb: Box<T>,
     },
-    Await(Box<T>),
+    /// o sítio (`{prazo em µs}@{posição}`) e a condição
+    Await(String, Box<T>),
     For(String, At, Box<T>),
     Quant(&'static str, String, At, Box<T>),
+}
+
+/// O primeiro nó com mais de um caminho de execução (ou latência que depende da resposta do
+/// modelo), se houver.
+fn branching(t: &T) -> Option<Span> {
+    match &t.k {
+        K::Atom(_) | K::Prim(..) | K::Call(..) | K::Infer(..) => None,
+        K::Let(_, e, b) => branching(e).or_else(|| branching(b)),
+        K::Ite(..)
+        | K::Ret(_)
+        | K::Sample(_)
+        | K::Refine { .. }
+        | K::Atomic { .. }
+        | K::Await(..)
+        | K::For(..)
+        | K::Quant(..) => Some(t.sp),
+    }
+}
+
+/// A primeira chamada da condição com custo declarado em US$, se houver (só em termo sem ramos).
+fn paid_call(t: &T, tools: &BTreeMap<&str, &ToolDecl>) -> Option<Span> {
+    match &t.k {
+        K::Call(name, _, _) => tools.get(name.as_str()).filter(|d| d.usd > 0.0).map(|_| t.sp),
+        K::Let(_, e, b) => paid_call(e, tools).or_else(|| paid_call(b, tools)),
+        _ => None,
+    }
 }
 
 fn atom(a: At, sp: Span) -> T {
@@ -133,7 +160,7 @@ impl T {
                 cx.clone().unwrap_or_else(|| "%_".into()),
                 cb.json()
             ]),
-            K::Await(c) => json!(["await", c.json()]),
+            K::Await(s, c) => json!(["await", s, c.json()]),
             K::For(x, xs, b) => json!(["for", x, xs.json(), b.json()]),
             K::Quant(q, x, xs, b) => json!(["quant", q, x, xs.json(), b.json()]),
         }
@@ -152,7 +179,7 @@ impl T {
             (K::Atomic { body, .. }, 1) => Some(body),
             (K::Atomic { fb, .. }, 2) => Some(fb),
             (K::Atomic { cb, .. }, 3) => Some(cb),
-            (K::Await(c), 0) | (K::For(_, _, c), 0) | (K::Quant(_, _, _, c), 0) => Some(c),
+            (K::Await(_, c), 0) | (K::For(_, _, c), 0) | (K::Quant(_, _, _, c), 0) => Some(c),
             _ => None,
         }
     }
@@ -540,9 +567,29 @@ impl<'m> Ser<'m> {
                 };
                 self.value(t, k)
             }
-            ExprKind::Await { cond, .. } => {
+            ExprKind::Await { cond, within } => {
                 let c = self.closed_expr(cond)?;
-                self.value(T { k: K::Await(Box::new(c)), sp }, k)
+                // E4: no ARX e no Python, a condição é avaliada de novo a cada 5 s até o prazo, e
+                // as chamadas dela avançam o relógio. O número de avaliações só é constante no
+                // sítio (`Orc.polls`) se o caminho da condição for um só: com ramos, a latência do
+                // caminho tomado (e o número de sondagens) pode depender do dado protegido, e o
+                // runtime deixa de ser instância do modelo
+                if let Some(at) = branching(&c) {
+                    return out(
+                        "condição de `await` com ramo, `sample` ou `refine`: o número de sondagens depende da latência do caminho (E4)",
+                        at,
+                    );
+                }
+                // o custo em US$ das chamadas da condição é pago a cada avaliação, e o E6 o conta
+                // uma vez: a reserva pode falhar conforme o número de avaliações (revisão da E4, A2)
+                if let Some(at) = paid_call(&c, &self.tools) {
+                    return out(
+                        "condição de `await` com chamada que custa US$: o E6 conta uma avaliação e o runtime paga cada uma (E4)",
+                        at,
+                    );
+                }
+                let site = format!("{}@{}", (within * 1e6).round() as u64, sp.lo);
+                self.value(T { k: K::Await(site, Box::new(c)), sp }, k)
             }
             ExprKind::Reconcile { .. } => out("`reconcile` (fora de F₁; etapa E2)", sp),
             ExprKind::Transfer(_) => out("`transfer` (fora de F₁; etapa E2)", sp),

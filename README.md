@@ -45,7 +45,7 @@ disserem mais do que ela, vale ela.
 | classe | o que está nela |
 | --- | --- |
 | **Provado em Lean**, no núcleo λ_Ath ou em modelos separados | T1, T2, T3, T6 e T9 no núcleo; transação, ciclo de vida, retomada, poda, relatório e confidencialidade em modelos próprios; não-interferência de integridade e de confidencialidade do fragmento F da superfície (Ciclo 2) |
-| **Decidido pela função provada** (Ciclo 2, E3) | nos handlers do fragmento F, E0412, D15 e E0440 são o veredito do `ath-flow`, a função `Aletheia.Flow.chk` dos teoremas; o `athc` diz quais handlers estão certificados. A tradução para F e a correspondência com os runtimes não são provadas, e a correspondência ainda não foi testada |
+| **Decidido pela função provada** (Ciclo 2, E3) | nos handlers do fragmento F, E0412, D15 e E0440 são o veredito do `ath-flow`, a função `Aletheia.Flow.chk` dos teoremas; o `athc` diz quais handlers estão certificados. A tradução para F e a correspondência com os runtimes não são provadas; a correspondência é testada (E4: Lean × ARX × Python, mesmo traço observável em 8.352 execuções geradas e 18 casos hostis), o que não é equivalência demonstrada |
 | **Verificado em testes** | a equivalência de execução Lean × ARX × Python; efeito sem capacidade (E0502); `requires` conferido em execução nos dois runtimes (R0630); E0421 e E0422; orçamento de pior caso; journal encadeado |
 | **Parcial** | E0412, D15 e E0440 fora de F (chamadas com chave, `reconcile`, `transfer`, concessões) ou sem o binário `ath-flow`: o checker anterior recusa as formas diretas, por derivação e por ramo, mas **aceitar não certifica**. E0453 é aviso experimental. Rótulos `^ Trusted` e `^ Public` explícitos no retorno de ferramenta são asserções não conferidas |
 | **Contraexemplos conhecidos** | dos 21 do Ciclo 1, os 20 em F são recusados desde a E3; tu01 (timeout com chave) continua aceito e não certificado. Mais 3 fora do alcance por hipótese escrita (terminação, estado do mundo) e 5 fugas da E0453 |
@@ -867,8 +867,9 @@ aviso experimental: não recusa e não certifica.
 
 - **Fluxo certificado fora do fragmento F:** chamadas com chave, `timeout_unknown`, `reconcile`,
   `transfer` e concessões ainda são decididas pelo checker anterior ([`docs/CICLO-2.md`](docs/CICLO-2.md), E2).
-- **Correspondência entre o termo de F e os runtimes:** a tradução do AST e a semântica de F × ARX e
-  Python não são provadas, e a correspondência ainda não foi testada (Ciclo 2, E4).
+- **Correspondência demonstrada entre o termo de F e os runtimes:** a tradução do AST e a semântica
+  de F × ARX e Python não são provadas. A correspondência é testada (Ciclo 2, E4,
+  [`docs/CICLO-2.md`](docs/CICLO-2.md), seção 17), não demonstrada.
 - **Desclassificação de confidencialidade:** não há procedimento auditado; o único caminho é a
   declaração `^ Public` no retorno, que não é conferida.
 

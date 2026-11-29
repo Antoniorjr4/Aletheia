@@ -2,7 +2,9 @@
 //! o ARX, medidas.** Cada teste executa no ARX a construção em que o modelo e o runtime diferem e
 //! registra o que o runtime faz; o comentário diz o que o modelo faz e o efeito sobre a garantia. Os
 //! testes fixam o comportamento observado: se o ARX ou o modelo mudarem, eles falham e o registro em
-//! `docs/CICLO-2.md` (seção 13) tem de ser revisto.
+//! `docs/CICLO-2.md` (seção 15) tem de ser revisto. **Depois da E4** (seção 17), as três primeiras
+//! deixaram de ser divergências: o modelo foi corrigido, e `ciclo2_e4.rs` compara o ARX e o Python
+//! com o modelo corrigido. Estes testes continuam fixando o comportamento do ARX.
 
 use arx::host::{Host, HostError};
 use arx::model::Scripted;
@@ -114,11 +116,10 @@ fn certified(src: &str) -> Option<bool> {
 
 /// **Registro de compensação de uma chamada que falha no monitor.** No ARX, uma operação
 /// compensável cujo resultado viola o tipo (R0640) ou cuja latência passa do contrato Δ (R0701) é
-/// registrada antes de a falha ser levantada: o `atomic` a compensa. No modelo (`eval`, `.call`), a
-/// chamada que falha não entra em `ops`: não há compensação dela. O traço do ARX tem um `release` a
-/// mais. Efeito na garantia: o `chk` confere o compensador no sítio e sob a decisão do corpo, que
-/// inclui a falha desta chamada; a ocorrência da compensação extra depende dos mesmos argumentos e do
-/// mesmo contexto. É divergência de correspondência (E4), sem violação demonstrada.
+/// registrada antes de a falha ser levantada: o `atomic` a compensa. Até a E3, no modelo, a chamada
+/// que falhava não entrava em `ops`. **Corrigido na E4:** `Orc.ack` recusa a resposta depois de
+/// aplicada, e a operação fica registrada (`eval`, `.call`; prova refeita). Comparado com o modelo em
+/// `ciclo2_e4.rs` (`ack_*`, `e4_monitor_r0640_e_o_mesmo_ack_do_modelo`).
 #[test]
 fn compensacao_de_operacao_que_falhou_no_monitor() {
     let src = prog("    atomic recover okp(c) {\n      hold(c, req)\n      \"ok\"\n    } on failure(e) { \"f\" } on compensation_failed(cf) { \"cf\" }");
@@ -134,12 +135,10 @@ fn compensacao_de_operacao_que_falhou_no_monitor() {
     }
 }
 
-/// **`await`: o número de sondagens.** O modelo usa um único `polls` para todos os `await` do
-/// termo, e `awaitL 0` falha sem avaliar a condição. No ARX, a condição é avaliada ao menos uma vez
-/// e depois a cada 5 s até o prazo: o número depende do `within` de cada `await` e do relógio.
-/// Efeito: o ARX não é instância do modelo quando dois `await` têm prazos diferentes; o teorema
-/// precisa do número de sondagens por sítio (e da hipótese de tempo: não depender de dado
-/// protegido). Correspondência (E4).
+/// **`await`: o número de sondagens.** No ARX, a condição é avaliada ao menos uma vez e depois a cada
+/// 5 s até o prazo: o número depende do `within` de cada `await` e da latência da condição. Até a E3,
+/// o modelo usava um único `polls` e `awaitL 0` não avaliava. **Corrigido na E4:** `Orc.polls` por
+/// sítio, com ao menos uma avaliação; a condição com ramo fica fora de F (`ciclo2_e4.rs`, `await_*`).
 #[test]
 fn await_sondagens_por_sitio() {
     let count = |within: f64| {
@@ -154,11 +153,10 @@ fn await_sondagens_por_sitio() {
     assert_eq!(count(30.0), 7);
 }
 
-/// **Aritmética: `Int` no modelo, `i64` com volta no ARX.** Em `+`, `-`, `*` o modelo delega à
-/// primitiva (um oráculo arbitrário), e a volta é uma instância dele. Em `sum`, o modelo soma em
-/// `Int` (`quantL`): a soma de `i64::MAX` com 1 dá `2^63` no modelo e `i64::MIN` no ARX. Efeito na
-/// garantia: nenhum (a soma é função das mesmas entradas nos dois); é diferença de valor no traço
-/// (E4).
+/// **Aritmética: `i64` com volta.** Em `+`, `-`, `*`, `/` e na negação, o modelo delega à primitiva
+/// (um oráculo arbitrário), e a volta é uma instância dele. Até a E3, `sum` somava em `Int`
+/// (`quantL`). **Corrigido na E4:** `wrap64`. A E4 achou também `-i64::MIN` e `i64::MIN / -1`
+/// abortando o ARX, e a divisão sem volta no Python; os três foram corrigidos (`ciclo2_e4.rs`).
 #[test]
 fn soma_com_volta_em_i64() {
     let src = format!(
@@ -194,4 +192,26 @@ fn latencia_pelo_estado_do_mundo_e_fora_das_hipoteses() {
         (0, 1),
         "no ARX, `web` decide a compensação pelo mundo e pelo tempo"
     );
+}
+
+/// **`await`: o número de avaliações não depende do relógio na entrada** (revisão da E4, A1). Com o
+/// prazo no relógio absoluto em `f64` (`deadline = start + within`), o arredondamento fazia o ARX
+/// avaliar 7 ou 8 vezes conforme uma chamada anterior de 0,01 s, num ramo decidido por `web`. Agora
+/// o prazo é contado em µs inteiros desde a entrada. O contraexemplo da revisão, com os pares de
+/// prazo e latência que divergiam, mais outros.
+#[test]
+fn await_sondagens_nao_dependem_do_relogio_de_entrada() {
+    for (within, probe_lat) in [("30.0", 0.0), ("20.0", 0.0), ("7.0", 1.0), ("12.0", 0.3), ("10.0", 0.7)] {
+        let src = prog(&format!(
+            "    if web == \"a\" {{ put(c, \"s\") }}\n    let r = atomic recover okp(c) {{\n      await probe(c) within {within}\n      \"ok\"\n    }} on failure(e) {{ \"f\" }} on compensation_failed(cf) {{ \"cf\" }}\n    r"
+        ));
+        assert!(certified(&src).unwrap_or(true), "{within}: deveria ser certificado\n{src}");
+        for put_lat in [0.01, 0.001, 0.3, 0.1, 1e-7] {
+            let n = |web: &str| {
+                let o = exec(&src, ["a", web], &[("put", put_lat), ("probe", probe_lat)], &[]);
+                o.calls.iter().filter(|(t, _)| t == "probe").count()
+            };
+            assert_eq!(n("a"), n("b"), "within {within}, probe {probe_lat} s, put {put_lat} s");
+        }
+    }
 }

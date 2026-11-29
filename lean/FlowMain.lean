@@ -1,12 +1,14 @@
 import Aletheia.Flow.Core
 import Aletheia.Flow.Wire
 import Aletheia.Flow.Why
+import Aletheia.Flow.Run
 
 /-!
 # `ath-flow`: o verificador de fluxo provado, compilado
 
 ```
 ath-flow check termo.json   # um veredito por unidade (JSON) na saída padrão
+ath-flow run termo.json     # E4: executa `eval` com o oráculo do mundo "e4" (`Aletheia/Flow/Run.lean`)
 ```
 
 O veredito de cada unidade é `Aletheia.Flow.chk P false Γ L.bot e`, **a mesma definição** sobre
@@ -47,6 +49,15 @@ def main (argv : List String) : IO UInt32 := do
     | .ok (P, units) =>
       IO.println (Json.compress (Json.arr (units.map (verdict P)).toArray))
       return 0
+  | ["run", path] =>
+    let src ← IO.FS.readFile path
+    match Run.run src with
+    | .error e =>
+      IO.eprintln s!"termo inválido: {e}"
+      return 2
+    | .ok j =>
+      IO.println (Json.compress j)
+      return 0
   | _ =>
-    IO.eprintln "uso: ath-flow check termo.json"
+    IO.eprintln "uso: ath-flow check termo.json | ath-flow run termo.json"
     return 2

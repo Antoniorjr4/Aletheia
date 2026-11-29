@@ -1,0 +1,25 @@
+{
+  "certified_runs": 6888,
+  "events": 33625,
+  "fail_runs": 1789,
+  "kinds": {
+    "call chk": 2676,
+    "call echo": 3603,
+    "call frac": 192,
+    "call get": 2805,
+    "call hold": 4821,
+    "call mk": 2815,
+    "call okp": 2239,
+    "call pay2": 5319,
+    "call pub": 2831,
+    "call release": 1572,
+    "call wipe": 1063,
+    "dec acc": 1772,
+    "dec err": 470,
+    "dec exh": 1447
+  },
+  "not_compiled": 108,
+  "outside": 0,
+  "programs": 1500,
+  "runs": 8352
+}
