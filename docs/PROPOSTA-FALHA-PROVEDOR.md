@@ -27,7 +27,7 @@ Dois problemas, os dois já apontados na revisão do E3b:
 1. **No teorema, `Dec.err` é decisão admitida.** `EDiv` (`Flow/Lemmas.lean`) admite que os traços
    divirjam em qualquer evento `endorse`, inclusive `err`. Uma falha operacional abre a mesma exceção
    que uma decisão da política. O `chk` publicado é mais estrito do que o teorema exige: rotula a
-   falha do `refine` como não confiável (`⟨2, ld.b⟩ ⋓ κ`). Por isso a exceção não é usada na prática.
+   falha do `refine` como não confiável (`⟨2, ld.b⟩ ⋓ κ`). Por isso se espera que a exceção não seja usada na prática; isso não está demonstrado (seção 3.1).
    Mas a propriedade demonstrada não diz isso.
 2. **`exh` mistura três causas:** recusa da política, obrigação violada e saída fora do tipo. O
    journal do ARX distingue as três; o modelo não.

@@ -48,6 +48,8 @@ tool chk(c: Cap[Bank.Pay], x: Text) -> Unit ! { Bank.Pay } reversible latency 1.
   requires x != "boom"
 tool okp(c: Cap[Bank.Pay]) -> Bool ! { Bank.Pay } reversible latency 1.0
 tool frac(c: Cap[Bank.Pay], x: Text) -> Unit ! { Bank.Pay } reversible latency 1.0
+tool odd(c: Cap[Bank.Pay], x: Text) -> Unit ! { Bank.Pay } reversible latency 1.0
+tool okq(c: Cap[Bank.Pay]) -> Bool ! { Bank.Pay } reversible latency 1.0
 policy P(t: Text[..16]) -> Bool = t != "no"
 "#;
 
@@ -98,6 +100,11 @@ fn latency(tool: &str, x: &str) -> f64 {
         1.0
     } else if tool == "frac" {
         0.01
+    } else if tool == "odd" {
+        // fora de µs inteiros: os runtimes arredondam o avanço uma vez (revisão do conserto, A1')
+        0.0123455
+    } else if tool == "okq" {
+        1.5e-6
     } else {
         0.0
     }
@@ -171,6 +178,7 @@ impl World {
                 lat,
             )),
             "okp" => Ok((Value::Bool(true), lat)),
+            "okq" => Ok((Value::Bool(false), lat)),
             "hold2" => Ok((Value::Text(format!("h{short}")), lat)),
             _ => Ok((Value::Unit, lat)),
         }
@@ -183,17 +191,23 @@ fn djb2(s: &str) -> u64 {
     s.bytes().fold(5381u64, |h, b| (h * 33 + b as u64) % 4_294_967_296)
 }
 
-/// O sítio (o nome do primeiro campo) e o valor dele, lidos do prompt: `### campo …`, e na linha
-/// seguinte o valor, ou `<<<` e o valor (campo não confiável).
+/// O sítio (o nome do primeiro campo) e a chave `nome=valor;…` de todos os campos, lidos do prompt:
+/// `### campo …`, e na linha seguinte o valor, ou `<<<` e o valor (campo não confiável).
 fn site(prompt: &str) -> (String, String) {
     let lines: Vec<&str> = prompt.lines().collect();
-    let Some(i) = lines.iter().position(|l| l.starts_with("### ")) else { return Default::default() };
-    let name = lines[i][4..].split(' ').next().unwrap_or("").to_string();
-    let mut j = i + 1;
-    if lines.get(j) == Some(&"<<<") {
-        j += 1;
+    let mut fields = Vec::new();
+    for (i, l) in lines.iter().enumerate() {
+        let Some(rest) = l.strip_prefix("### ") else { continue };
+        let name = rest.split(' ').next().unwrap_or("").to_string();
+        let mut j = i + 1;
+        if lines.get(j) == Some(&"<<<") {
+            j += 1;
+        }
+        fields.push((name, lines.get(j).map(|v| v.to_string()).unwrap_or_default()));
     }
-    (name, lines.get(j).map(|v| v.to_string()).unwrap_or_default())
+    let first = fields.first().map(|f| f.0.clone()).unwrap_or_default();
+    let key = fields.iter().map(|(n, v)| format!("{n}={v}")).collect::<Vec<_>>().join(";");
+    (first, key)
 }
 
 /// O modelo, função do sítio (o nome do campo do `infer`), do valor do campo e do sal.
@@ -207,8 +221,8 @@ impl ModelProvider for Model {
         "e4".into()
     }
     fn complete(&mut self, req: &Request) -> Result<Completion, String> {
-        let (s, v) = site(req.prompt);
-        let r = djb2(&format!("{}:{}:{}", self.salt, s, v)) % 8;
+        let (s, key) = site(req.prompt);
+        let r = djb2(&format!("{}:{}", self.salt, key)) % 8;
         self.log.borrow_mut().push(Log::Model(s, r != 0));
         match r {
             0 => Err("falha do provedor e4".into()),
@@ -423,7 +437,7 @@ const SAGA_A: &str = "let r = atomic recover okp(c) {\n      ";
 const SAGA_B: &str = "\n      \"ok\"\n    } on failure(e) { \"f\" } on compensation_failed(cf) { \"cf\" }\n    ";
 
 /// Cada divergência medida na E3 (§15 de `docs/CICLO-2.md`), com o caso que a expõe.
-const HOSTIS: [(&str, &str); 18] = [
+const HOSTIS: [(&str, &str); 21] = [
     // compensação de operação aplicada e recusada pelo runtime (R0701): o modelo agora registra
     ("ack_compensa", "hold(c, \"ok\")\n      hold(c, x)~pay2(c, r)\n    r"),
     ("ack_fora_de_saga", "~let g = get(c, x)\n    pay2(c, g)\n    g"),
@@ -444,6 +458,11 @@ const HOSTIS: [(&str, &str); 18] = [
     // o relógio na entrada do `await` depende de dado e é fracionário (revisão da E4, A1)
     ("await_relogio_fracionario", "if x == \"a\" { frac(c, x) }\n      await echo(c, \"p\") == \"q\" within 30.0\n      await okp(c) == false within 7.0~r"),
     ("await_relogio_fracionario_20", "if y == \"a\" { frac(c, y) }\n      frac(c, \"b\")\n      await echo(c, \"p\") == \"q\" within 20.0~r"),
+    // latências fora de µs inteiros antes e dentro do `await` (revisão do conserto, A1')
+    ("await_latencia_fora_de_us", "if x == \"a\" { frac(c, x) }\n      await okq(c) within 5.000003~r"),
+    ("await_latencia_comum_fora_de_us", "if y == \"a\" { odd(c, y)\n      odd(c, y) }\n      await okq(c) within 5.024692\n      await okq(c) == true within 10.0~r"),
+    // `infer` com dois campos: a chave do modelo depende dos dois
+    ("infer_dois_campos", "~let v = refine infer planner -> Text[..16] { q1 = quote(fit(x, 4)), w1 = quote(fit(y, 4)) } by P else { \"e\" }\n    echo(c, v)"),
     // `sample`: sem decisão de endosso; falha do provedor e saída fora do tipo são falhas
     // prazo abaixo de 1 ms: o sítio carrega µs (revisão da E4, BAIXA)
     ("await_submilissegundo", "await echo(c, \"p\") == \"q\" within 5.0004~r"),
@@ -497,15 +516,16 @@ fn e4_monitor_r0640_e_o_mesmo_ack_do_modelo() {
     assert!(seen >= 2, "o caso com `sl` precisa rodar");
 }
 
-/// **Orçamento (exclusão por hipótese).** O E6 garante, estaticamente, que o pior caminho sob os
-/// contratos Δ cabe no orçamento (aqui, exatamente: 4 s). Uma reserva só falha em execução depois
-/// de uma violação de contrato **capturada**: `get(c, "sl1")` leva 2 s (R0701, capturado pelo
-/// `atomic`), e a segunda chamada a `pay2` não cabe mais (R0801). O modelo não tem orçamento: a
-/// chamada acontece nele. O teste fixa que essa é a única diferença, e só depois da violação
-/// capturada. É a hipótese "o orçamento não se esgota" da seção 4 de `docs/CICLO-2.md`, agora
-/// com a forma exata: só uma violação de contrato capturada a quebra.
+/// **Orçamento (exclusão por hipótese): uma das formas conhecidas de esgotá-lo.** O E6 aceita o
+/// programa com o orçamento exato do pior caminho que ele calcula (4 s). Uma violação de contrato
+/// **capturada** esgota a reserva: `get(c, "sl1")` leva 2 s (R0701, capturado pelo `atomic`), e a
+/// segunda chamada a `pay2` não cabe mais (R0801). O modelo não tem orçamento: a chamada acontece
+/// nele. O teste fixa que, neste programa, essa é a única diferença. Não é a única forma de esgotar
+/// o orçamento: as revisões da E4 acharam outras (subestimações do E6, fila do provedor; seção 20 de
+/// `docs/CICLO-2.md`). É a hipótese "o orçamento não se esgota" da seção 4, sem composição
+/// demonstrada com o E6.
 #[test]
-fn e4_orcamento_so_se_esgota_depois_de_violacao_capturada() {
+fn e4_orcamento_violacao_capturada_esgota_a_reserva() {
     let body = "let r = atomic recover okp(c) {\n      let g = get(c, x)\n      \"ok\"\n    } on failure(e) { \"f\" } on compensation_failed(cf) { \"cf\" }\n    pay2(c, \"a\")\n    pay2(c, \"b\")\n    r";
     let src = program(body).replace("wall <= 1000000.0", "wall <= 4.0");
     let c =
@@ -566,9 +586,12 @@ fn e4_await_com_custo_fica_fora_de_f() {
         "tool okp(c: Cap[Bank.Pay]) -> Bool ! { Bank.Pay } reversible latency 1.0",
         "tool okp(c: Cap[Bank.Pay]) -> Bool ! { Bank.Pay } reversible latency 1.0\ntool paid(c: Cap[Bank.Pay], x: Text) -> Bool ! { Bank.Pay } reversible usd 0.1 latency 1.0",
     );
-    for (body, motivo) in
-        [("await paid(c, \"k\") within 30.0~r", "US$"), ("await paid(c, echo(c, \"p\")) within 1.0~r", "US$")]
-    {
+    for (body, motivo) in [
+        ("await paid(c, \"k\") within 30.0~r", "US$"),
+        ("await paid(c, echo(c, \"p\")) within 1.0~r", "US$"),
+        // a reserva do compensador fica presa a cada avaliação (revisão do conserto da E4)
+        ("await hold2(c, \"k\") == \"q\" within 10.0~r", "compensável"),
+    ] {
         let src = hostile(body).replace(HEAD, &head);
         let m = ath_syntax::parse_module(&src).unwrap_or_else(|e| panic!("{}\n{src}", e.msg));
         let tr = ath_check::flow::translate(&m);
@@ -669,7 +692,12 @@ impl Gen {
                 self.n += 1;
                 let q = self.n;
                 let (d0, e) = (self.texpr(d - 1), self.atom());
-                format!("refine infer planner -> Text[..16] {{ q{q} = quote(fit({d0}, 4)) }} by P else {{ {e} }}")
+                if self.r.pick(3) == 0 {
+                    let d1 = self.atom();
+                    format!("refine infer planner -> Text[..16] {{ q{q} = quote(fit({d0}, 4)), w{q} = quote(fit({d1}, 4)) }} by P else {{ {e} }}")
+                } else {
+                    format!("refine infer planner -> Text[..16] {{ q{q} = quote(fit({d0}, 4)) }} by P else {{ {e} }}")
+                }
             }
         }
     }
@@ -706,13 +734,16 @@ impl Gen {
             6 => out.push(format!("hold(c, {})", self.atom())),
             7 if self.in_saga => {
                 let w = ["0.0", "5.0", "7.0", "10.0", "12.0", "20.0", "30.0"][self.r.pick(7) as usize];
-                let cond = match self.r.pick(3) {
+                let cond = match self.r.pick(4) {
                     0 => "okp(c)".to_string(),
                     1 => format!("echo(c, {}) == \"a\"", self.atom()),
+                    2 => "okq(c)".to_string(),
                     _ => "okp(c) == false".to_string(),
                 };
-                if self.r.pick(3) == 0 {
-                    out.push(format!("frac(c, {})", self.atom()));
+                match self.r.pick(4) {
+                    0 => out.push(format!("frac(c, {})", self.atom())),
+                    1 => out.push(format!("odd(c, {})", self.atom())),
+                    _ => {}
                 }
                 out.push(format!("await {cond} within {w}"));
             }

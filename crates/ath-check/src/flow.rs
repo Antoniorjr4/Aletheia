@@ -101,10 +101,14 @@ fn branching(t: &T) -> Option<Span> {
     }
 }
 
-/// A primeira chamada da condição com custo declarado em US$, se houver (só em termo sem ramos).
+/// A primeira chamada da condição que reserva orçamento a cada avaliação além do que o E6 conta:
+/// custo declarado em US$, ou ferramenta compensável (a reserva do compensador fica presa a cada
+/// avaliação; revisão do conserto da E4). Só em termo sem ramos.
 fn paid_call(t: &T, tools: &BTreeMap<&str, &ToolDecl>) -> Option<Span> {
     match &t.k {
-        K::Call(name, _, _) => tools.get(name.as_str()).filter(|d| d.usd > 0.0).map(|_| t.sp),
+        K::Call(name, _, _) => {
+            tools.get(name.as_str()).filter(|d| d.usd > 0.0 || d.class == EffClass::Compensable).map(|_| t.sp)
+        }
         K::Let(_, e, b) => paid_call(e, tools).or_else(|| paid_call(b, tools)),
         _ => None,
     }
@@ -580,11 +584,12 @@ impl<'m> Ser<'m> {
                         at,
                     );
                 }
-                // o custo em US$ das chamadas da condição é pago a cada avaliação, e o E6 o conta
-                // uma vez: a reserva pode falhar conforme o número de avaliações (revisão da E4, A2)
+                // o custo em US$ das chamadas da condição e a reserva do compensador são pagos a
+                // cada avaliação, e o E6 os conta uma vez (ou nenhuma): a reserva pode falhar
+                // conforme o número de avaliações (revisão da E4, A2, e do conserto)
                 if let Some(at) = paid_call(&c, &self.tools) {
                     return out(
-                        "condição de `await` com chamada que custa US$: o E6 conta uma avaliação e o runtime paga cada uma (E4)",
+                        "condição de `await` com chamada que custa US$ ou é compensável: o E6 conta uma avaliação e o runtime reserva a cada uma (E4)",
                         at,
                     );
                 }

@@ -45,7 +45,7 @@
     "caso": "neg_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (15029) panicked at crates/arx/src/lib.rs:1027:61:"
+    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (4054) panicked at crates/arx/src/lib.rs:1032:61:"
   },
   {
     "mutacao": "ARX: `i64::MIN / -1` sem volta",
@@ -53,7 +53,7 @@
     "caso": "div_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (16004) panicked at crates/arx/src/lib.rs:1995:70:"
+    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (5026) panicked at crates/arx/src/lib.rs:2006:70:"
   },
   {
     "mutacao": "Python: `i64::MIN / -1` sem volta",
@@ -78,6 +78,22 @@
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
     "primeira_falha": "assertion `left == right` failed: hostil/await_relogio_fracionario#0: ARX × Python, primeira diferença no evento 8: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [String(\"p\")], \"call\": String(\"echo\")})"
+  },
+  {
+    "mutacao": "ARX: tempo da condição pela diferença do relógio em f64 (antes da revisão do conserto, A1')",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "await_latencia_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_latencia_fora_de_us#0: Lean × ARX, primeira diferença no evento 3: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [], \"call\": String(\"okq\")})"
+  },
+  {
+    "mutacao": "Python: tempo da condição pela diferença do relógio em float (antes da revisão do conserto, A1')",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "await_latencia_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_latencia_fora_de_us#0: ARX × Python, primeira diferença no evento 3: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [], \"call\": String(\"okq\")})"
   },
   {
     "mutacao": "ARX: operação registrada depois do monitor e do contrato de latência",
@@ -110,6 +126,22 @@
     "teste": "e4_await_com_custo_fica_fora_de_f",
     "detectada": true,
     "primeira_falha": "hostil/await_com_custo: deveria ficar fora de F"
+  },
+  {
+    "mutacao": "tradução: condição de `await` com chamada compensável dentro de F (antes da revisão do conserto)",
+    "arquivo": "crates/ath-check/src/flow.rs",
+    "caso": "await_com_custo",
+    "teste": "e4_await_com_custo_fica_fora_de_f",
+    "detectada": true,
+    "primeira_falha": "hostil/await_com_custo: deveria ficar fora de F"
+  },
+  {
+    "mutacao": "modelo do mundo: só o primeiro campo do `infer` (antes da revisão do conserto, M-a)",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "caso": "infer_dois_campos",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/infer_dois_campos#0: Lean × ARX, primeira diferença no evento 0: Some(Object {\"dec\": String(\"acc\"), \"value\": String(\"a\")}) × Some(Object {\"dec\": String(\"acc\"), \"value\": String(\"bb\")})"
   },
   {
     "mutacao": "tradução: prazo do sítio do `await` em ms (antes da revisão, BAIXA)",

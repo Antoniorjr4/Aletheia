@@ -84,7 +84,7 @@ segunda está na seção C.
 | `requires` conferido na fronteira do efeito (R0630) | monitores nos dois runtimes, não tocados no ciclo; testes de reprodução | toda chamada com contrato, em execução |
 | obrigação descarregada no `refine` só quando demonstrada | B1, B2, F1, F2, G1 e H1 reproduzidos, corrigidos e revisados (F3, G2 e G3 eram excesso de cautela); varredura de 2.412 execuções com R0631 258 → 0 | a análise de obrigações; um erro dela aparece como R0631 em execução |
 | prompt com o inventário da política (E0421); política por literal (E0422) | checker e testes | superfície |
-| orçamento de pior caso (B0201, B0202, B0207) | checker e testes; T1 limita o gasto no núcleo | superfície testada; núcleo provado |
+| orçamento de pior caso (B0201, B0202, B0207) | checker e testes; T1 limita o gasto no núcleo | superfície testada; núcleo provado. **Subestimações conhecidas na superfície** (Ciclo 2, revisões da E4; [CICLO-2.md](CICLO-2.md), seções 4 e 20): a condição de `await` conta uma avaliação; `compensable_calls` não desce em expressão binária, construtor, método nem campo de `infer`; a espera em fila do provedor (429) entra no tempo sem conferência de contrato. Em todos, o runtime recusa as reservas seguintes (R0801), e o programa aceito pode falhar por orçamento; na fila do provedor, o tempo já gasto pode passar do teto. A correção muda vereditos do Ciclo 1 e está como proposta |
 | journal encadeado e adulteração detectada | `verify-journal` e testes | os journals produzidos pelos runtimes |
 | retorno de ferramenta **sem rótulo** herda os argumentos | reproduções antes e depois nos dois runtimes ([bench/ferramentas/DEFEITO.md](../bench/ferramentas/DEFEITO.md)) | as formas reproduzidas; ver C para o que ficou sem terceira revisão |
 | retorno `^ Endorsed` recusado (E0416); `sample` devolve `Untrusted` | checker e testes de 28/11 | superfície |
@@ -118,12 +118,13 @@ O que não afirma:
 
 - a tradução do AST para o termo (Rust), o leitor de JSON do `ath-flow` e a correspondência do
   termo com o ARX e o Python **não são provados**. A correspondência é **testada** (E4,
-  [CICLO-2.md](CICLO-2.md), seção 17): 8.352 execuções de 1.392 programas gerados e 18 casos hostis,
+  [CICLO-2.md](CICLO-2.md), seção 17): 8.424 execuções de 1.404 programas gerados e 21 casos hostis,
   com o mesmo traço observável no Lean, no ARX e no Python, sob um mundo e um modelo fixos. Isso
   não demonstra equivalência para todo programa;
 - fora de F (chamadas com chave, `mint`, `reconcile`, `transfer`, `s.authorizes`, sonda `recover`
   com chamada compensável, condição de `await` com ramo, `sample`, `refine`, `atomic`, `for`,
-  quantificador, `await`, `return` ou chamada que custa US$) e sem o binário `ath-flow`, decide o checker anterior e o fluxo **não é
+  quantificador, `await`, `return`, chamada que custa US$ ou chamada compensável) e sem o binário
+  `ath-flow`, decide o checker anterior e o fluxo **não é
   certificado**: valem as observações abaixo.
 
 Fora de F, o checker anterior recusa os fluxos diretos, por derivação e por ramo, mas um programa

@@ -197,16 +197,28 @@ fn latencia_pelo_estado_do_mundo_e_fora_das_hipoteses() {
 /// **`await`: o número de avaliações não depende do relógio na entrada** (revisão da E4, A1). Com o
 /// prazo no relógio absoluto em `f64` (`deadline = start + within`), o arredondamento fazia o ARX
 /// avaliar 7 ou 8 vezes conforme uma chamada anterior de 0,01 s, num ramo decidido por `web`. Agora
-/// o prazo é contado em µs inteiros desde a entrada. O contraexemplo da revisão, com os pares de
-/// prazo e latência que divergiam, mais outros.
+/// o prazo é contado num relógio em µs inteiros, em que cada avanço é arredondado uma vez (contar
+/// pela diferença do relógio em `f64` ainda dependia do valor dele: revisão do conserto, A1'). Os
+/// contraexemplos das duas revisões, com os pares de prazo e latência que divergiam, mais outros.
 #[test]
 fn await_sondagens_nao_dependem_do_relogio_de_entrada() {
-    for (within, probe_lat) in [("30.0", 0.0), ("20.0", 0.0), ("7.0", 1.0), ("12.0", 0.3), ("10.0", 0.7)] {
+    // com latências da condição fora de µs inteiros, os contraexemplos da revisão do conserto (A1'):
+    // o arredondamento da diferença de relógios em `f64` também dependia do relógio na entrada
+    for (within, probe_lat) in [
+        ("30.0", 0.0),
+        ("20.0", 0.0),
+        ("7.0", 1.0),
+        ("12.0", 0.3),
+        ("10.0", 0.7),
+        ("5.000003", 1.5e-6),
+        ("5.024692", 0.0123455),
+        ("15.0", 0.0123455),
+    ] {
         let src = prog(&format!(
             "    if web == \"a\" {{ put(c, \"s\") }}\n    let r = atomic recover okp(c) {{\n      await probe(c) within {within}\n      \"ok\"\n    }} on failure(e) {{ \"f\" }} on compensation_failed(cf) {{ \"cf\" }}\n    r"
         ));
-        assert!(certified(&src).unwrap_or(true), "{within}: deveria ser certificado\n{src}");
-        for put_lat in [0.01, 0.001, 0.3, 0.1, 1e-7] {
+        assert_eq!(certified(&src), Some(true), "{within}: deveria ser certificado\n{src}");
+        for put_lat in [0.01, 0.001, 0.3, 0.1, 1e-7, 0.0246910, 0.0123455] {
             let n = |web: &str| {
                 let o = exec(&src, ["a", web], &[("put", put_lat), ("probe", probe_lat)], &[]);
                 o.calls.iter().filter(|(t, _)| t == "probe").count()
