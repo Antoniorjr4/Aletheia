@@ -125,6 +125,7 @@ def tool (t : String) (vs : List V) : Option V :=
     else if x.length % 2 == 0 then some (.rcd "Pay" [("to", .str short), ("memo", .str "m")])
     else some (.rcd "Skip" [("why", .str short)])
   | "okp" => some (.bool true)
+  | "okq" => some (.bool false)
   | "hold2" => some (.str ("h" ++ short))
   | _ => some .unit
 
@@ -136,11 +137,13 @@ def site (m : String) : String :=
 
 def answers : List String := ["ok", "no", "a", "zz", "bb", "no"]
 
-/-- O modelo depende do sítio e do valor do primeiro campo (texto) do rascunho: uma tradução que
-perdesse ou trocasse um campo mudaria a resposta (revisão da E4, M3). -/
+/-- O modelo depende dos nomes e valores (texto) de todos os campos do rascunho: uma tradução que
+perdesse, trocasse ou reordenasse um campo mudaria a resposta (revisões da E4, M3 e M-a). -/
 def model (salt : String) (m : String) (vs : List V) (_k : Nat) : Option (Option V) :=
-  let v := match vs with | .str s :: _ => s | _ => ""
-  let h := djb2 (salt ++ ":" ++ site m ++ ":" ++ v)
+  let names := (site m).splitOn ","
+  let vals := vs.map fun v => match v with | .str s => s | _ => ""
+  let key := ";".intercalate ((names.zip vals).map fun (n, v) => n ++ "=" ++ v)
+  let h := djb2 (salt ++ ":" ++ key)
   match h % 8 with
   | 0 => none
   | 1 => some none
@@ -152,7 +155,10 @@ def model (salt : String) (m : String) (vs : List V) (_k : Nat) : Option (Option
 def lat (t : String) (vs : List V) : Nat :=
   if (t == "get" || t == "hold" || t == "hold2") && contains (arg1 vs) "sl" then 2000000
   else if t == "okp" || t == "pay2" then 1000000
-  else if t == "frac" then 10000 else 0
+  else if t == "frac" then 10000
+  -- latências fora de µs inteiros, arredondadas como nos runtimes: 0,0123455 s e 1,5 µs
+  else if t == "odd" then 12346
+  else if t == "okq" then 2 else 0
 
 /-- O contrato de latência de todas as ferramentas do mundo "e4" (`latency 1.0`). -/
 def declared : Nat := 1000000

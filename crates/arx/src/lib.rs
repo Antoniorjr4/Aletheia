@@ -261,6 +261,10 @@ pub struct Arx<'m> {
     pub meter: Meter,
     pub journal: Journal,
     pub clock: f64,
+    /// O mesmo relógio em µs inteiros: cada avanço é arredondado uma vez, na fronteira (host,
+    /// provedor, espera). O `await` conta o prazo por ele, e não por diferenças do `clock` em `f64`,
+    /// cujo arredondamento depende do valor do relógio (Ciclo 2, E4, revisões A1 e A1').
+    pub ticks_us: i64,
     pub events: Vec<Event>,
     scopes: Vec<Vec<(String, Value)>>,
     next_key: u64,
@@ -427,6 +431,7 @@ impl<'m> Arx<'m> {
             meter: Meter::default(),
             journal: Journal::default(),
             clock: 0.0,
+            ticks_us: 0,
             events: Vec::new(),
             scopes: Vec::new(),
             next_key: 1,
@@ -1354,7 +1359,7 @@ impl<'m> Arx<'m> {
             }
             match self.host.call(&comp.name.name, &op.args) {
                 Ok((out, lat)) => {
-                    self.clock += lat;
+                    self.advance(lat);
                     self.meter.settle(0, comp.usd, lat);
                     if comp.usd > op.held.0 + 1e-12 || lat > op.held.1 + 1e-9 {
                         // A hipótese `cc ≤ ccost` falhou: o compensador custou mais do que o
@@ -1378,7 +1383,7 @@ impl<'m> Arx<'m> {
                     let msg = match e {
                         HostError::Failed(m) | HostError::Unreachable(m) => m,
                         HostError::Timeout { elapsed } => {
-                            self.clock += elapsed;
+                            self.advance(elapsed);
                             format!("`{}` sem resposta em {elapsed:.1} s", comp.name.name)
                         }
                     };
@@ -1438,6 +1443,12 @@ impl<'m> Arx<'m> {
         r
     }
 
+    /// Avança o relógio, em `f64` e em µs inteiros (o avanço arredondado uma vez).
+    fn advance(&mut self, dt: f64) {
+        self.clock += dt;
+        self.ticks_us += (dt * 1e6).round() as i64;
+    }
+
     /// Pós-condição observada: sonda até ser verdadeira ou até o prazo esgotar.
     ///
     /// O prazo é contado em µs inteiros desde a entrada, não no relógio absoluto em `f64` (Ciclo 2,
@@ -1450,12 +1461,12 @@ impl<'m> Arx<'m> {
         let poll_us = (AWAIT_POLL * 1e6).round() as i64;
         let mut elapsed_us: i64 = 0;
         loop {
-            let before = self.clock;
+            let before = self.ticks_us;
             let ok = match self.eval(cond)? {
                 Value::Bool(b) => b,
                 _ => return Err(rt("R0103", "pós-condição não booleana").into()),
             };
-            elapsed_us += ((self.clock - before) * 1e6).round() as i64;
+            elapsed_us += self.ticks_us - before;
             if ok {
                 self.journal.push(self.clock, "await_ok", json!({ "after_s": self.clock - start }));
                 return Ok(Value::Unit);
@@ -1465,10 +1476,10 @@ impl<'m> Arx<'m> {
                 return Err(rt("R0910", format!("pós-condição não observada em {within:.0} s")).into());
             }
             let step_us = (within_us - elapsed_us).min(poll_us);
-            let step = step_us as f64 / 1e6;
             elapsed_us += step_us;
-            self.clock += step;
-            self.meter.settle(0, 0.0, step);
+            self.clock += step_us as f64 / 1e6;
+            self.ticks_us += step_us;
+            self.meter.settle(0, 0.0, step_us as f64 / 1e6);
         }
     }
 
@@ -1538,7 +1549,7 @@ impl<'m> Arx<'m> {
                 },
                 ProviderClass::Queryable => self.host.status_with(&tool, key, &args),
             };
-            self.clock += lat;
+            self.advance(lat);
             self.meter.settle(0, 0.0, lat);
             let label = match &status {
                 Status::Done(_) => "done",
@@ -1562,7 +1573,7 @@ impl<'m> Arx<'m> {
                     break;
                 }
                 Status::Unknown if attempt < fuel => {
-                    self.clock += RECONCILE_BACKOFF;
+                    self.advance(RECONCILE_BACKOFF);
                     self.meter.settle(0, 0.0, RECONCILE_BACKOFF);
                 }
                 Status::Unknown => {}
@@ -2224,6 +2235,7 @@ impl<'m> Arx<'m> {
                 }
                 // a entrada observada antes da queda: o relógio e o medidor voltam ao que eram
                 self.clock = rec["clock"].as_f64().unwrap_or(0.0).max(self.clock);
+                self.ticks_us = self.ticks_us.max((self.clock * 1e6).round() as i64);
                 if let Some(m) = rec["meter"].as_array() {
                     // (só para cima: a fita nunca diminui o que a re-execução já contou)
                     self.meter.tok = m.first().and_then(|x| x.as_u64()).unwrap_or(0).max(self.meter.tok);
@@ -2750,7 +2762,7 @@ impl<'m> Arx<'m> {
                 return Err(rt("R0600", m).into());
             }
             Err(HostError::Timeout { elapsed }) => {
-                self.clock += elapsed;
+                self.advance(elapsed);
                 self.meter.settle(0, t.usd, elapsed);
                 let Some(k) = key_n else {
                     // Sem chave não há consequência a reconciliar: o timeout é uma falha comum.
@@ -2787,7 +2799,7 @@ impl<'m> Arx<'m> {
         if let (Some(k), Some(v)) = (key_n, resume::enc(&out)) {
             self.tlog("value", json!({ "key": format!("k{k}"), "value": v, "blame": blame }));
         }
-        self.clock += lat;
+        self.advance(lat);
         self.meter.settle(0, t.usd, lat);
         if t.class == EffClass::Compensable {
             self.push_op(t, &args, held);
@@ -2956,7 +2968,7 @@ impl<'m> Arx<'m> {
         let t0 = self.clock;
         // A chamada aconteceu: o consumo é liquidado antes de qualquer veredito sobre o contrato,
         // para que o `spent` do journal inclua também a amostra que o violou.
-        self.clock += wall;
+        self.advance(wall);
         self.meter.settle(tok_in + tok_out, usd, wall);
         // Deriva do contrato, em ordem: modelo servido ≠ contratado, tokens de saída acima do teto,
         // latência acima do contrato, entrada acima de prompt + overhead declarado.

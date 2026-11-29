@@ -20,6 +20,18 @@ from .values import Adt, Cap, Draft, Key, Pending, is_int, prompt_text, show, to
 
 RECONCILE_BACKOFF = 2.0
 AWAIT_POLL = 5.0
+
+
+def _us(x: float) -> int:
+    """`x` segundos em µs inteiros, como `(x * 1e6).round()` do ARX: metade para longe do zero, sobre
+    o mesmo produto em float (somar 0,5 antes de truncar arredondaria diferente em alguns casos)."""
+    y = abs(x * 1e6)
+    r = math.floor(y)
+    if y - r >= 0.5:
+        r += 1
+    return r if x >= 0 else -r
+
+
 _MISSING = object()
 
 
@@ -193,6 +205,9 @@ class Runtime:
         self.meter = Meter()
         self.journal = Journal()
         self.clock = 0.0
+        # o mesmo relógio em µs inteiros, arredondado uma vez a cada avanço, como no ARX: o
+        # `await` conta o prazo por ele (Ciclo 2, E4, revisões A1 e A1')
+        self.ticks_us = 0
         self.next_key = 1
         self.committing = False
         self.agent = None
@@ -779,7 +794,7 @@ class Runtime:
             raise RtErr("R0600", e.msg) from None
         except HostTimeout as e:
             elapsed = e.elapsed
-            self.clock += elapsed
+            self._advance(elapsed)
             self.meter.settle(0, t["usd"], elapsed)
             if key_n is None:
                 raise RtErr("R0601", f"`{name}` sem resposta em {elapsed:.1f} s") from None
@@ -788,7 +803,7 @@ class Runtime:
             self.journal.push(self.clock, "timeout_unknown",
                               {"tool": name, "key": f"k{key_n}", "provider": t["provider"], "elapsed": elapsed})
             return self._on_timeout(name, args, key_n)
-        self.clock += lat
+        self._advance(lat)
         self.meter.settle(0, t["usd"], lat)
         if t["class"] == "compensable":
             self._push_op(name, args, held_c)
@@ -1010,10 +1025,10 @@ class Runtime:
             except HostFailed as e:
                 msg = e.msg
             except HostTimeout as e:
-                self.clock += e.elapsed
+                self._advance(e.elapsed)
                 msg = f"`{comp}` sem resposta em {e.elapsed:.1f} s"
             else:
-                self.clock += lat
+                self._advance(lat)
                 self.meter.settle(0, self.p.tools[comp]["usd"], lat)
                 if self.p.tools[comp]["usd"] > held_op[0] + 1e-12 or lat > held_op[1] + 1e-9:
                     self.journal.push(self.clock, "compensation_overrun",
@@ -1052,20 +1067,24 @@ class Runtime:
             return on_cf(cf)
         raise RtErr("R0920", f"CompensationFailed: {cf}")
 
-    def await_(self, cond, within: float):
-        # O prazo em µs inteiros desde a entrada, como no ARX (Ciclo 2, E4, revisão A1): com o
-        # relógio absoluto em float, o número de avaliações dependia do relógio na entrada.
-        def us(x: float) -> int:
-            return math.floor(x * 1e6 + 0.5)
+    def _advance(self, dt: float) -> None:
+        """Avança o relógio, em float e em µs inteiros (o avanço arredondado uma vez)."""
+        self.clock += dt
+        self.ticks_us += _us(dt)
 
+    def await_(self, cond, within: float):
+        # O prazo em µs inteiros desde a entrada, pelo relógio em µs, como no ARX (Ciclo 2, E4,
+        # revisões A1 e A1'): por diferenças do relógio em float, o número de avaliações dependia
+        # do valor do relógio na entrada.
+        us = _us
         start = self.clock
         within_us, poll_us, elapsed_us = us(within), us(AWAIT_POLL), 0
         while True:
-            before = self.clock
+            before = self.ticks_us
             ok = cond()
             if type(ok) is not bool:
                 raise RtErr("R0103", "pós-condição não booleana")
-            elapsed_us += us(self.clock - before)
+            elapsed_us += self.ticks_us - before
             if ok:
                 self.journal.push(self.clock, "await_ok", {"after_s": self.clock - start})
                 return None
@@ -1076,6 +1095,7 @@ class Runtime:
             step = step_us / 1e6
             elapsed_us += step_us
             self.clock += step
+            self.ticks_us += step_us
             self.meter.settle(0, 0.0, step)
 
     # ------------------------------------------------------------ reconciliação
@@ -1108,7 +1128,7 @@ class Runtime:
                     status, lat = ("unknown", None), e.elapsed
             else:
                 status, lat = self.host.status(p.tool, p.key)
-            self.clock += lat
+            self._advance(lat)
             self.meter.settle(0, 0.0, lat)
             self.journal.push(self.clock, "reconcile", {"key": k, "attempt": attempt, "provider": prov, "status": status[0]})
             if status[0] == "done":
@@ -1119,7 +1139,7 @@ class Runtime:
                     outcome = ("err", "o provedor confirma que a operação não foi aplicada")
                 break
             if attempt < fuel:
-                self.clock += RECONCILE_BACKOFF
+                self._advance(RECONCILE_BACKOFF)
                 self.meter.settle(0, 0.0, RECONCILE_BACKOFF)
         self.obligation = prev
         if outcome is not None and outcome[0] == "ok":
@@ -1301,7 +1321,7 @@ class Runtime:
         service = c.latency if c.latency is not None else contract_wall
         wall = service + c.queued
         t0 = self.clock
-        self.clock += wall
+        self._advance(wall)
         self.meter.settle(tok_in + tok_out, usd, wall)
         breach = None
         if meta.get("id") is not None and c.served_model is not None and c.served_model != meta["id"]:

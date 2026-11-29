@@ -61,6 +61,10 @@ def latency(tool: str, args) -> float:
         return 2.0
     if tool == "frac":
         return 0.01
+    if tool == "odd":
+        return 0.0123455
+    if tool == "okq":
+        return 1.5e-6
     return 1.0 if tool in ("okp", "pay2") else 0.0
 
 
@@ -96,21 +100,26 @@ class World:
             return Adt("Op", "Skip", [("why", short)]), lat
         if tool == "okp":
             return True, lat
+        if tool == "okq":
+            return False, lat
         if tool == "hold2":
             return "h" + short, lat
         return None, lat
 
 
 def site(prompt: str):
-    """O nome do primeiro campo e o valor dele (na linha seguinte, ou depois de `<<<`)."""
+    """O nome do primeiro campo e a chave `nome=valor;…` de todos os campos (o valor na linha
+    seguinte ao cabeçalho, ou depois de `<<<`)."""
     lines = prompt.split("\n")
+    fields = []
     for i, line in enumerate(lines):
         if line.startswith("### "):
             j = i + 1
             if j < len(lines) and lines[j] == "<<<":
                 j += 1
-            return line[4:].split(" ")[0], (lines[j] if j < len(lines) else "")
-    return "", ""
+            fields.append((line[4:].split(" ")[0], lines[j] if j < len(lines) else ""))
+    first = fields[0][0] if fields else ""
+    return first, ";".join(f"{n}={v}" for n, v in fields)
 
 
 class Model:
@@ -121,8 +130,8 @@ class Model:
         return "e4"
 
     def complete(self, req) -> Completion:
-        s, v = site(req.prompt)
-        r = djb2(self.salt + ":" + s + ":" + v) % 8
+        s, key = site(req.prompt)
+        r = djb2(self.salt + ":" + key) % 8
         if r == 0:
             self.log.append(("model", "err", s))
             raise ProviderError("falha do provedor e4")
