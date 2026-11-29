@@ -216,14 +216,23 @@ fn timeout_com_elapsed_invalido_conta_como_o_contrato() {
         let log: Shared = Rc::new(RefCell::new(Vec::new()));
         let mut arx = Arx::new(&c.module, Box::new(W { log: log.clone(), elapsed }), Box::new(M));
         let r = arx.run("A", "go", vec![Value::Text("q".into())]).map(|v| v.show()).map_err(|e| e.code);
-        eprintln!("ARX elapsed={elapsed}: {:?} -> {r:?}; medidor {} s; µs {}", log.borrow(), arx.meter.wall, arx.ticks_us);
+        eprintln!(
+            "ARX elapsed={elapsed}: {:?} -> {r:?}; medidor {} s; µs {}",
+            log.borrow(),
+            arx.meter.wall,
+            arx.ticks_us
+        );
         assert_eq!(r.as_deref(), Ok("\"f\""), "hostil/timeout_invalido × ARX elapsed={elapsed}");
         assert_eq!(log.borrow().iter().filter(|s| s.starts_with("pub")).count(), 1, "elapsed={elapsed}");
         assert_eq!((arx.meter.wall, arx.ticks_us), (2.0, 2_000_000), "hostil/timeout_invalido × ARX elapsed={elapsed}");
         let j = python(&c, "timeout_invalido", "q", elapsed);
         eprintln!("Python elapsed={elapsed}: {j}");
         assert_eq!(j["result"], serde_json::json!(["ok", "f"]), "hostil/timeout_invalido × Python elapsed={elapsed}");
-        assert_eq!((j["wall"].as_f64(), j["ticks_us"].as_i64()), (Some(2.0), Some(2_000_000)), "hostil/timeout_invalido × Python elapsed={elapsed}");
+        assert_eq!(
+            (j["wall"].as_f64(), j["ticks_us"].as_i64()),
+            (Some(2.0), Some(2_000_000)),
+            "hostil/timeout_invalido × Python elapsed={elapsed}"
+        );
     }
 }
 

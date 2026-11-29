@@ -736,7 +736,8 @@ fn validacao_adversarial_com_o_oraculo_do_teorema() {
         // o teorema da supressão cobre o certificado só com a hipótese; a superfície a impõe (E0602)
         let hip = if class.starts_with("certificado") { Some(sem_ret_atomic(src)) } else { None };
         if hip == Some(false) {
-            unsound.push(format!("{name}: certificado sem a hipótese da supressão (return no corpo de um atomic)\n{src}"));
+            unsound
+                .push(format!("{name}: certificado sem a hipótese da supressão (return no corpo de um atomic)\n{src}"));
         }
         if hip == Some(true) {
             *counts.entry("(certificado: com a hipótese da supressão)").or_default() += 1;
