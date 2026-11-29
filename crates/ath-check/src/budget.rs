@@ -202,6 +202,16 @@ pub fn compare(r: &HandlerReport, a: &AgentDecl, diags: &mut Vec<Diag>) {
     }
 }
 
+/// Tempo de contrato em µs inteiros, arredondado para cima (Ciclo 2, quinta revisão da E4). Os
+/// runtimes liquidam o medidor em µs arredondados (`advance`), e o `await` conta o prazo em µs: com
+/// latência ≤ contrato, o arredondamento da latência não passa do contrato arredondado para cima, e
+/// o prazo arredondado não passa do prazo arredondado para cima. Com o tempo cru, o pior caminho
+/// passava o somado em até 0,5 µs por avaliação. O desconto de 10⁻³ µs absorve o erro do produto
+/// em `f64` (`0.1 * 1e6` não é inteiro).
+pub fn us_up(x: f64) -> f64 {
+    (x * 1e6 - 1e-3).ceil().max(0.0) / 1e6
+}
+
 struct Walker<'a, 'm> {
     cx: &'a Ctx<'m>,
 }
@@ -215,8 +225,8 @@ impl Walker<'_, '_> {
         Cost {
             tok: times as u64 * (ic.tok_in + ic.tok_out),
             usd: n * ic.usd,
-            wall: n * ic.wall,
-            trace: vec![(label, n * ic.wall)],
+            wall: n * us_up(ic.wall),
+            trace: vec![(label, n * us_up(ic.wall))],
         }
     }
 
@@ -249,8 +259,8 @@ impl Walker<'_, '_> {
                     acc = acc.seq(PCost::leaf(Cost {
                         tok: 0,
                         usd: t.usd,
-                        wall: t.latency,
-                        trace: vec![(callee.name.clone(), t.latency)],
+                        wall: us_up(t.latency),
+                        trace: vec![(callee.name.clone(), us_up(t.latency))],
                     }));
                 } else if callee.name == "sample" {
                     acc = acc.seq(PCost::leaf(self.infer_cost(e.span, 1)));
@@ -289,7 +299,7 @@ impl Walker<'_, '_> {
                 let success = self.block(body);
                 let mut comp = Cost::default();
                 for (name, t) in compensable_calls(self.cx, body) {
-                    let lat = t.latency;
+                    let lat = us_up(t.latency);
                     comp = comp.add(&Cost { tok: 0, usd: t.usd, wall: lat, trace: vec![(format!("{name}↩"), lat)] });
                 }
                 let mut handlers = PCost::zero();
@@ -300,8 +310,9 @@ impl Walker<'_, '_> {
                 success.alt(failure)
             }
             // Ciclo 2, revisões da E4 (adotado em 29/11): a condição é avaliada até ⌈prazo/5 s⌉ + 1
-            // vezes; tokens e US$ pagos a cada uma. O tempo fica: o pior caso já é uma avaliação
-            // mais o prazo. A reserva do compensador de cada avaliação entra em `compensable_calls`.
+            // vezes; tokens e US$ pagos a cada uma. O tempo: o pior caso é uma avaliação mais o
+            // prazo, em µs (`us_up`; com o tempo cru, passava em até 0,5 µs por avaliação, quinta
+            // revisão). A reserva do compensador de cada avaliação entra em `compensable_calls`.
             ExprKind::Await { cond, within } => {
                 let n = (within / 5.0).ceil().max(0.0) as u32 + 1;
                 let mut c = self.expr(cond);
@@ -309,7 +320,8 @@ impl Walker<'_, '_> {
                     side.tok *= n as u64;
                     side.usd *= n as f64;
                 }
-                c.seq(PCost::leaf(Cost { tok: 0, usd: 0.0, wall: *within, trace: vec![("await".into(), *within)] }))
+                let w = us_up(*within);
+                c.seq(PCost::leaf(Cost { tok: 0, usd: 0.0, wall: w, trace: vec![("await".into(), w)] }))
             }
             // Reconciliação é obrigação fora do contrato Δ (spec 2.7): não entra no pior caminho.
             ExprKind::Reconcile { .. } | ExprKind::Transfer(_) => PCost::zero(),

@@ -73,8 +73,8 @@ auditoria.
 | retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
 | resposta recusada depois de aplicada (E4) | `Orc.ack`: o runtime aceita ou recusa a resposta de uma ferramenta já aplicada (monitor de tipo R0640, contrato de latência R0701), em função dos argumentos. Recusada, a chamada falha e a operação compensável fica registrada |
-| latência (E4) | a latência de uma chamada é função da ferramenta e dos argumentos; a das chamadas na condição de um `await`, só da ferramenta. Os runtimes contam o prazo do `await` num relógio em µs inteiros, em que cada avanço é arredondado uma vez na fronteira (revisões da E4, A1 e A1': pelo relógio em `f64`, o arredondamento fazia o número depender do relógio na entrada). A hipótese tem duas metades: **a latência crua** (`f64`) é função da ferramenta e dos argumentos, para o `ack` (o R0701 compara a latência crua com o contrato); e **a latência arredondada a 1 µs na fronteira** é função só da ferramenta, para as chamadas na condição de um `await`. Na retomada depois de queda (RC5, só no ARX), o relógio em µs avança pelo `dt_us` que cada chamada gravou na fita, e não até o valor absoluto: eventos pulados na retomada (uma compensação já feita) não entram no tempo decorrido de um `await` (terceira e quarta revisões da E4, R3-A1 e R4-A1). Fita sem `dt_us` (anterior a 29/11) usa o cálculo antigo, e o `await` depois dessa retomada pode avaliar a condição um número diferente de vezes: **fora das hipóteses**. Latência não finita ou negativa vinda do host é recusada depois de aplicada (R0701) nos dois runtimes. Com isso e com a condição sem ramos e sem chamada paga ou compensável (a tradução exclui as outras), o número de avaliações é constante no sítio (`Orc.polls`, por sítio, com ao menos uma avaliação) |
-| orçamento (revisão da E1; revista na E4) | o orçamento não se esgota em execução. O E6 calcula um pior caminho sob os contratos Δ, mas **esse cálculo não é demonstrado e tem subestimações conhecidas**, e a composição dele com o teorema também não é demonstrada. Formas conhecidas de esgotar o orçamento num programa aceito: o custo e a reserva do compensador na condição de `await` contados uma vez e pagos a cada avaliação (revisões da E4, A2 e do conserto; essa condição ficou fora de F, e o E6 foi corrigido pelo desvio 19); compensáveis dentro de expressão binária, construtor, método ou campo de `infer` omitidos por `compensable_calls` (corrigido pelo desvio 19); a espera em fila do provedor (429) somada ao tempo sem conferência de contrato (aberta); uma violação de contrato capturada (`e4_orcamento_violacao_capturada_esgota_a_reserva`). Não há afirmação de que estas sejam as únicas |
+| latência (E4) | a latência de uma chamada é função da ferramenta e dos argumentos; a das chamadas na condição de um `await`, só da ferramenta. Os runtimes contam o prazo do `await` num relógio em µs inteiros, em que cada avanço é arredondado uma vez na fronteira (revisões da E4, A1 e A1': pelo relógio em `f64`, o arredondamento fazia o número depender do relógio na entrada). A hipótese tem duas metades: **a latência crua** (`f64`) é função da ferramenta e dos argumentos, para o `ack` (o R0701 compara a latência crua com o contrato); e **a latência arredondada a 1 µs na fronteira** é função só da ferramenta, para as chamadas na condição de um `await`. Na retomada depois de queda (RC5, só no ARX), o relógio em µs avança pelo `dt_us` que cada chamada gravou na fita, e não até o valor absoluto: eventos pulados na retomada (uma compensação já feita) não entram no tempo decorrido de um `await` (terceira e quarta revisões da E4, R3-A1 e R4-A1). Fita sem `dt_us` (anterior a 29/11) usa o cálculo antigo, e o `await` depois dessa retomada pode avaliar a condição um número diferente de vezes: **fora das hipóteses**. Latência não finita ou negativa vinda do host é recusada depois de aplicada (R0701) nos dois runtimes; num `Timeout`, um `elapsed` inválido conta como o contrato; um `dt_us` inválido na fita faz a retomada divergir (R0650) (quinta revisão). Com isso e com a condição sem ramos e sem chamada paga ou compensável (a tradução exclui as outras), o número de avaliações é constante no sítio (`Orc.polls`, por sítio, com ao menos uma avaliação) |
+| orçamento (revisão da E1; revista na E4) | o orçamento não se esgota em execução. O E6 calcula um pior caminho sob os contratos Δ, mas **esse cálculo não é demonstrado e tem subestimações conhecidas**, e a composição dele com o teorema também não é demonstrada. Formas conhecidas de esgotar o orçamento num programa aceito: o custo e a reserva do compensador na condição de `await` contados uma vez e pagos a cada avaliação (revisões da E4, A2 e do conserto; essa condição ficou fora de F, e o E6 foi corrigido pelo desvio 19); compensáveis dentro de expressão binária, construtor, método ou campo de `infer` omitidos por `compensable_calls` (corrigido pelo desvio 19); a espera em fila do provedor (429) somada ao tempo sem conferência de contrato (aberta); uma violação de contrato capturada (`e4_orcamento_violacao_capturada_esgota_a_reserva`); o medidor em tempo cru contra o `await` em µs, até 0,5 µs por avaliação (quinta revisão da E4: corrigido, o medidor liquida o avanço arredondado a µs e o E6 soma contrato e prazo arredondados para cima, `us_up`). Não há afirmação de que estas sejam as únicas |
 
 ## 5. O que continua sem prova, e como será conferido
 
@@ -863,7 +863,7 @@ Sem queda, o revisor não achou violação de tempo no ARX nem no Python. Ele co
 | --- | --- | --- |
 | **R4-A1.** Na retomada com WAL, uma compensação que o WAL marca como feita é pulada e não avança o relógio. O `ret` seguinte da fita fazia o relógio em µs saltar até o valor absoluto gravado. Dentro de um `await`, o salto (a latência do compensador, que depende do argumento) entrava no tempo decorrido: num programa certificado, 2 contra 3 chamadas `^ Public` (ou `^ Endorsed`) conforme o dado protegido. É uma variante do R3-A1 | ALTA | **corrigido:** cada `ret` grava `dt_us`, o avanço do relógio em µs ao vivo, e a retomada avança por ele. O relógio em µs só é usado por diferenças no `await`, então um evento pulado fora do `await` não muda nada. Regressão em `ciclo2_e4_retomada.rs`, com WAL e fita, integridade e confidencialidade, exigindo também fidelidade à execução sem queda. Os testes falham sem a correção. Mutação |
 | A afirmação "a retomada restaura o relógio em µs da fita" (seções 4 e 21) e a de GARANTIAS sobre `e4_retomada_no_await_e_fiel` não valiam: o teste não usava WAL nem compensação antes do `await` | ALTA (afirmação falsa) | reescritas; os testes novos usam WAL |
-| `resumed`/`reconcile` (com chave) avançam o tempo ao vivo e não o restauram na retomada | MÉDIA | com `dt_us`, o efeito sobre o `await` está fechado também para eles. Fica para a E2 conferir |
+| `resumed`/`reconcile` (com chave) avançam o tempo ao vivo e não o restauram na retomada | MÉDIA | chamadas com chave estão fora de F. **Corrigido na quinta revisão:** a frase anterior ("com `dt_us`, fechado também para eles") não valia: o `resumed` grava `dt_us: null` e não avança pela latência ao vivo. Fica para a E2, se ela admitir chave na condição de `await` |
 | **Compensações sem chave colidiam na retomada.** `Resume::compensated` usava a mesma identidade `(saga, "")` para todas. Com queda depois da primeira compensação, a retomada pulava também as outras e concluía "recuperado" sem compensá-las. Defeito da RC5 (Ciclo 1), não de não-interferência | MÉDIA | **corrigido:** sem chave, a identidade é a posição na saga (`slot`, gravada no WAL pelo ARX e pelo Python). WAL anterior: a identidade antiga. Regressão e mutação |
 | Latência negativa ou não finita vinda do host: o `ack` aceitava; com NaN, o medidor deixava de recusar; com latência negativa, o `await` não terminava. ARX, Python e Lean divergiam | BAIXA | os dois runtimes recusam depois de aplicada (R0701), e uma compensação com latência inválida conta como falha. Regressão |
 | `within` enorme satura de forma diferente (`u64` no sítio, `i64` nos runtimes) | BAIXA | declarado: acima de 9,2·10¹² s, fora do que o oráculo de teste representa |
@@ -878,3 +878,74 @@ classe ficou mais estreita. A E2 continua bloqueada até uma revisão de tempo s
 testes do runtime Python; e as 22 mutações de `bench/fluxo/e4/mutacoes.py` detectadas, cada uma
 pelo caso nomeado. A mutação do R3-A1 foi reapontada: o conserto do R4-A1 mudou a linha que ela
 alterava, e agora ela recoloca o relógio recalculado do `f64` no caminho com `dt_us`.
+
+## 23. Decisão 1 provada e quinta revisão de tempo (29/11)
+
+### Decisão 1: "a falha só suprime", provada sem mudar o `chk`
+
+`Aletheia.Flow.S.flow_integrity_sup` (`lean/Aletheia/Flow/NISup.lean`):
+
+- **Hipóteses.** As do teorema publicado, com as mesmas constantes (`chk`, `Resp`, `LowEq`,
+  `Normal`), e mais uma: nenhum `return` no corpo de um `atomic` (`atomicNoRet`,
+  `lean/Aletheia/Flow/NoRet.lean`).
+- **Conclusão.** Os traços vistos pelo observador de integridade estão em `Sup`.
+- **O que `Sup` diz.** No ponto do `err`, a falha não abre divergência livre. Se o lado que
+  falhou não tem decisão depois do `err`, a cauda dele é sufixo literal da cauda do outro
+  (`Sup.err_suffix`): ele não faz nada observável que o outro não faça.
+- **O que não diz.** Com decisões depois do `err`, o bloco a mais do outro lado é existencial.
+  O enunciado não o amarra ao resto do `atomic` interrompido, e um par de decisões auditadas
+  diferentes mais adiante libera o resto, como no publicado. Amarrar exigiria marcas no traço,
+  isto é, mudar o `eval`. Não foi feito.
+- **A hipótese é necessária.** `Decisao1.necessaria`: com `term₃`, certificado e com todas as
+  outras hipóteses satisfeitas, o enunciado sem `atomicNoRet` é falso.
+- **As hipóteses são satisfazíveis juntas.** `Decisao1.term₂_pelo_teorema` tira do teorema a
+  supressão de um efeito (`[err]` contra `[acc v, pay2 v]`).
+- **A superfície e a tradução.** A superfície já proíbe `return` dentro de `atomic` (E0602).
+  O `ath-flow check` informa `sem_ret_atomic` por unidade, e a validação adversarial exige a
+  hipótese em todo certificado.
+- **O que não mudou.** `chk`, `eval`, `NI.lean` e o teorema publicado. A prova nova é uma cópia
+  da publicada, no namespace `S`, com o invariante mais forte, e não uma generalização no lugar.
+- **Axiomas.** Os mesmos do publicado (`propext`, `Classical.choice`, `Quot.sound`), com
+  guardas em `Axioms.lean`. Nenhum `sorry`.
+- **Memória.** O `ni_atomic` foi partido em três lemas (`_LFF`, `_L`, `_D`): inteiro, a
+  elaboração passava de 6 GB.
+- **`err` não é só falha do provedor.** O evento também sai do R0105 (o operando do `refine` não
+  é rascunho). O teorema vale para os dois.
+
+**Revisão independente (sobre a cópia de trabalho):** a prova está correta, sem `sorry` nem
+axioma extra, e o `chk` e o publicado estão intactos.
+
+| achado | gravidade | tratamento |
+| --- | --- | --- |
+| O bloco `q` de `Sup.errL`/`errR` é existencial. As docstrings prometiam "o resto do trecho que a falha interrompeu" | MÉDIA | docstrings reescritas; `Sup.err_suffix` publicado como a forma literal; o limite fica declarado acima |
+| `S.Resp` e `S.Normal` eram cópias, não as constantes do publicado | MÉDIA | removidas: o enunciado usa `Aletheia.Flow.Resp` e `Aletheia.Flow.Normal` |
+| `term₃_nao_sup` sozinho não prova que a hipótese é necessária | BAIXA | `necessaria`, com `resp₂`, `low₂` e os desfechos |
+| Falta testemunha de não-vacuidade | BAIXA | `term₂_pelo_teorema` |
+| O vínculo entre E0602 e `atomicNoRet` não é mecanizado | BAIXA | `sem_ret_atomic` no `ath-flow check`, exigido no adversarial. Continua testado, não provado |
+| Docstring do módulo copiada; nomes duplicados no namespace `S`; `err` também sai do R0105; faltavam guardas | BAIXA | docstring reescrita; R0105 declarado; guardas novas. A duplicação de nomes fica: `S` não deve ser aberto junto com `Aletheia.Flow` |
+| Como no publicado, `Normal` exclui as execuções em que a falha não é recuperada | BAIXA | declarado |
+
+### Quinta revisão independente da E4, focada em tempo (sobre 2846460)
+
+**Sem achado ALTA.**
+
+| achado | gravidade | tratamento |
+| --- | --- | --- |
+| O medidor liquidava a latência crua, e o `await` contava µs arredondados. Num programa certificado, com o E6 no limite (`okq` de contrato 1,0000004 s na condição; latência 1,0000004 ou 0,9999996 s conforme `y ^ Secret`, as duas 1 s em µs), o orçamento se esgotava conforme `y` e mudava uma chamada `^ Public`, no ARX e no Python. Excluído pela hipótese "o orçamento não se esgota", mas fora da lista de formas conhecidas | MÉDIA | **corrigido na raiz:** `advance` devolve o avanço arredondado, e é ele que o medidor liquida, nos dois runtimes; o E6 soma contrato e prazo arredondados para cima a µs (`us_up`). Com latência ≤ contrato, o medido não passa do somado. O orçamento antes aceito (12,0000004 s) passa a ser recusado; no limite em µs (12,000001 s), o observável e o medidor não dependem de `y`. A variante de integridade é recusada pelo E0417. Regressão em `ciclo2_e4_tempo5.rs`; mutações no E6, no ARX e no Python |
+| `HostError::Timeout { elapsed }` não era conferido. NaN desligava o medidor no ARX e derrubava o Python; um valor negativo devolvia orçamento; `+inf` estourava o relógio em µs | BAIXA | **corrigido:** `elapsed` não finito ou negativo conta como o contrato, nas chamadas e nos compensadores, nos dois runtimes; avanço em µs com saturação. O Python também recusava `bool` como latência só na chamada, e agora recusa no compensador. Regressão e mutações |
+| `dt_us` inválido na fita (negativo, fracionário, texto) caía em silêncio no salto absoluto do R4-A1 | BAIXA | **corrigido:** a retomada diverge (R0650) e nada sai depois. Regressão e mutação |
+| `resumed` com chave grava `dt_us: null` | BAIXA | fora de F; a frase do §22 foi corrigida. Fica para a E2 |
+
+**Validação desta rodada (29/11):**
+
+- `lake build` sem `sorry`;
+- `cargo test --all`: 387 testes, 0 falhas;
+- os nove smokes `rc*`;
+- `mede.py` idêntico a `depois.json`;
+- os testes do runtime Python;
+- as 28 mutações de `bench/fluxo/e4/mutacoes.py`, todas detectadas pelo caso nomeado. As duas da retomada foram reapontadas para a soma com saturação;
+- a validação adversarial com `ATH_ADV_N=1000` (`bench/fluxo/decisao1/adversarial_1000.json`): os mesmos 664 certificados, 0 violações do teorema publicado e 0 da leitura de supressão, e **664 de 664 com a hipótese `atomicNoRet`**.
+
+A contagem do critério 6 continua zerada. **Com a prova fechada e a revisão de tempo sem ALTA, a
+condição posta para a E2 está cumprida. A E2 não foi iniciada.**
+

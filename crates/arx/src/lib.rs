@@ -1371,8 +1371,8 @@ impl<'m> Arx<'m> {
             };
             match res {
                 Ok((out, lat)) => {
-                    self.advance(lat);
-                    self.meter.settle(0, comp.usd, lat);
+                    let q = self.advance(lat);
+                    self.meter.settle(0, comp.usd, q);
                     if comp.usd > op.held.0 + 1e-12 || lat > op.held.1 + 1e-9 {
                         // A hipótese `cc ≤ ccost` falhou: o compensador custou mais do que o
                         // contrato reservou. Fica no journal; o orçamento não é mais garantido.
@@ -1398,6 +1398,8 @@ impl<'m> Arx<'m> {
                     let msg = match e {
                         HostError::Failed(m) | HostError::Unreachable(m) => m,
                         HostError::Timeout { elapsed } => {
+                            // um `elapsed` inválido do host conta como o contrato (quinta revisão)
+                            let elapsed = if elapsed.is_finite() && elapsed >= 0.0 { elapsed } else { comp.latency };
                             self.advance(elapsed);
                             format!("`{}` sem resposta em {elapsed:.1} s", comp.name.name)
                         }
@@ -1461,10 +1463,15 @@ impl<'m> Arx<'m> {
         r
     }
 
-    /// Avança o relógio, em `f64` e em µs inteiros (o avanço arredondado uma vez).
-    fn advance(&mut self, dt: f64) {
+    /// Avança o relógio, em `f64` e em µs inteiros (o avanço arredondado uma vez), e devolve o
+    /// avanço arredondado, em segundos: é o que o medidor liquida. O medidor em tempo cru e o
+    /// `await` em µs arredondados divergiam em até 0,5 µs por avaliação, e o orçamento podia se
+    /// esgotar conforme um dado protegido num programa que o E6 aceitava (quinta revisão da E4).
+    fn advance(&mut self, dt: f64) -> f64 {
         self.clock += dt;
-        self.ticks_us += (dt * 1e6).round() as i64;
+        let us = (dt * 1e6).round() as i64;
+        self.ticks_us = self.ticks_us.saturating_add(us);
+        us as f64 / 1e6
     }
 
     /// Pós-condição observada: sonda até ser verdadeira ou até o prazo esgotar.
@@ -1567,8 +1574,8 @@ impl<'m> Arx<'m> {
                 },
                 ProviderClass::Queryable => self.host.status_with(&tool, key, &args),
             };
-            self.advance(lat);
-            self.meter.settle(0, 0.0, lat);
+            let q = self.advance(lat);
+            self.meter.settle(0, 0.0, q);
             let label = match &status {
                 Status::Done(_) => "done",
                 Status::NotApplied => "not_applied",
@@ -1591,8 +1598,8 @@ impl<'m> Arx<'m> {
                     break;
                 }
                 Status::Unknown if attempt < fuel => {
-                    self.advance(RECONCILE_BACKOFF);
-                    self.meter.settle(0, 0.0, RECONCILE_BACKOFF);
+                    let q = self.advance(RECONCILE_BACKOFF);
+                    self.meter.settle(0, 0.0, q);
                 }
                 Status::Unknown => {}
             }
@@ -2261,8 +2268,13 @@ impl<'m> Arx<'m> {
                 // só é usado por diferenças, no `await`. Fita sem `dt_us`: o valor da fita, e, sem
                 // ele (anterior a 29/11), o cálculo antigo; o `await` depois dessas retomadas pode
                 // avaliar a condição um número diferente de vezes (seção 4 de `docs/CICLO-2.md`)
+                // `dt_us` presente tem de ser um inteiro ≥ 0: um valor inválido caía em silêncio no
+                // salto absoluto do R4-A1 (quinta revisão)
+                if !rec["dt_us"].is_null() && !rec["dt_us"].as_i64().is_some_and(|d| d >= 0) {
+                    return Err(self.diverge(format!("{what}: a fita registra `dt_us` inválido: {}", rec["dt_us"])));
+                }
                 self.ticks_us = match (rec["dt_us"].as_i64(), rec["ticks_us"].as_i64()) {
-                    (Some(dt), _) => self.ticks_us + dt,
+                    (Some(dt), _) => self.ticks_us.saturating_add(dt),
                     (None, Some(t)) => self.ticks_us.max(t),
                     (None, None) => self.ticks_us.max((self.clock * 1e6).round() as i64),
                 };
@@ -2815,8 +2827,11 @@ impl<'m> Arx<'m> {
                 return Err(rt("R0600", m).into());
             }
             Err(HostError::Timeout { elapsed }) => {
-                self.advance(elapsed);
-                self.meter.settle(0, t.usd, elapsed);
+                // um `elapsed` não finito ou negativo do host conta como o contrato: NaN desligava
+                // as reservas seguintes, e um valor negativo devolvia orçamento (quinta revisão)
+                let elapsed = if elapsed.is_finite() && elapsed >= 0.0 { elapsed } else { t.latency };
+                let q = self.advance(elapsed);
+                self.meter.settle(0, t.usd, q);
                 let Some(k) = key_n else {
                     // Sem chave não há consequência a reconciliar: o timeout é uma falha comum.
                     return Err(rt("R0601", format!("`{name}` sem resposta em {elapsed:.1} s")).into());
@@ -2852,8 +2867,8 @@ impl<'m> Arx<'m> {
         if let (Some(k), Some(v)) = (key_n, resume::enc(&out)) {
             self.tlog("value", json!({ "key": format!("k{k}"), "value": v, "blame": blame }));
         }
-        self.advance(lat);
-        self.meter.settle(0, t.usd, lat);
+        let q = self.advance(lat);
+        self.meter.settle(0, t.usd, q);
         if t.class == EffClass::Compensable {
             self.push_op(t, &args, held);
         }
@@ -3021,8 +3036,8 @@ impl<'m> Arx<'m> {
         let t0 = self.clock;
         // A chamada aconteceu: o consumo é liquidado antes de qualquer veredito sobre o contrato,
         // para que o `spent` do journal inclua também a amostra que o violou.
-        self.advance(wall);
-        self.meter.settle(tok_in + tok_out, usd, wall);
+        let q = self.advance(wall);
+        self.meter.settle(tok_in + tok_out, usd, q);
         // Deriva do contrato, em ordem: modelo servido ≠ contratado, tokens de saída acima do teto,
         // latência acima do contrato, entrada acima de prompt + overhead declarado.
         let served_drift = match (md.meta("id"), c.served_model.as_deref()) {

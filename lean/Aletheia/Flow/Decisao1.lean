@@ -1,4 +1,5 @@
 import Aletheia.Flow.NI
+import Aletheia.Flow.NISup
 
 /-!
 # Decisão 1: a proposta "`EDiv` sem `err`" é falsa para o `chk` publicado
@@ -169,5 +170,82 @@ theorem certificado₃ : (chk P₂ false Γ₂ L.bot term₃).isSome = true := b
 theorem traco₃₁ : projT .int P₂ (eval o₂ P₂ 30 σ₁ term₃).tr =
     [.endorse .err, .call "pay2" [.str "k"]] := rfl
 theorem traco₃₂ : projT .int P₂ (eval o₂ P₂ 30 σ₂ term₃).tr = [.endorse (.acc (.str "v"))] := rfl
+
+/-! ## A supressão, provada, nos três termos
+
+`Aletheia.Flow.S.flow_integrity_sup` (em `NISup.lean`) prova "a falha só suprime" para todo termo
+certificado pelo mesmo `chk` e sem `return` no corpo de um `atomic` (`atomicNoRet`). Os dois
+primeiros contraexemplos satisfazem a hipótese, e seus traços estão em `Sup`; o terceiro não a
+satisfaz, e seus traços não estão em `Sup`: a hipótese é necessária. -/
+
+theorem term_sem_ret : atomicNoRet term = true := rfl
+theorem term_sup :
+    Sup (projT .int P (eval o P 20 ρ₁ term).tr) (projT .int P (eval o P 20 ρ₂ term).tr) := by
+  rw [traco₁, traco₂]; exact .errL [] (by intro h; cases h) .nil
+
+theorem term₂_sem_ret : atomicNoRet term₂ = true := rfl
+theorem term₂_sup :
+    Sup (projT .int P₂ (eval o₂ P₂ 30 σ₁ term₂).tr) (projT .int P₂ (eval o₂ P₂ 30 σ₂ term₂).tr) := by
+  rw [traco₂₁, traco₂₂]; exact .errL [.call "pay2" [.str "v"]] (by intro h; cases h) .nil
+
+theorem term₃_com_ret : atomicNoRet term₃ = false := rfl
+theorem term₃_nao_sup :
+    ¬ Sup (projT .int P₂ (eval o₂ P₂ 30 σ₁ term₃).tr) (projT .int P₂ (eval o₂ P₂ 30 σ₂ term₃).tr) := by
+  rw [traco₃₁, traco₃₂]
+  generalize ha : ([.endorse .err, .call "pay2" [.str "k"]] : List SEv) = a
+  generalize hb : ([.endorse (.acc (.str "v"))] : List SEv) = b
+  intro h
+  cases h with
+  | nil => cases ha
+  | cons e _ => cases ha; cases hb
+  | aud _ _ h₁ _ _ => cases ha; exact h₁ rfl
+  | errL q _ h' =>
+    cases ha
+    simp only [List.cons.injEq] at hb
+    obtain ⟨_, hq⟩ := hb
+    obtain ⟨_, hs⟩ := List.append_eq_nil_iff.mp hq.symm
+    subst hs
+    cases h'
+  | errR q hd _ =>
+    simp only [List.cons.injEq, SEv.endorse.injEq] at ha
+    exact hd ha.1.symm
+
+theorem resp₂ : Resp o₂ P₂ := by
+  intro t td _ vs₁ vs₂ v₁ v₂ h₁ h₂ _
+  simp [o₂] at h₁ h₂; subst h₁; subst h₂; rfl
+
+theorem low₂ : LowEq .int Γ₂ σ₁ σ₂ := by
+  intro x l h
+  by_cases hx : x = "c"
+  · subst hx; simp [Γ₂, List.lookup] at h; subst h
+    exact ⟨.str "%cap", .str "%cap", rfl, rfl, fun _ => rfl⟩
+  · by_cases hw : x = "w"
+    · subst hw; simp [Γ₂, List.lookup] at h; subst h
+      exact ⟨.str "a", .str "b", rfl, rfl, by simp [low]⟩
+    · have h1 : (x == "c") = false := by simpa using hx
+      have h2 : (x == "w") = false := by simpa using hw
+      simp [Γ₂, List.lookup, h1, h2] at h
+
+/-- A supressão de um efeito, tirada do teorema: as hipóteses dele valem juntas. -/
+theorem term₂_pelo_teorema :
+    Sup (projT .int P₂ (eval o₂ P₂ 30 σ₁ term₂).tr) (projT .int P₂ (eval o₂ P₂ 30 σ₂ term₂).tr) := by
+  obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp certificado₂
+  exact S.flow_integrity_sup o₂ P₂ resp₂ hr term₂_sem_ret low₂ 30
+    (by rw [desfecho₂₁]; trivial) (by rw [desfecho₂₂]; trivial)
+
+theorem desfecho₃₁ : (eval o₂ P₂ 30 σ₁ term₃).r = .norm (.str "ok") := rfl
+theorem desfecho₃₂ : (eval o₂ P₂ 30 σ₂ term₃).r = .ret (.str "r") := rfl
+
+/-- **A hipótese é necessária.** Sem `atomicNoRet`, o enunciado de `S.flow_integrity_sup` é falso:
+`term₃` é certificado, as entradas concordam no que é `⊒ Endorsed`, `Resp` vale e as duas execuções
+terminam normalmente, e os traços não estão em `Sup`. -/
+theorem necessaria : ¬ ∀ (o : Orc) (P : Prog) (_ : Resp o P) (Γ : Ctx) (e : Ex) (r : Res),
+    chk P false Γ L.bot e = some r → ∀ ρ₁ ρ₂, LowEq .int Γ ρ₁ ρ₂ → ∀ n,
+    Normal (eval o P n ρ₁ e).r → Normal (eval o P n ρ₂ e).r →
+    Sup (projT .int P (eval o P n ρ₁ e).tr) (projT .int P (eval o P n ρ₂ e).tr) := by
+  intro H
+  obtain ⟨r, hr⟩ := Option.isSome_iff_exists.mp certificado₃
+  exact term₃_nao_sup (H o₂ P₂ resp₂ Γ₂ term₃ r hr σ₁ σ₂ low₂ 30
+    (by rw [desfecho₃₁]; trivial) (by rw [desfecho₃₂]; trivial))
 
 end Aletheia.Flow.Decisao1

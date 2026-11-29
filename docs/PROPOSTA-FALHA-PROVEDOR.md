@@ -333,8 +333,16 @@ A superfície já proíbe isso (E0602), e a tradução nunca produz esse termo. 
 todo termo de F. A propriedade de supressão é enunciada com a hipótese "nenhum `ret` no corpo de
 um `atomic`", conferível no termo.
 
-### 6.4 Estado
+### 6.4 Estado (29/11): provada
 
-- A prova de `Sup`, sem mudar o `chk`, está em andamento.
-- Os contraexemplos estão verificados.
-- Nada no teorema publicado nem no `chk` mudou.
+- `Aletheia.Flow.S.flow_integrity_sup` prova `Sup` para todo termo certificado pelo `chk`
+  publicado, sem `return` no corpo de um `atomic` (`atomicNoRet`), sob as demais hipóteses do
+  teorema publicado. Não tem `sorry`, e os axiomas são os mesmos.
+- O limite está em `docs/CICLO-2.md`, seção 23: sem decisão depois do `err`, a cauda do lado que
+  falhou é sufixo literal da do outro (`Sup.err_suffix`); com decisões depois, o pareamento é
+  existencial.
+- A hipótese é necessária (`Decisao1.necessaria`), e as hipóteses são satisfazíveis juntas
+  (`Decisao1.term₂_pelo_teorema`).
+- Nada no teorema publicado nem no `chk` mudou. A falha do provedor **não** é tratada como
+  decisão auditada de endosso: o publicado continua deixando o traço livre depois dela; o teorema
+  novo a restringe.
