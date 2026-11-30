@@ -88,6 +88,12 @@ inductive Ex where
   | await (s : String) (c : Ex)
   | for_ (x : String) (xs : At) (b : Ex)
   | quant (q : QOp) (x : String) (xs : At) (b : Ex)
+  /-- **F₂ (E2).** Chamada com chave de idempotência `t(as)`, com a classe do provedor `pv`
+  (0 `idempotent`, 1 `queryable`, 2 `opaque`) e o tratador de `TimeoutUnknown` do agente, se
+  houver, na única forma que F₂ aceita: `reconcile p fuel n else { transfer p; w }`, guardado como
+  `(n, w)`. A chave é um argumento como outro qualquer: a tradução põe no lugar dela um literal,
+  porque em F₂ nada depende do valor da chave (hipótese da seção 4 de `docs/CICLO-2.md`). -/
+  | kcall (t : String) (as : List At) (pv : Nat) (h : Option (Nat × V))
   deriving Inhabited
 
 /-! ## Declarações -/
@@ -121,6 +127,18 @@ def Prog.tool (P : Prog) (t : String) : Option Tool := P.tools.lookup t
 
 Tudo o que vem de fora é um parâmetro, o mesmo nas duas execuções comparadas. -/
 
+/-- **E2.** O desfecho de uma tentativa de reconciliação. -/
+inductive St where
+  /-- aplicada, e o valor passou pelo monitor de tipo da fronteira: a chamada original devolve
+  este valor -/
+  | done (v : V)
+  /-- aplicada, com o valor fora do tipo (R0640): a chamada falha e a operação fica registrada -/
+  | blame (m : V)
+  /-- o provedor confirma que não aplicou (R0611): a chamada falha e a operação sai do quadro -/
+  | notapp (m : V)
+  | unknown
+  deriving Inhabited
+
 structure Orc where
   /-- primitivas puras e a fotografia `s`: `none` é falha -/
   prim : String → List V → Option V
@@ -139,6 +157,13 @@ structure Orc where
   model : String → List V → Nat → Option (Option V)
   /-- `keeping`, a política e as obrigações levantadas: aceita com (valor mantido, recusados) -/
   verdict : String → V → Option (V × V)
+  /-- **E2.** A chamada com chave terminou em `TimeoutUnknown`: a operação pode ter sido aplicada.
+  Função dos argumentos (a hipótese estrita da falha de transporte). -/
+  unk : String → List V → Bool
+  /-- **E2.** A `k`-ésima tentativa da reconciliação de uma operação em aberto: o reenvio com a
+  mesma chave (`idempotent`) ou a consulta do estado (`queryable`). Função da ferramenta, dos
+  argumentos e da tentativa, como o provedor sem estado (`Orc.model`). -/
+  st : String → List V → Nat → St
   /-- sondagens além da primeira no `await` do sítio: no ARX e no Python, a condição é avaliada
   uma vez e de novo a cada 5 s até o prazo; com a latência função da ferramenta (hipótese de tempo)
   e a condição sem ramos (a tradução exclui as outras), o número é constante no sítio (E4) -/
@@ -151,6 +176,10 @@ inductive R where
   | ret (v : V)
   | fail (m : V)
   | oof
+  /-- **E2.** O tratador de `TimeoutUnknown` encerrou o evento com este valor, depois de
+  transferir a obrigação. Atravessa a sequência como `return`, e um `atomic` que ele atravessa
+  compensa, como numa falha (`Unwind::Abort` no ARX). -/
+  | abort (v : V)
   deriving Inhabited
 
 /-- O desfecho de um `refine`: aceito com um valor, esgotado (vai ao `else`) ou falha do provedor. -/
@@ -164,6 +193,10 @@ inductive Dec where
 inductive Ev where
   | call (t : String) (args : List V)
   | endorse (d : Dec)
+  /-- **E2.** A consulta do estado de uma operação em aberto, pela chave -/
+  | query (t : String) (args : List V)
+  /-- **E2.** A obrigação sai do processo para o reconciliador durável -/
+  | xfer (t : String) (args : List V)
   deriving Inhabited
 
 structure Out where
@@ -252,6 +285,52 @@ def probeOof : R → Bool
   | .oof => true
   | _ => false
 
+/-- **E2.** As tentativas da reconciliação, até `fuel`: cada tentativa emite o evento `e` (o reenvio
+ou a consulta); devolve os eventos e o primeiro desfecho conclusivo, ou `none` se esgotou. -/
+def reconL (o : Orc) (t : String) (vs : List V) (e : Ev) : Nat → Nat → List Ev × Option St
+  | 0, _ => ([], none)
+  | n + 1, k => match o.st t vs k with
+    | .unknown => let r := reconL o t vs e n (k + 1); (e :: r.1, r.2)
+    | s => ([e], some s)
+
+/-- A operação que uma chamada aplicada registra no quadro do `atomic`: a da ferramenta compensável. -/
+def regOf (td : Tool) (t : String) (vs : List V) : List (String × List V) :=
+  match td.comp with
+  | some _ => [(t, vs)]
+  | none => []
+
+/-- **E2.** O desfecho de uma chamada com chave que terminou em `TimeoutUnknown`. A operação
+compensável entra no quadro (`reg`) antes do tratador, como no ARX (`push_op` no timeout).
+Sem tratador: R0930. Com o tratador `reconcile p fuel n else { transfer p; w }`: o provedor opaco
+não tem protocolo e vai direto ao `else`; os outros tentam até `n` vezes. -/
+def unkOut (o : Orc) (t : String) (vs : List V) (pv : Nat) (h : Option (Nat × V))
+    (reg : List (String × List V)) : Out :=
+  match h with
+  | none => ⟨.fail (.str "R0930"), [.call t vs], reg⟩
+  | some (fuel, w) =>
+    let rr := if pv = 2 then ([], none) else reconL o t vs (if pv = 0 then .call t vs else .query t vs) fuel 1
+    match rr.2 with
+    | some (.done v) => ⟨.norm v, .call t vs :: rr.1, reg⟩
+    | some (.blame m) => ⟨.fail m, .call t vs :: rr.1, reg⟩
+    | some (.notapp m) => ⟨.fail m, .call t vs :: rr.1, []⟩
+    | _ => ⟨.abort w, .call t vs :: rr.1 ++ [.xfer t vs], reg⟩
+
+/-- **E2.** Depois que o tratador encerrou o evento dentro de um `atomic`: compensações em ordem
+reversa e a sonda, como numa falha; recuperado, o encerramento continua (o tratador `on failure`
+não roda); senão, o de `compensation_failed`. -/
+def afterAbort (o : Orc) (P : Prog) (ev : Env → Ex → Out) (ρ : Env) (w : V) (ob : Out) (rc : Ex)
+    (hc : Bool) (cx : String) (cb : Ex) : Out :=
+  let cl := compL o P ob.ops
+  let op := ev ρ rc
+  let bad := cl.2 ++ probeBad op.r
+  let pre := ob.tr ++ cl.1 ++ op.tr
+  if probeOof op.r then ⟨.oof, pre, []⟩
+  else if bad.isEmpty && probeOk op.r then ⟨.abort w, pre, []⟩
+  else if hc then
+    let oh := ev ((cx, .list bad) :: ρ) cb
+    ⟨oh.r, pre ++ oh.tr, oh.ops⟩
+  else ⟨.fail (.list bad), pre, []⟩
+
 /-- Depois da falha do corpo de um `atomic`: compensações em ordem reversa, a sonda e o tratador. -/
 def afterFail (o : Orc) (P : Prog) (ev : Env → Ex → Out) (ρ : Env) (m : V) (ob : Out) (rc : Ex)
     (hf : Bool) (fx : String) (fb : Ex) (hc : Bool) (cx : String) (cb : Ex) : Out :=
@@ -327,6 +406,7 @@ def eval (o : Orc) (P : Prog) : Nat → Env → Ex → Out
       | .ret v => ⟨.ret v, ob.tr, []⟩
       | .oof => ⟨.oof, ob.tr, []⟩
       | .fail m => afterFail o P (eval o P n) ρ m ob rc hf fx fb hc cx cb
+      | .abort w => afterAbort o P (eval o P n) ρ w ob rc hc cx cb
     | .await s c => awaitL (eval o P n) ρ c (o.polls s + 1)
     | .for_ x xs b => match xs.ev ρ with
       | some (.list vs) => forL (eval o P n) ρ x b vs
@@ -334,6 +414,16 @@ def eval (o : Orc) (P : Prog) : Nat → Env → Ex → Out
     | .quant q x xs b => match xs.ev ρ with
       | some (.list vs) => quantL (eval o P n) ρ q x b vs 0
       | _ => failOut (.str "R0103")
+    | .kcall t as pv h => match evAll ρ as, P.tool t with
+      | some vs, some td =>
+        if !td.req || o.req t vs then
+          let reg := regOf td t vs
+          if o.unk t vs then unkOut o t vs pv h reg
+          else match o.tool t vs with
+            | some v => if o.ack t vs then ⟨.norm v, [.call t vs], reg⟩ else ⟨.fail (o.msg t vs), [.call t vs], reg⟩
+            | none => ⟨.fail (o.msg t vs), [.call t vs], []⟩
+        else failOut (o.msg "R0630" vs)
+      | _, _ => failOut .unit
 
 /-! ## Observadores e o que eles veem -/
 
@@ -365,7 +455,9 @@ def seenCall : Obs → Tool → Bool
 inductive SEv where
   | call (t : String) (args : List V)
   | endorse (d : Dec)
-  
+  | query (t : String) (args : List V)
+  | xfer (t : String) (args : List V)
+
 
 def proj (O : Obs) (P : Prog) : Ev → Option SEv
   | .call t args => match P.tool t with
@@ -374,6 +466,14 @@ def proj (O : Obs) (P : Prog) : Ev → Option SEv
   | .endorse d => match O with
     | .int => some (.endorse d)
     | .conf _ => none
+  -- E2: a consulta e a transferência levam os argumentos da operação para fora do processo; o
+  -- observador as vê como veria a chamada
+  | .query t args => match P.tool t with
+    | some td => if seenCall O td then some (.query t (seenArgs O td.ps args)) else none
+    | none => none
+  | .xfer t args => match P.tool t with
+    | some td => if seenCall O td then some (.xfer t (seenArgs O td.ps args)) else none
+    | none => none
 
 def projT (O : Obs) (P : Prog) (t : List Ev) : List SEv := t.filterMap (proj O P)
 
@@ -464,6 +564,20 @@ def compCs (P : Prog) (κ : L) (td : Tool) (ls : List L) : Option (List (Tool ×
     | some cd => if siteOk κ cd ls then some [(cd, ls, κ)] else none
     | none => none
 
+/-- **E2.** O termo pode encerrar o evento pelo tratador de `TimeoutUnknown`: contém uma chamada
+com chave com tratador numa posição de onde o encerramento sai. A sonda de um `atomic` não conta: o
+ARX trata o encerramento na sonda como sonda sem resposta. -/
+def Ex.mab : Ex → Bool
+  | .let_ _ e b => e.mab || b.mab
+  | .ite _ t f => t.mab || f.mab
+  | .refine _ _ _ _ _ els body => els.mab || body.mab
+  | .atomic _ body _ _ fb _ _ cb => body.mab || fb.mab || cb.mab
+  | .await _ c => c.mab
+  | .for_ _ _ b => b.mab
+  | .quant _ _ _ b => b.mab
+  | .kcall _ _ _ h => h.isSome
+  | _ => false
+
 def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
   | .atom a => do let l ← a.lab Γ; pure ⟨l, ⟨L.bot, κ⟩, []⟩
   | .let_ x e b => do
@@ -519,8 +633,11 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
         -- superfície, além do que a decisão de falhar carrega (E3, 28/11)
         let rf ← chk P capt ((fx, ⟨2, 0⟩ ⋓ rb.x.fail) :: Γ) kr fb
         let rcf ← chk P capt ((cx, ⟨2, 0⟩ ⋓ kr) :: Γ) kr cb
+        -- E2: um encerramento pelo tratador no corpo só sai do `atomic` se a sonda confirmar a
+        -- recuperação; senão vai ao tratador de `compensation_failed`. Sair ou não depende de `kr`
         pure ⟨rb.l ⋓ rb.x.dec ⋓ rf.l ⋓ rcf.l ⋓ kr,
-              ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret, rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
+              ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret ⋓ (if body.mab then kr else L.bot),
+               rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
               rf.cs ++ rcf.cs⟩
       else none
     else none
@@ -554,6 +671,19 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
     let r ← chk P capt ((x, ll) :: Γ) k4 b
     if L.leb (k0 ⋓ r.l ⋓ r.x.cont capt) k4 then
       pure ⟨ll ⋓ r.l ⋓ k4, ⟨r.x.ret, r.x.fail ⋓ k4 ⋓ r.l⟩, r.cs⟩
+    else none
+  /- **E2.** A chamada com chave. Além das obrigações da chamada comum sob `κ`, o que acontece
+  depois de um `TimeoutUnknown` (reenvio, consulta, transferência, encerramento pelo tratador)
+  depende de todos os argumentos (hipótese estrita da falha de transporte): as mesmas obrigações
+  valem sob `κ ⋓ args`, como para um contrato `requires`. O encerramento pelo tratador conta como
+  `return` (`x.ret`), e o valor que a reconciliação devolve depende de todos os argumentos. -/
+  | .kcall t as _ h => do
+    let td ← P.tool t
+    let ls ← labAll Γ as
+    let cs ← compCs P κ td ls
+    let k' := κ ⋓ L.joins ls
+    if siteOk κ td ls && siteOk k' td ls then
+      pure ⟨retLab td ls ⋓ L.joins ls, ⟨if h.isSome then k' else L.bot, k'⟩, cs⟩
     else none
 
 end Aletheia.Flow

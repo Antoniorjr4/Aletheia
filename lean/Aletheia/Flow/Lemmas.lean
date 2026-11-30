@@ -19,6 +19,7 @@ theorem le_join_r (x y : L) : le y (x ⋓ y) := by simp [le]; omega
 theorem join_le {x y z : L} (h₁ : le x z) (h₂ : le y z) : le (x ⋓ y) z := by
   simp [le] at *; omega
 theorem leb_iff {x y : L} : leb x y = true ↔ le x y := by simp [leb, le]
+theorem join_bot (x : L) : x ⋓ bot = x := by cases x; simp [join, bot]
 theorem le_joins {l : L} {ls : List L} (h : l ∈ ls) : le l (joins ls) := by
   induction ls with
   | nil => cases h
@@ -159,7 +160,7 @@ theorem projT_compL (O : Obs) (P : Prog) (o : Orc) (ops : List (String × List V
 
 def isEnd : SEv → Prop
   | .endorse _ => True
-  | .call _ _ => False
+  | _ => False
 
 /-- Os traços coincidem até uma decisão de endosso e divergem nela (só para o observador de
 integridade: a decisão de endosso é o ponto em que a política auditada admite a entrada). -/
@@ -334,5 +335,12 @@ theorem projT_conf_noEnd (c : Nat) (P : Prog) (t : List Ev) : ∀ e ∈ projT (.
       · cases hev
     · cases hev
   | endorse d => simp [proj] at hev
+  | query t args | xfer t args =>
+    simp only [proj] at hev
+    split at hev
+    · split at hev
+      · cases hev; simp [isEnd]
+      · cases hev
+    · cases hev
 
 end Aletheia.Flow

@@ -26,9 +26,13 @@ H = "e4_casos_hostis_por_divergencia"
 MUTACOES = [
     ("ack: a operação recusada depois de aplicada não é registrada (o modelo da E3)",
      "lean/Aletheia/Flow/Core.lean",
-     [("else ⟨.fail (o.msg t vs), [.call t vs], reg⟩", "else ⟨.fail (o.msg t vs), [.call t vs], []⟩")], "ack_", H),
+     # E2: o mesmo texto aparece na chamada com chave (`kcall`); a quebra de linha antes do `if`
+     # escolhe a chamada comum, que é o que os casos da E4 exercitam
+     [("\n            if o.ack t vs then ⟨.norm v, [.call t vs], reg⟩ else ⟨.fail (o.msg t vs), [.call t vs], reg⟩",
+       "\n            if o.ack t vs then ⟨.norm v, [.call t vs], reg⟩ else ⟨.fail (o.msg t vs), [.call t vs], []⟩")],
+     "ack_", H),
     ("ack: o runtime sempre aceita a resposta (sem R0701/R0640 no modelo)",
-     "lean/Aletheia/Flow/Core.lean", [("if o.ack t vs then", "if true then")], "ack_", H),
+     "lean/Aletheia/Flow/Core.lean", [("\n            if o.ack t vs then", "\n            if true then")], "ack_", H),
     ("await: `awaitL` sem a avaliação obrigatória (o modelo da E3)",
      "lean/Aletheia/Flow/Core.lean", [("(o.polls s + 1)", "(o.polls s)")], "await_", H),
     ("await: um número de sondagens para todos os sítios (o oráculo de teste da E3)",

@@ -133,7 +133,8 @@ def chkW (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → W Res
         let rf ← wsub 2 (chkW P capt ((fx, ⟨2, 0⟩ ⋓ rb.x.fail) :: Γ) kr fb)
         let rcf ← wsub 3 (chkW P capt ((cx, ⟨2, 0⟩ ⋓ kr) :: Γ) kr cb)
         pure ⟨rb.l ⋓ rb.x.dec ⋓ rf.l ⋓ rcf.l ⋓ kr,
-              ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret, rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
+              ⟨rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret ⋓ (if body.mab then kr else L.bot),
+               rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ kr⟩,
               rf.cs ++ rcf.cs⟩
       else wsub 0 (wfail "E0490" "sonda `recover` com chamada compensável (fora de F)")
     else
@@ -174,6 +175,13 @@ def chkW (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → W Res
     if L.leb (k0 ⋓ r.l ⋓ r.x.cont capt) k4 then
       pure ⟨ll ⋓ r.l ⋓ k4, ⟨r.x.ret, r.x.fail ⋓ k4 ⋓ r.l⟩, r.cs⟩
     else wfail "E0490" "quantificador: o contexto não estabilizou"
+  | .kcall t as _ h => do
+    let td ← wlift (P.tool t) s!"ferramenta `{t}` não declarada"
+    let ls ← wlift (labAll Γ as) "argumento sem rótulo"
+    let cs ← compCsW P κ td ls
+    siteW κ td ls ""
+    siteW (κ ⋓ L.joins ls) td ls "depois de `TimeoutUnknown` (o desfecho depende de todos os argumentos): "
+    pure ⟨retLab td ls ⋓ L.joins ls, ⟨if h.isSome then κ ⋓ L.joins ls else L.bot, κ ⋓ L.joins ls⟩, cs⟩
 
 /-- O programa com todos os canais em `Secret`: as obrigações de confidencialidade ficam
 triviais e as de integridade, com os mesmos rótulos, não mudam. Se `chk` recusa o programa e

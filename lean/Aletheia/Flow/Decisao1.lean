@@ -53,6 +53,8 @@ def o : Orc where
     | _ => some (some (.str "v"))
   verdict := fun _ v => some (v, .list [])
   polls := fun _ => 0
+  unk := fun _ _ => false
+  st := fun _ _ _ => .unknown
 
 def ρ₁ : Env := [("w", .str "a")]
 def ρ₂ : Env := [("w", .str "b")]
