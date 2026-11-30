@@ -54,11 +54,13 @@ jobs:
         run: python3 -m unittest discover -s bench/orcamento/tests -v
       # Ciclo 2, E3: o veredito de todo programa do repositório, antes e depois, está versionado em
       # bench/fluxo/e3; o compilador de agora tem de reproduzir o `depois` exatamente
-      - name: E3, vereditos do corpus (bench/fluxo/e3/depois.json)
+      # E2: com F₂ desligado (o padrão), a medição é bench/fluxo/e2/padrao.json, e restrita aos
+      # programas da E3 é exatamente bench/fluxo/e3/depois.json (a E2 só acrescenta programas)
+      - name: E3 e E2, vereditos do corpus (bench/fluxo/e2/padrao.json ⊇ bench/fluxo/e3/depois.json)
         run: |
           cargo build --release --bin athc
           python3 bench/fluxo/e3/mede.py --athc target/release/athc --out /tmp/e3.json
-          python3 -c "import json,sys; a=json.load(open('/tmp/e3.json')); b=json.load(open('bench/fluxo/e3/depois.json')); sys.exit(0 if a==b else 'o veredito de algum programa mudou: refaça a medição e justifique')"
+          python3 bench/fluxo/e2/confere_padrao.py /tmp/e3.json
 
   agentdojo:
     # A ponte AgentDojo × Aletheia contra o pacote oficial, offline: modelo roteirizado e uma

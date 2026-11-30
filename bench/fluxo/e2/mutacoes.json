@@ -1,0 +1,162 @@
+[
+  {
+    "mutacao": "F₂: \"não aplicada\" deixa a operação no quadro (sem o `unlog` do R0611)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/saga_compensa_pendente#3: Lean × ARX, primeira diferença no evento 3: Some(Object {\"args\": Array [String(\"totna\")], \"call\": String(\"krefund\")}) × Some(Object {\"args\": Array [String(\"a\")], \"call\": String(\"release\")})"
+  },
+  {
+    "mutacao": "F₂: a operação em aberto não entra no quadro (sem o `push_op` do timeout)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/saga_compensa_pendente#1: Lean × ARX, primeira diferença no evento 4: Some(Object {\"args\": Array [String(\"a\")], \"call\": String(\"release\")}) × Some(Object {\"args\": Array [String(\"to\")], \"call\": String(\"krefund\")})"
+  },
+  {
+    "mutacao": "F₂: sem o evento de transferência",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "reenvio",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/reenvio#4: Lean × ARX, primeira diferença no evento 3: None × Some(Object {\"args\": Array [String(\"totex\")], \"transfer\": String(\"kpay\")})"
+  },
+  {
+    "mutacao": "F₂: as tentativas contadas a partir de 0",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "reenvio",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/reenvio#2: Lean × ARX, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"rtot2\")], \"call\": String(\"echo\")}) × Some(Object {\"args\": Array [String(\"tot2\")], \"call\": String(\"kpay\")})"
+  },
+  {
+    "mutacao": "F₂: o provedor opaco também reconcilia",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "opaco",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/opaco#1: Lean × ARX, primeira diferença no evento 1: Some(Object {\"args\": Array [String(\"to\")], \"query\": String(\"ko\")}) × Some(Object {\"args\": Array [String(\"to\")], \"transfer\": String(\"ko\")})"
+  },
+  {
+    "mutacao": "F₂: o encerramento sai do `atomic` sem compensar (como `return`)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/saga_compensa_pendente#4: Lean × ARX, primeira diferença no evento 5: None × Some(Object {\"args\": Array [String(\"totex\")], \"call\": String(\"krefund\")})"
+  },
+  {
+    "mutacao": "F₂: o encerramento recuperado vira falha (o `on failure` roda)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/saga_compensa_pendente#4: desfecho Lean × ARX"
+  },
+  {
+    "mutacao": "ARX: \"não aplicada\" deixa a operação no quadro",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/saga_compensa_pendente#3: Lean × ARX, primeira diferença no evento 3: Some(Object {\"args\": Array [String(\"a\")], \"call\": String(\"release\")}) × Some(Object {\"args\": Array [String(\"totna\")], \"call\": String(\"krefund\")})"
+  },
+  {
+    "mutacao": "Python: \"não aplicada\" deixa a operação no quadro",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/saga_compensa_pendente#3: ARX × Python, primeira diferença no evento 3: Some(Object {\"args\": Array [String(\"a\")], \"call\": String(\"release\")}) × Some(Object {\"args\": Array [String(\"totna\")], \"call\": String(\"krefund\")})"
+  },
+  {
+    "mutacao": "Python: a transferência não fica no journal",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "reenvio",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (19210) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+  },
+  {
+    "mutacao": "Python: a transferência vai ao journal só no fim da execução",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/saga_compensa_pendente: thread 'e2c_casos_hostis' (19242) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+  },
+  {
+    "mutacao": "ARX: a transferência cita outra chave",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "reenvio",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (20096) panicked at crates/athc/tests/ciclo2_e2c.rs:399:63:"
+  },
+  {
+    "mutacao": "ARX: a transferência vai ao journal só no fim da execução (revisão 2)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "saga_compensa_pendente",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/saga_compensa_pendente: thread 'e2c_casos_hostis' (20812) panicked at crates/athc/tests/ciclo2_e2c.rs:399:63:"
+  },
+  {
+    "mutacao": "ARX: a consulta vai ao host sem os argumentos da operação (R2-M1)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "consulta",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (21666) panicked at crates/athc/tests/ciclo2_e2c.rs:207:9:"
+  },
+  {
+    "mutacao": "ARX: a consulta vai ao host sem a capacidade, fora de posição (terceira revisão)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "consulta",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (22402) panicked at crates/athc/tests/ciclo2_e2c.rs:207:9:"
+  },
+  {
+    "mutacao": "Python: a consulta cita outra chave (R2-M1)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "consulta",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (23138) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+  },
+  {
+    "mutacao": "Python: o reenvio leva os argumentos em outra ordem (terceira revisão)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "reenvio",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (23192) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+  },
+  {
+    "mutacao": "Python: a reconciliação ignora o combustível (sempre 2 tentativas)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "combustivel_1",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/combustivel_1#2: ARX × Python, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"tot2\")], \"transfer\": String(\"kpay\")}) × Some(Object {\"args\": Array [String(\"tot2\")], \"call\": String(\"kpay\")})"
+  },
+  {
+    "mutacao": "tradução: o combustível que vai ao modelo é sempre 2",
+    "arquivo": "crates/ath-check/src/flow.rs",
+    "caso": "combustivel_1",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/combustivel_1#2: Lean × ARX, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"tot2\")], \"call\": String(\"kpay\")}) × Some(Object {\"args\": Array [String(\"tot2\")], \"transfer\": String(\"kpay\")})"
+  },
+  {
+    "mutacao": "Python: a transferência no journal cita outra ferramenta",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "reenvio",
+    "teste": "ciclo2_e2c:e2c_casos_hostis",
+    "detectada": true,
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (25926) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+  }
+]
