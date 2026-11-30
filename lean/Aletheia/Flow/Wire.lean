@@ -23,6 +23,8 @@ Termos, em arranjos com a tag na frente:
 ["infer", m, [A]] ["sample", A] ["refine", x, xd, A, pol, n, E, E]
 ["atomic", E, E, hf, fx, E, hc, cx, E] ["await", s, E] ["for", x, A, E]
 ["quant", "all"|"any"|"sum", x, A, E]
+["kcall", t, [A], pv, null|[n, V]]   (E2: chamada com chave; `pv` 0 idempotent, 1 queryable,
+                                      2 opaque; o tratador `reconcile p fuel n else { transfer p; V }`)
 ```
 
 com `A = ["v", x] | ["l", V]` e `V = null (unit) | inteiro | booleano | texto | [V]`.
@@ -98,6 +100,14 @@ partial def ex (j : Json) : P Ex := do
     | "await", [s, c] => .await <$> str s <*> ex c
     | "for", [x, xs, b] => return .for_ (← str x) (← atom xs) (← ex b)
     | "quant", [q, x, xs, b] => return .quant (← quantOp (← str q)) (← str x) (← atom xs) (← ex b)
+    | "kcall", [f, as, pv, h] =>
+      let hh ← match h with
+        | .null => pure none
+        | _ => do
+          match ← arr h with
+          | [n, w] => pure (some (← nat n, ← val w))
+          | _ => throw s!"tratador malformado: {h.compress}"
+      return .kcall (← str f) (← atoms as) (← nat pv) hh
     | k, _ => throw s!"termo de tag `{k}` com {rest.length} campo(s): {j.compress}"
 
 def prm (j : Json) : P Prm := do

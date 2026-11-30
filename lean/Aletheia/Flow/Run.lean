@@ -208,6 +208,10 @@ def orc (salt : String) (sites : List (String × Ex)) : Orc where
   polls := fun s => match sites.lookup s with
     | some c => evals (within s) (condLat c) - 1
     | none => 0
+  -- E2: o mundo "e4" não tem chamada com chave; o mundo da correspondência da E2 (E2c) fica por
+  -- definir junto com os hosts de teste do ARX e do Python
+  unk := fun _ _ => false
+  st := fun _ _ _ => .unknown
 
 partial def vjson : V → Json
   | .unit => Json.null
@@ -225,12 +229,15 @@ def evJson : Ev → Json
   | .endorse (.acc v) => Json.mkObj [("dec", Json.str "acc"), ("value", vjson v)]
   | .endorse .exh => Json.mkObj [("dec", Json.str "exh")]
   | .endorse .err => Json.mkObj [("dec", Json.str "err")]
+  | .query t args => Json.mkObj [("query", Json.str t), ("args", Json.arr ((nocap args).map vjson).toArray)]
+  | .xfer t args => Json.mkObj [("transfer", Json.str t), ("args", Json.arr ((nocap args).map vjson).toArray)]
 
 def rJson : R → Json
   | .norm v => Json.mkObj [("r", Json.str "ok"), ("v", vjson v)]
   | .ret v => Json.mkObj [("r", Json.str "ok"), ("v", vjson v)]
   | .fail _ => Json.mkObj [("r", Json.str "fail")]
   | .oof => Json.mkObj [("r", Json.str "oof")]
+  | .abort v => Json.mkObj [("r", Json.str "abort"), ("v", vjson v)]
 
 def envEntry (j : Json) : Wire.P (String × V) := do
   match ← Wire.arr j with

@@ -12,10 +12,18 @@
 //! * a correspondência entre a semântica de F e os runtimes (E4);
 //! * o leitor de JSON do `ath-flow`.
 //!
-//! Um handler que usa uma construção fora de F (chamada com chave, `mint`, `reconcile`,
-//! `transfer`, `s.authorizes`, sonda `recover` com chamada compensável) **não é certificado**: o
-//! checker anterior continua decidindo e o `athc` diz que o fluxo não é certificado. Sem o
-//! binário `ath-flow`, nenhum handler é certificado; com `ATH_REQUIRE_FLOW=1`, a ausência é erro.
+//! Um handler que usa uma construção fora de F (`s.authorizes`, sonda `recover` com chamada
+//! compensável, e as formas de F₂ abaixo) **não é certificado**: o checker anterior continua
+//! decidindo e o `athc` diz que o fluxo não é certificado. Sem o binário `ath-flow`, nenhum
+//! handler é certificado; com `ATH_REQUIRE_FLOW=1`, a ausência é erro.
+//!
+//! **F₂ (Ciclo 2, E2), com `ATH_FLOW_F2=1`.** A chamada com chave entra em F (`K::KCall`), com o tratador de
+//! `TimeoutUnknown` do agente na única forma que o modelo tem:
+//! `handle timeout_unknown(p) { reconcile p fuel n else { transfer p; "literal" } }`. A chave
+//! cunhada (`cap.mint()`) vira um literal: no modelo nada depende do valor dela (hipótese da
+//! seção 4 de `docs/CICLO-2.md`). Ficam fora: chave com rótulo no tipo, chave que viaja num
+//! parâmetro do corpo (`ferramenta.key = "…"` num `bind`), chamada com chave na condição de
+//! `await` ou na sonda `recover`, e o tratador em qualquer outra forma.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -82,6 +90,9 @@ pub enum K {
     Await(String, Box<T>),
     For(String, At, Box<T>),
     Quant(&'static str, String, At, Box<T>),
+    /// E2: a chamada com chave, a classe do provedor (0 `idempotent`, 1 `queryable`, 2 `opaque`)
+    /// e o tratador de `TimeoutUnknown` do agente (o combustível e o valor do `else`), se houver
+    KCall(String, Vec<At>, Vec<Span>, u8, Option<(u32, Lit)>),
 }
 
 /// O primeiro nó com mais de um caminho de execução (ou latência que depende da resposta do
@@ -89,6 +100,8 @@ pub enum K {
 fn branching(t: &T) -> Option<Span> {
     match &t.k {
         K::Atom(_) | K::Prim(..) | K::Call(..) | K::Infer(..) => None,
+        // E2: o `TimeoutUnknown` leva ao tratador, que pode encerrar o evento
+        K::KCall(..) => Some(t.sp),
         K::Let(_, e, b) => branching(e).or_else(|| branching(b)),
         K::Ite(..)
         | K::Ret(_)
@@ -110,6 +123,20 @@ fn paid_call(t: &T, tools: &BTreeMap<&str, &ToolDecl>) -> Option<Span> {
             tools.get(name.as_str()).filter(|d| d.usd > 0.0 || d.class == EffClass::Compensable).map(|_| t.sp)
         }
         K::Let(_, e, b) => paid_call(e, tools).or_else(|| paid_call(b, tools)),
+        _ => None,
+    }
+}
+
+/// E2: a primeira chamada com chave do termo, se houver.
+fn kcall_in(t: &T) -> Option<Span> {
+    match &t.k {
+        K::KCall(..) => Some(t.sp),
+        K::Let(_, e, b) | K::Ite(_, e, b) => kcall_in(e).or_else(|| kcall_in(b)),
+        K::Refine { els, body, .. } => kcall_in(els).or_else(|| kcall_in(body)),
+        K::Atomic { rc, body, fb, cb, .. } => {
+            kcall_in(rc).or_else(|| kcall_in(body)).or_else(|| kcall_in(fb)).or_else(|| kcall_in(cb))
+        }
+        K::Await(_, c) | K::For(_, _, c) | K::Quant(_, _, _, c) => kcall_in(c),
         _ => None,
     }
 }
@@ -167,6 +194,13 @@ impl T {
             K::Await(s, c) => json!(["await", s, c.json()]),
             K::For(x, xs, b) => json!(["for", x, xs.json(), b.json()]),
             K::Quant(q, x, xs, b) => json!(["quant", q, x, xs.json(), b.json()]),
+            K::KCall(t, xs, _, pv, h) => {
+                let h = match h {
+                    Some((n, w)) => json!([n, At::L(w.clone()).json()[1]]),
+                    None => Value::Null,
+                };
+                json!(["kcall", t, ats(xs), pv, h])
+            }
         }
     }
 
@@ -209,6 +243,58 @@ struct Ser<'m> {
     tools: BTreeMap<&'m str, &'m ToolDecl>,
     policies: BTreeSet<&'m str>,
     fresh: usize,
+    types: BTreeMap<&'m str, &'m TypeDecl>,
+    /// E2: as ferramentas cuja chave viaja num parâmetro do corpo (`ferramenta.key = "…"`)
+    marked: BTreeSet<&'m str>,
+    /// E2: o tratador de `TimeoutUnknown` do agente: ausente, na forma de F₂ (combustível e valor),
+    /// ou fora dela (o motivo)
+    handler: Option<Result<(u32, Lit), String>>,
+}
+
+/// E2: o tratador de `TimeoutUnknown` na forma de F₂:
+/// `reconcile p fuel n else { transfer p; "literal" }`, com `p` o parâmetro.
+fn handler_f2(h: &HandleClause) -> Result<(u32, Lit), String> {
+    let bad = || {
+        "tratador de `TimeoutUnknown` fora da forma de F₂ (`reconcile p fuel n else { transfer p; \"…\" }`)".to_string()
+    };
+    let Some(p) = h.params.first() else { return Err(bad()) };
+    let b = &h.body;
+    let Some(tail) = b.tail.as_ref() else { return Err(bad()) };
+    if !b.stmts.is_empty() {
+        return Err(bad());
+    }
+    let ExprKind::Reconcile { pending, fuel, els } = &tail.kind else { return Err(bad()) };
+    if pending.name != p.name.name {
+        return Err(bad());
+    }
+    let [Stmt::Expr(t)] = els.stmts.as_slice() else { return Err(bad()) };
+    if !matches!(&t.kind, ExprKind::Transfer(q) if q.name == p.name.name) {
+        return Err(bad());
+    }
+    let w = match els.tail.as_deref().map(|e| &e.kind) {
+        Some(ExprKind::Str(s)) => Lit::Str(s.clone()),
+        Some(ExprKind::Int(n)) => Lit::Int(*n),
+        Some(ExprKind::Bool(v)) => Lit::Bool(*v),
+        None => Lit::Unit,
+        _ => return Err(bad()),
+    };
+    Ok((*fuel, w))
+}
+
+/// **E2: F₂ ligado?** `ATH_FLOW_F2=1`. Desligado por padrão até a decisão do Antonio sobre a
+/// hipótese da falha de transporte (seção 24 de `docs/CICLO-2.md`): com a hipótese estrita, que é
+/// a provada, o `ath-flow` recusa `examples/remediate.ath` e o agente do M1, que hoje compilam sem
+/// certificação. Desligado, a tradução é a da E3 e nenhum veredito do corpus muda.
+pub fn f2() -> bool {
+    std::env::var_os("ATH_FLOW_F2").is_some_and(|v| !v.is_empty() && v != "0")
+}
+
+/// E2: a chave não pode ter rótulo no tipo (o valor dela seria visto pelo observador).
+fn key_unlabeled(t: &ToolDecl, types: &BTreeMap<&str, &TypeDecl>) -> bool {
+    t.params.iter().filter(|p| p.ty.unlabeled().base_name() == "IdemKey").all(|p| {
+        let (ints, confs) = all_labels(&p.ty, types);
+        ints.is_empty() && confs.is_empty()
+    })
 }
 
 fn out<X>(why: impl Into<String>, span: Span) -> R<X> {
@@ -289,14 +375,28 @@ fn mentions_authorizes(e: &Expr) -> bool {
 
 /// A ferramenta está em F? (Sem chave de idempotência, sem concessão linear no contrato e, se
 /// compensável, com um compensador também em F.)
-fn tool_in_f(tools: &BTreeMap<&str, &ToolDecl>, t: &ToolDecl) -> Result<(), String> {
+fn tool_in_f(
+    tools: &BTreeMap<&str, &ToolDecl>,
+    types: &BTreeMap<&str, &TypeDecl>,
+    marked: &BTreeSet<&str>,
+    t: &ToolDecl,
+) -> Result<(), String> {
     // o ARX resolve a ferramenta antes da primitiva de mesmo nome (`call_with_site`); o checker e a
     // tradução, a primitiva antes da ferramenta: com o nome repetido, o termo não teria a chamada
     if BUILTINS.contains(&t.name.name.as_str()) || t.name.name == "sample" {
         return Err(format!("a ferramenta `{}` tem o nome de uma primitiva (o ARX chama a ferramenta)", t.name.name));
     }
-    if t.keyed() {
+    if t.keyed() && !f2() {
         return Err(format!("`{}` recebe chave de idempotência (fora de F₁; etapa E2)", t.name.name));
+    }
+    if t.keyed() && !key_unlabeled(t, types) {
+        return Err(format!("a chave de idempotência de `{}` tem rótulo no tipo (fora de F₂)", t.name.name));
+    }
+    if t.keyed() && marked.contains(t.name.name.as_str()) {
+        return Err(format!(
+            "a chave de `{}` viaja num parâmetro do corpo (`{}.key`, fora de F₂)",
+            t.name.name, t.name.name
+        ));
     }
     if t.requires.as_ref().is_some_and(mentions_authorizes) {
         return Err(format!(
@@ -311,8 +411,11 @@ fn tool_in_f(tools: &BTreeMap<&str, &ToolDecl>, t: &ToolDecl) -> Result<(), Stri
         let Some(cd) = tools.get(c.name.as_str()) else {
             return Err(format!("compensador `{}` não declarado", c.name));
         };
-        if cd.keyed() {
+        if cd.keyed() && !f2() {
             return Err(format!("o compensador `{}` recebe chave de idempotência", c.name));
+        }
+        if cd.keyed() && (!key_unlabeled(cd, types) || marked.contains(cd.name.name.as_str())) {
+            return Err(format!("o compensador `{}` recebe chave de idempotência fora de F₂", c.name));
         }
         if cd.requires.as_ref().is_some_and(mentions_authorizes) {
             return Err(format!("o contrato do compensador `{}` consome concessões", c.name));
@@ -484,6 +587,10 @@ impl<'m> Ser<'m> {
             ExprKind::Call { callee, args } => self.call(e, callee, args, k),
             ExprKind::Method { recv, method, args } => {
                 if !matches!(&recv.kind, ExprKind::Var(n) if n == "s") {
+                    // E2: a cunhagem vira um literal: no modelo, nada depende do valor da chave
+                    if f2() && method.name == "mint" && args.is_empty() && matches!(&recv.kind, ExprKind::Var(_)) {
+                        return k(self, At::L(Lit::Str("%key".into())));
+                    }
                     return out(format!("`{}()` (cunhagem de chave, fora de F₁; etapa E2)", method.name), method.span);
                 }
                 if method.name == "authorizes" {
@@ -556,6 +663,11 @@ impl<'m> Ser<'m> {
                     return out("sonda `recover` com chamada compensável (o ARX a registra no `atomic` externo)", at);
                 }
                 let rc = self.closed_expr(recover)?;
+                // E2: o encerramento pelo tratador na sonda: o ARX a trata como sonda sem resposta,
+                // e o modelo não tem esse caso
+                if let Some(at) = kcall_in(&rc) {
+                    return out("sonda `recover` com chamada com chave (fora de F₂)", at);
+                }
                 let b = self.closed_block(body)?;
                 let (fx, fb) = match on_failure {
                     Some((x, blk)) => (Some(x.name.clone()), self.closed_block(blk)?),
@@ -580,7 +692,7 @@ impl<'m> Ser<'m> {
                 // runtime deixa de ser instância do modelo
                 if let Some(at) = branching(&c) {
                     return out(
-                        "condição de `await` com ramo, `sample` ou `refine`: o número de sondagens depende da latência do caminho (E4)",
+                        "condição de `await` com ramo, `sample`, `refine` ou chamada com chave: o número de sondagens depende da latência do caminho (E4)",
                         at,
                     );
                 }
@@ -637,7 +749,7 @@ impl<'m> Ser<'m> {
         let sp = e.span;
         let name = callee.name.as_str();
         if let Some(t) = self.tools.get(name).copied() {
-            if let Err(why) = tool_in_f(&self.tools, t) {
+            if let Err(why) = tool_in_f(&self.tools, &self.types, &self.marked, t) {
                 return out(why, callee.span);
             }
         }
@@ -649,11 +761,27 @@ impl<'m> Ser<'m> {
             return self.expr(d, Box::new(move |s, a| s.value(T { k: K::Sample(a), sp }, k)));
         }
         if let Some(t) = self.tools.get(name).copied() {
-            if let Err(why) = tool_in_f(&self.tools, t) {
+            if let Err(why) = tool_in_f(&self.tools, &self.types, &self.marked, t) {
                 return out(why, callee.span);
             }
             let spans: Vec<Span> = args.iter().map(|a| a.span).collect();
             let tn = name.to_string();
+            if t.keyed() {
+                let h = match &self.handler {
+                    None => None,
+                    Some(Ok(h)) => Some(h.clone()),
+                    Some(Err(why)) => return out(why.clone(), callee.span),
+                };
+                let pv = match t.provider {
+                    ProviderClass::Idempotent => 0,
+                    ProviderClass::Queryable => 1,
+                    ProviderClass::Opaque => 2,
+                };
+                return self.exprs(
+                    args.iter().collect(),
+                    Box::new(move |s, xs| s.value(T { k: K::KCall(tn, xs, spans, pv, h), sp: callee.span }, k)),
+                );
+            }
             return self.exprs(
                 args.iter().collect(),
                 Box::new(move |s, xs| s.value(T { k: K::Call(tn, xs, spans), sp: callee.span }, k)),
@@ -779,8 +907,14 @@ pub fn translate(m: &Module) -> Translation {
     let mut tools = BTreeMap::new();
     let mut policies = BTreeSet::new();
     let mut types = BTreeMap::new();
+    let mut marked = BTreeSet::new();
     for i in &m.items {
         match i {
+            Item::Bind(b) => {
+                for (t, _) in &b.keys {
+                    marked.insert(t.name.as_str());
+                }
+            }
             Item::Type(t) => {
                 types.insert(t.name.name.as_str(), t);
             }
@@ -793,13 +927,24 @@ pub fn translate(m: &Module) -> Translation {
             _ => {}
         }
     }
-    let tj: Vec<Value> =
-        tools.values().filter(|t| tool_in_f(&tools, t).is_ok()).map(|t| tool_json(t, &types)).collect();
+    let tj: Vec<Value> = tools
+        .values()
+        .filter(|t| tool_in_f(&tools, &types, &marked, t).is_ok())
+        .map(|t| tool_json(t, &types))
+        .collect();
     let mut units = Vec::new();
     for i in &m.items {
         let Item::Agent(a) = i else { continue };
         for h in &a.handlers {
-            let mut s = Ser { tools: tools.clone(), policies: policies.clone(), fresh: 0 };
+            let handler = a.handles.iter().find(|c| c.effect.name == "timeout_unknown").map(handler_f2);
+            let mut s = Ser {
+                tools: tools.clone(),
+                policies: policies.clone(),
+                fresh: 0,
+                types: types.clone(),
+                marked: marked.clone(),
+                handler,
+            };
             let unit = Unit {
                 agent: a.name.name.clone(),
                 event: h.event.name.clone(),

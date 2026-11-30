@@ -72,6 +72,9 @@ auditoria.
 | saída do modelo e falha do provedor não confiáveis | **escolha de desenho, não demonstrada** (revisão do E3b, M1): o `chk` rotula a saída de `sample` e o rascunho e a falha do `refine` como `⟨2,·⟩`. O teorema continuaria provado com rótulos menores, porque nele o modelo é um oráculo fixo; a estrictez protege contra o modelo e o provedor como adversários, o que o enunciado não diz |
 | retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
+| chave de idempotência (E2) | nada no modelo depende do valor da chave: o mundo e o provedor são funções dos outros argumentos, e o observador não vê a chave. A tradução põe no lugar da cunhagem um literal (`%key`) e deixa fora de F a chave com rótulo no tipo e a chave que viaja num parâmetro do corpo (`ferramenta.key`). As chaves de um programa aceito são distintas (E1104): a deduplicação do provedor não age dentro de uma execução |
+| `TimeoutUnknown` e reconciliação (E2) | **hipótese estrita, a mesma da falha de transporte:** se a chamada com chave termina em `TimeoutUnknown` é função dos argumentos (`Orc.unk`); o desfecho da `k`-ésima tentativa da reconciliação (reenvio ou consulta) é função da ferramenta, dos argumentos e da tentativa (`Orc.st`), como o provedor sem estado. A hipótese mais fraca está medida e aguarda o Antonio (seção 24) |
+| sem queda (E2) | a E2 cobre uma execução sem queda: WAL, retomada e recuperação ficam fora, como o ciclo de vida das concessões (`s.authorizes`) |
 | resposta recusada depois de aplicada (E4) | `Orc.ack`: o runtime aceita ou recusa a resposta de uma ferramenta já aplicada (monitor de tipo R0640, contrato de latência R0701), em função dos argumentos. Recusada, a chamada falha e a operação compensável fica registrada |
 | latência (E4) | a latência de uma chamada é função da ferramenta e dos argumentos; a das chamadas na condição de um `await`, só da ferramenta. Os runtimes contam o prazo do `await` num relógio em µs inteiros, em que cada avanço é arredondado uma vez na fronteira (revisões da E4, A1 e A1': pelo relógio em `f64`, o arredondamento fazia o número depender do relógio na entrada). A hipótese tem duas metades: **a latência crua** (`f64`) é função da ferramenta e dos argumentos, para o `ack` (o R0701 compara a latência crua com o contrato); e **a latência arredondada a 1 µs na fronteira** é função só da ferramenta, para as chamadas na condição de um `await`. Na retomada depois de queda (RC5, só no ARX), o relógio em µs avança pelo `dt_us` que cada chamada gravou na fita, e não até o valor absoluto: eventos pulados na retomada (uma compensação já feita) não entram no tempo decorrido de um `await` (terceira e quarta revisões da E4, R3-A1 e R4-A1). Fita sem `dt_us` (anterior a 29/11) usa o cálculo antigo, e o `await` depois dessa retomada pode avaliar a condição um número diferente de vezes: **fora das hipóteses**. Latência não finita ou negativa vinda do host é recusada depois de aplicada (R0701) nos dois runtimes; num `Timeout`, um `elapsed` inválido conta como o contrato; um `dt_us` inválido na fita faz a retomada divergir (R0650) (quinta revisão). Com isso e com a condição sem ramos e sem chamada paga ou compensável (a tradução exclui as outras), o número de avaliações é constante no sítio (`Orc.polls`, por sítio, com ao menos uma avaliação) |
 | orçamento (revisão da E1; revista na E4) | o orçamento não se esgota em execução. O E6 calcula um pior caminho sob os contratos Δ, mas **esse cálculo não é demonstrado e tem subestimações conhecidas**, e a composição dele com o teorema também não é demonstrada. Formas conhecidas de esgotar o orçamento num programa aceito: o custo e a reserva do compensador na condição de `await` contados uma vez e pagos a cada avaliação (revisões da E4, A2 e do conserto; essa condição ficou fora de F, e o E6 foi corrigido pelo desvio 19); compensáveis dentro de expressão binária, construtor, método ou campo de `infer` omitidos por `compensable_calls` (corrigido pelo desvio 19); a espera em fila do provedor (429) somada ao tempo sem conferência de contrato (aberta); uma violação de contrato capturada (`e4_orcamento_violacao_capturada_esgota_a_reserva`); o medidor em tempo cru contra o `await` em µs, até 0,5 µs por avaliação (quinta revisão da E4: corrigido, o medidor liquida o avanço arredondado a µs e o E6 soma contrato e prazo arredondados para cima, `us_up`). Não há afirmação de que estas sejam as únicas |
@@ -235,6 +238,27 @@ Registrados em 28/11/2026, durante a etapa E3:
 | o canal de terminação pode vazar mais de um bit (número de eventos antes de uma falha não capturada) | BAIXA | declarado: é o canal excluído pela hipótese de terminação |
 | `sum` em `Int` no modelo, `i64` com volta no ARX; códigos de erro diferentes | BAIXA | E4 |
 | precisão: `if` sobre dado não confiável dentro de `atomic`, mesmo com ramos que não falham, rebaixa o resto do corpo; credencial secreta numa chamada dentro de `atomic` rebaixa o resto (transporte estrito) | precisão | medir no corpus na E3 |
+
+20. **E2 (30/11, autorizada pelo Antonio): a chamada com chave em F (F₂).** Mudanças no modelo e no
+    verificador, todas pela prova:
+    - `Ex.kcall` (a chamada com chave, a classe do provedor e o tratador de `TimeoutUnknown` na
+      única forma de F₂: `reconcile p fuel n else { transfer p; "…" }`); `R.abort` (o encerramento
+      pelo tratador, que atravessa a sequência como `return` e faz o `atomic` compensar);
+      `Ev.query` e `Ev.xfer` (consulta e transferência, vistas como a chamada).
+    - `chk` da chamada com chave: as obrigações do sítio sob `κ` **e** sob `κ ⋓ argumentos`; o
+      resultado com rótulo `retLab ⋓ argumentos`; a dependência de saída (`x.ret`) é
+      `κ ⋓ argumentos` quando há tratador.
+    - `chk` do `atomic`: quando o corpo pode encerrar pelo tratador (`Ex.mab`), `x.ret` recebe
+      também `kr`, a dependência da recuperação.
+    - `atomicNoRet` (Decisão 1) exclui também a chamada com chave com tratador no corpo de um
+      `atomic`. Suficiente para a prova; **não está demonstrado que seja necessário**.
+    - Por memória, `NI.lean` foi partido em `NIBase`, `NIAtomic{N,R,F,A}` (em cadeia) e `NI`; e
+      `NISup.lean` em `NISupBase`, `NISupAtomic{LFF,L,D}` e `NISup`. Os teoremas e os nomes são os
+      mesmos.
+    - **F₂ fica atrás de `ATH_FLOW_F2=1`** até a decisão da seção 24: desligado, a tradução é a da
+      E3 e nenhum veredito do corpus muda.
+    - `bench/fluxo/e4/mutacoes.py`: as duas mutações do `ack` passam a apontar a chamada comum
+      pela quebra de linha, porque o mesmo texto aparece na chamada com chave.
 
 ## 10. Estado em 28/11/2026
 
@@ -948,3 +972,103 @@ axioma extra, e o `chk` e o publicado estão intactos.
 
 A contagem do critério 6 continua zerada. **Com a prova fechada e a revisão de tempo sem ALTA, a
 condição posta para a E2 está cumprida. A E2 não foi iniciada.**
+
+## 24. E2: a chamada com chave em F (30/11)
+
+Autorizada pelo Antonio em 30/11/2026 ("Está autorizado a E2"). Gasto adicional com API:
+**US$ 0,00**. Nenhum merge. As mudanças estão no desvio 20 (seção 9).
+
+### E2a: modelo, `chk` e prova — **feita**
+
+- **Semântica de F₂** (`lean/Aletheia/Flow/Core.lean`). A chamada com chave confere o `requires`,
+  como a comum. Se não termina em `TimeoutUnknown` (`Orc.unk`), é a chamada comum. Se termina, a
+  operação compensável entra no quadro (como o `push_op` do ARX) e:
+  - sem tratador, a chamada falha (R0930);
+  - com o provedor `opaque`, a obrigação é transferida e o evento termina com o valor do `else`;
+  - nos outros, até `n` tentativas (reenvio com a mesma chave, ou consulta), cada uma um evento
+    visto como a chamada (`Orc.st`). `done v` devolve `v` à chamada; o valor fora do tipo falha
+    com a operação registrada (R0640); "não aplicada" falha e tira a operação do quadro (R0611);
+    esgotado, a obrigação é transferida (`Ev.xfer`) e o evento termina pelo tratador (`R.abort`).
+  - O encerramento pelo tratador atravessa a sequência como `return`. Num `atomic`, ele compensa e
+    sonda como uma falha; recuperado, o encerramento continua (o `on failure` não roda); senão,
+    vai ao `on compensation_failed`. É o `Unwind::Abort` do ARX.
+- **`chk`.** A chamada com chave passa nas obrigações do sítio sob `κ` e sob `κ ⋓ argumentos`,
+  porque o que segue um `TimeoutUnknown` depende de todos os argumentos (hipótese estrita). Com
+  tratador, a dependência de saída é `κ ⋓ argumentos`. Um `atomic` cujo corpo pode encerrar pelo
+  tratador põe `kr` nessa dependência.
+- **Teoremas.** `flow_integrity`, `flow_confidentiality` e `S.flow_integrity_sup` valem para F₂,
+  com os mesmos enunciados. `Normal` passa a incluir o encerramento pelo tratador, que é término
+  normal do evento (`aborted_by_handler`). Os axiomas são os mesmos (`propext`,
+  `Classical.choice`, `Quot.sound`), as guardas de `Axioms.lean` passam, e não há `sorry`.
+- **Lemas novos.** `eval_no_abort` (`Flow/Abort.lean`): sem chamada com chave com tratador, nada
+  encerra pelo tratador. `noRet_mab` (`Flow/NoRet.lean`). `ni_kcall`, com e sem `Sup`.
+- **Decisão 1.** `atomicNoRet` exclui também a chamada com chave com tratador no corpo de um
+  `atomic`. Isso basta para a prova; não está demonstrado que seja necessário. O contraexemplo do
+  `return` (`term₃`) não se transpõe direto, porque o `chk` põe `kr` na saída do `atomic` quando o
+  corpo pode encerrar.
+- **Memória.** Cada `NIAtomic{N,R,F,A}.lean` usa perto de 6 GB, e os quatro se importam em cadeia
+  para o `lake` não os compilar ao mesmo tempo. A causa é o `omega` com uma junção a mais no
+  rótulo de saída. Em `NISup`, onde a hipótese reduz a junção a `⊥`, o mesmo `atomic` usa 0,5 GB.
+
+### E2b: tradução e corpus — **feita; decisão pendente**
+
+- **Tradução** (`crates/ath-check/src/flow.rs`, com `ATH_FLOW_F2=1`): a cunhagem vira o literal
+  `%key`; a chamada a ferramenta com chave vira `kcall`, com o tratador do agente na forma de F₂.
+  Ficam fora: chave com rótulo, chave que viaja num parâmetro do corpo, chamada com chave na
+  condição de `await` ou na sonda `recover`, tratador em outra forma (o `tu01`).
+- **Corpus** (`bench/fluxo/e2/`), corpus real (P2), 15 handlers com chave:
+
+| | certificado | recusado | não certificado | compilava e deixa de compilar |
+| --- | --- | --- | --- | --- |
+| antes (E3) | 0 | 0 | 15 | — |
+| hipótese estrita (provada) | 2 | 3 | 10 | **2**: `examples/remediate.ath` e `bench/m1/aletheia/agent.ath` (o mesmo agente) |
+| hipótese mais fraca (medida, não provada) | 4 | 1 | 10 | 0 |
+
+  Continuam fora 5 tesourarias (`s.authorizes`) e 5 triagens (`comment.key`). O recusado nas duas
+  hipóteses é o porte ingênuo do M1, que já não compilava. Em P0, 13 handlers mudam; nenhum
+  programa que compilava deixa de compilar. Cada mudança está em `bench/fluxo/e2/mudancas.json`.
+- **Por que a estrita recusa a remediação.** O `page` final recebe `deploy ++ " · " ++ r`, e `r`
+  contém a mensagem de falha do provedor (não confiável) num parâmetro sem rótulo. Sem chave, é
+  aceito: o argumento não decide se o `page` acontece. Com chave e a hipótese estrita, o texto
+  pode decidir se a chamada termina em `TimeoutUnknown` e, daí, se há reenvio e transferência da
+  operação irrevogável. A recusa é verdadeira no modelo. Se ela importa na prática, já que o
+  reenvio é da mesma operação com a mesma chave, é a decisão em aberto.
+- **Por isso F₂ está desligado por padrão.** Ligado com a hipótese estrita, o agente do M1 e o
+  exemplo principal deixariam de compilar, e a régua do Ciclo 1 não pode mudar sem decisão do
+  Antonio. Desligado, o `mede.py` reproduz `bench/fluxo/e3/depois.json` exatamente.
+
+**Decisão para o Antonio (seção 4, "falha de transporte").** (a) Manter a estrita: F₂ entra
+recusando a remediação e o agente do M1, e esses programas precisam mudar (por exemplo, sem a
+mensagem do provedor no `page`). (b) Adotar a mais fraca ("se a chamada termina em
+`TimeoutUnknown` e se cada tentativa é conclusiva dependem só da ferramenta e da tentativa"): é
+uma hipótese mais forte sobre o mundo e exige refazer a prova da E2a para ela (`fraca.patch` é o
+`chk` correspondente). (c) Deixar F₂ desligado até a decisão de 08/12.
+
+### E2c e E2d — **não feitas**
+
+- **E2c (correspondência).** O mundo de teste do `ath-flow run` não tem chamada com chave
+  (`Orc.unk` falso). O mundo com chaves no Lean, no ARX e no Python, e o gerador, dependem da
+  hipótese escolhida, porque o mundo de teste precisa satisfazê-la.
+- **E2d (revisão independente).** Não feita. Pela regra, toda mudança de garantia passa por ela
+  antes de valer.
+
+**Validação desta rodada (30/11):**
+
+- `lake build --wfail` sem `sorry` nem aviso, com a auditoria de axiomas;
+- `cargo fmt`, `cargo clippy -D warnings` e `cargo test --all`: 395 testes, 0 falhas, com o
+  `ath-flow` novo e `ATH_REQUIRE_FLOW=1`; inclui `ciclo2_e2.rs` (8 testes);
+- o tripé com o Lean (`ATH_TRIPOD_N=400`, `ATH_SAGA_N=400`, `ATH_KEYED_N=600`, `ATH_MUTANT_N=200`);
+- os nove smokes `rc*`; os testes do runtime Python, do AgentDojo, da M1 e do orçamento;
+- o harness da M1 (`agent_compiles`, porte ingênuo recusado);
+- `mede.py` idêntico a `bench/fluxo/e3/depois.json` com F₂ desligado;
+- as 28 mutações de `bench/fluxo/e4/mutacoes.py`, todas detectadas pelo caso nomeado;
+- a validação adversarial com `ATH_ADV_N=1000`: idêntica a `bench/fluxo/decisao1/adversarial_1000.json`
+  (664 certificados, 664 com `atomicNoRet`, 0 violações).
+
+| etapa da E2 | estado |
+| --- | --- |
+| E2a: modelo, `chk`, prova | feita, sem revisão independente |
+| E2b: tradução e corpus | feita; F₂ desligado por padrão; **decisão pendente sobre a hipótese** |
+| E2c: correspondência | não feita; depende da decisão |
+| E2d: revisão independente | não feita |
+| gasto com API | US$ 0,00 |

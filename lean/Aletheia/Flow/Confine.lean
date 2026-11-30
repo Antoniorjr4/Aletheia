@@ -1,4 +1,5 @@
 import Aletheia.Flow.Lemmas
+import Aletheia.Flow.Abort
 
 /-! # Ciclo 2: confinamento (uma execução)
 
@@ -55,6 +56,16 @@ theorem unseen_of_high {O : Obs} {κ k : L} {td : Tool} {ls : List L} (h : siteO
 theorem proj_call_none {O P t} {td : Tool} (ht : P.tool t = some td) (hs : seenCall O td = false)
     (vs : List V) : proj O P (.call t vs) = none := by
   simp [proj, ht, hs]
+
+/-- E2: os eventos de uma chamada com chave que o observador não vê. -/
+theorem projT_keyed_none {O P t} {td : Tool} (ht : P.tool t = some td) (hs : seenCall O td = false)
+    (vs : List V) : ∀ tr : List Ev, (∀ x ∈ tr, x = .call t vs ∨ x = .query t vs ∨ x = .xfer t vs) →
+      projT O P tr = [] := by
+  intro tr htr
+  unfold projT
+  rw [List.filterMap_eq_nil_iff]
+  intro x hx
+  rcases htr x hx with rfl | rfl | rfl <;> simp [proj, ht, hs]
 
 /-! ## Os sítios compensáveis do verificador -/
 
@@ -180,6 +191,21 @@ theorem chk_cs (P : Prog) : ∀ (e : Ex) (capt : Bool) (Γ : Ctx) (κ : L) (r : 
         obtain ⟨_, _, rfl⟩ := hf; simp [L.le]; omega) hk4
       exact (ih _ _ _ _ hrc).mono this
     · cases h
+  | kcall t as pv hh =>
+    intro capt Γ κ r h
+    simp only [chk, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+    obtain ⟨td, htd, ls, hls, cs, hcs, h⟩ := h
+    split at h
+    · cases h
+      unfold compCs at hcs
+      split at hcs
+      · cases hcs; intro e he; cases he
+      · split at hcs
+        · split at hcs
+          · next hok => cases hcs; intro e he; simp at he; subst he; exact ⟨hok, L.le_refl _⟩
+          · cases hcs
+        · cases hcs
+    · cases h
 
 /-! ## Confinamento dinâmico -/
 
@@ -210,19 +236,23 @@ structure C1 (O : Obs) (P : Prog) (κ : L) (x : X) (cs : List (Tool × List L ×
   dret : ∀ v, out.r = .ret v → L.le κ x.ret
   dfail : ∀ m, out.r = .fail m → L.le κ x.fail
   opsin : OpsIn P cs out.ops
+  /-- E2: o encerramento pelo tratador conta como `return` -/
+  dab : ∀ v, out.r = .abort v → L.le κ x.ret
 
 theorem C1.down {O P κ κ' x cs out} (h : C1 O P κ' x cs out) (hk : L.le κ κ') : C1 O P κ x cs out :=
   ⟨fun hl => h.quiet (fun h' => hl (low_of_le hk h')),
-   fun v hv => L.le_trans hk (h.dret v hv), fun m hm => L.le_trans hk (h.dfail m hm), h.opsin⟩
+   fun v hv => L.le_trans hk (h.dret v hv), fun m hm => L.le_trans hk (h.dfail m hm), h.opsin,
+   fun v hv => L.le_trans hk (h.dab v hv)⟩
 
 theorem C1.weak {O P κ x x' cs cs' out} (h : C1 O P κ x cs out) (hr : L.le x.ret x'.ret)
     (hf : L.le x.fail x'.fail) (hs : ∀ e ∈ cs, e ∈ cs') : C1 O P κ x' cs' out :=
   ⟨h.quiet, fun v hv => L.le_trans (h.dret v hv) hr, fun m hm => L.le_trans (h.dfail m hm) hf,
-   h.opsin.sub hs⟩
+   h.opsin.sub hs, fun v hv => L.le_trans (h.dab v hv) hr⟩
 
 theorem C1.leaf {O P κ x cs} (r : R) (hr : ∀ v, r = .ret v → L.le κ x.ret)
-    (hf : ∀ m, r = .fail m → L.le κ x.fail) : C1 O P κ x cs ⟨r, [], []⟩ :=
-  ⟨fun _ => rfl, hr, hf, OpsIn.nil _ _⟩
+    (hf : ∀ m, r = .fail m → L.le κ x.fail)
+    (ha : ∀ v, r = .abort v → L.le κ x.ret := by intro _ h; cases h) : C1 O P κ x cs ⟨r, [], []⟩ :=
+  ⟨fun _ => rfl, hr, hf, OpsIn.nil _ _, ha⟩
 
 theorem C1.norm {O P κ x cs} (v : V) : C1 O P κ x cs ⟨.norm v, [], []⟩ :=
   C1.leaf _ (fun _ h => by cases h) (fun _ h => by cases h)
@@ -237,16 +267,19 @@ theorem C1.seq {O P κ κ' x₁ x₂ cs₁ cs₂} {o : Out} {k : V → Out} (h�
   split
   · next v hv =>
     have h₂ := (h₂ v hv).down hk
-    refine ⟨fun hl => ?_, fun w hw => ?_, fun m hm => ?_, ?_⟩
+    refine ⟨fun hl => ?_, fun w hw => ?_, fun m hm => ?_, ?_, fun w hw => ?_⟩
     · simp [h₁.quiet hl, h₂.quiet hl]
     · exact L.le_trans (h₂.dret w hw) (L.le_join_r _ _)
     · exact L.le_trans (h₂.dfail m hm) (L.le_join_r _ _)
     · exact (h₁.opsin.sub (fun e he => List.mem_append_left _ he)).app
         (h₂.opsin.sub (fun e he => List.mem_append_right _ he))
+    · exact L.le_trans (h₂.dab w hw) (L.le_join_r _ _)
   · next r hr =>
-    refine ⟨h₁.quiet, fun w hw => ?_, fun m hm => ?_, h₁.opsin.sub (fun e he => List.mem_append_left _ he)⟩
+    refine ⟨h₁.quiet, fun w hw => ?_, fun m hm => ?_, h₁.opsin.sub (fun e he => List.mem_append_left _ he),
+      fun w hw => ?_⟩
     · exact L.le_trans (h₁.dret w hw) (L.le_join_l _ _)
     · exact L.le_trans (h₁.dfail m hm) (L.le_join_l _ _)
+    · exact L.le_trans (h₁.dab w hw) (L.le_join_l _ _)
 
 theorem C1.forL {O P κ K : _} {x : X} {cs} {ev : Env → Ex → Out} {ρ : Env} {y : String} {b : Ex}
     (hK : L.le κ K) (hb : ∀ v, C1 O P K x cs (ev ((y, v) :: ρ) b)) :
@@ -299,15 +332,16 @@ theorem C1.awaitL {O P κ K : _} {x : X} {lc : L} {cs} {ev : Env → Ex → Out}
 
 theorem C1.pre {O P κ x cs} {pre : List Ev} {oh : Out} (hpre : ¬ low O κ → projT O P pre = [])
     (h : C1 O P κ x cs oh) : C1 O P κ x cs ⟨oh.r, pre ++ oh.tr, oh.ops⟩ :=
-  ⟨fun hl => by simp [hpre hl, h.quiet hl], h.dret, h.dfail, h.opsin⟩
+  ⟨fun hl => by simp [hpre hl, h.quiet hl], h.dret, h.dfail, h.opsin, h.dab⟩
 
 theorem C1.only {O P κ x cs} {pre : List Ev} (r : R) (hpre : ¬ low O κ → projT O P pre = [])
-    (hr : ∀ v, r = .ret v → L.le κ x.ret) (hf : ∀ m, r = .fail m → L.le κ x.fail) :
-    C1 O P κ x cs ⟨r, pre, []⟩ := ⟨hpre, hr, hf, OpsIn.nil _ _⟩
+    (hr : ∀ v, r = .ret v → L.le κ x.ret) (hf : ∀ m, r = .fail m → L.le κ x.fail)
+    (ha : ∀ v, r = .abort v → L.le κ x.ret := by intro _ h; cases h) :
+    C1 O P κ x cs ⟨r, pre, []⟩ := ⟨hpre, hr, hf, OpsIn.nil _ _, ha⟩
 
 theorem C1.endorse {O P κ x cs} {o : Out} (d : Dec) (hκ : κ.a ≤ 1) (h : C1 O P κ x cs o) :
     C1 O P κ x cs ⟨o.r, .endorse d :: o.tr, o.ops⟩ := by
-  refine ⟨fun hl => ?_, h.dret, h.dfail, h.opsin⟩
+  refine ⟨fun hl => ?_, h.dret, h.dfail, h.opsin, h.dab⟩
   cases O with
   | int => exact absurd (show low .int κ by simp [low]; omega) hl
   | conf _ => simp [proj, h.quiet hl]
@@ -328,7 +362,8 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
     (r : Res) (ρ : Env), chk P capt Γ κ e = some r → Bound Γ ρ → C1 O P κ r.x r.cs (eval o P n ρ e) := by
   intro n
   induction n with
-  | zero => intro _ _ _ _ _ _ _ _; exact ⟨fun _ => rfl, (fun _ h => by cases h), (fun _ h => by cases h), OpsIn.nil _ _⟩
+  | zero => intro _ _ _ _ _ _ _ _; exact ⟨fun _ => rfl, (fun _ h => by cases h), (fun _ h => by cases h), OpsIn.nil _ _,
+    (fun _ h => by cases h)⟩
   | succ n ih =>
     intro capt Γ κ e r ρ h hb
     cases e with
@@ -378,9 +413,9 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
         split
         · split
           · split
-            · exact ⟨hq, (fun _ h => by cases h), (fun _ h => by cases h), hreg⟩
-            · exact ⟨hq, (fun _ h => by cases h), (fun _ _ => L.le_join_l _ _), hreg⟩
-          · exact ⟨hq, (fun _ h => by cases h), (fun _ _ => L.le_join_l _ _), OpsIn.nil _ _⟩
+            · exact ⟨hq, (fun _ h => by cases h), (fun _ h => by cases h), hreg, (fun _ h => by cases h)⟩
+            · exact ⟨hq, (fun _ h => by cases h), (fun _ _ => L.le_join_l _ _), hreg, (fun _ h => by cases h)⟩
+          · exact ⟨hq, (fun _ h => by cases h), (fun _ _ => L.le_join_l _ _), OpsIn.nil _ _, (fun _ h => by cases h)⟩
         · exact C1.failOut _ (L.le_join_l _ _)
       · cases h
     | ite c t f =>
@@ -458,14 +493,25 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
         have hkr : L.le κ (κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs) := by simp [L.le]; omega
         have hX : L.le κ (rb.x.fail ⋓ rf.x.fail ⋓ rcf.x.fail ⋓ (κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs)) :=
           L.le_trans hkr (L.le_join_r _ _)
+        have hRet : L.le rb.x.ret (rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret ⋓
+            (if body.mab then κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs else L.bot)) :=
+          L.le_trans (L.le_trans (L.le_join_l _ _) (L.le_join_l _ _)) (L.le_join_l _ _)
+        have hRf : L.le rf.x.ret (rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret ⋓
+            (if body.mab then κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs else L.bot)) :=
+          L.le_trans (L.le_trans (L.le_join_r _ _) (L.le_join_l _ _)) (L.le_join_l _ _)
+        have hRcf : L.le rcf.x.ret (rb.x.ret ⋓ rf.x.ret ⋓ rcf.x.ret ⋓
+            (if body.mab then κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs else L.bot)) :=
+          L.le_trans (L.le_join_r _ _) (L.le_join_l _ _)
+        generalize (if body.mab = true then κ ⋓ rb.x.dec ⋓ rp.l ⋓ rp.x.dec ⋓ lcompOf rb.cs else L.bot) = I
+          at hRet hRf hRcf ⊢
         simp only [eval]
-        split
-        · next v hv => exact C1.only _ hB.quiet (fun _ h => by cases h) (fun _ h => by cases h)
-        · next v hv =>
-          exact C1.only _ hB.quiet (fun _ _ => L.le_trans (hB.dret v hv) (by simp [L.le]; omega))
-            (fun _ h => by cases h)
-        · exact C1.only _ hB.quiet (fun _ h => by cases h) (fun _ h => by cases h)
-        · next m hm =>
+        rcases hr : (eval o P n ρ body).r with v | v | m | _ | w
+        · simp only []
+          exact C1.only (.norm v) hB.quiet (fun _ h => by cases h) (fun _ h => by cases h) (fun _ h => by cases h)
+        · simp only []
+          exact C1.only (.ret v) hB.quiet (fun _ _ => L.le_trans (hB.dret v hr) hRet)
+            (fun _ h => by cases h) (fun _ h => by cases h)
+        · simp only []
           simp only [afterFail]
           generalize hcl : compL o P (eval o P n ρ body).ops = cl
           obtain ⟨ctr, bad⟩ := cl
@@ -479,11 +525,31 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
           simp only
           repeat' split
           all_goals first
-            | (refine C1.only _ hpre ?_ (fun _ _ => hX); intro _ h; cases h)
-            | (refine (C1.pre hpre ((ih _ _ _ _ _ _ hrf (hb.cons fx _ m)).down hkr)).weak ?_ ?_
-                (fun e he => List.mem_append_left _ he) <;> simp [L.le] <;> omega)
-            | (refine (C1.pre hpre ((ih _ _ _ _ _ _ hrcf (hb.cons cx _ _)).down hkr)).weak ?_ ?_
-                (fun e he => List.mem_append_right _ he) <;> simp [L.le] <;> omega)
+            | (refine C1.only _ hpre ?_ (fun _ _ => hX) ?_ <;> intro _ h <;> cases h)
+            | (refine (C1.pre hpre ((ih _ _ _ _ _ _ hrf (hb.cons fx _ m)).down hkr)).weak hRf ?_
+                (fun e he => List.mem_append_left _ he); simp [L.le]; omega)
+            | (refine (C1.pre hpre ((ih _ _ _ _ _ _ hrcf (hb.cons cx _ _)).down hkr)).weak hRcf ?_
+                (fun e he => List.mem_append_right _ he); simp [L.le]; omega)
+        · simp only []
+          exact C1.only .oof hB.quiet (fun _ h => by cases h) (fun _ h => by cases h) (fun _ h => by cases h)
+        · simp only []
+          simp only [afterAbort]
+          generalize hcl : compL o P (eval o P n ρ body).ops = cl
+          obtain ⟨ctr, bad⟩ := cl
+          have hP := (ih _ _ _ _ _ _ hp hb).down hkc
+          have hpre : ¬ low O κ → projT O P ((eval o P n ρ body).tr ++ ctr ++ (eval o P n ρ rc).tr) = [] := by
+            intro hl
+            have hct : projT O P ctr = [] := by
+              have := projT_compL O P o (eval o P n ρ body).ops
+              rw [hcl] at this; rw [this, projOps_quiet hB.opsin (chk_cs P _ _ _ _ _ hbody) hl]; rfl
+            simp [hB.quiet hl, hct, hP.quiet hl]
+          simp only
+          repeat' split
+          all_goals first
+            | (refine C1.only _ hpre ?_ (fun _ _ => hX) ?_ <;> intro _ h <;> cases h <;> done)
+            | (refine C1.only _ hpre ?_ ?_ (fun _ _ => L.le_trans (hB.dab w hr) hRet) <;> intro _ h <;> cases h <;> done)
+            | (refine (C1.pre hpre ((ih _ _ _ _ _ _ hrcf (hb.cons cx _ _)).down hkr)).weak hRcf ?_
+                (fun e he => List.mem_append_right _ he); simp [L.le]; omega)
       · cases h
     | await s c =>
       simp only [chk, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
@@ -523,6 +589,58 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
         split
         · exact C1.quantL hK (fun w => ih _ _ _ _ _ _ hrc (hb.cons _ _ w)) _ _
         · exact C1.failOut _ (L.le_trans hK (by simp [L.le]; omega))
+      · cases h
+    | kcall t as pv hh =>
+      simp only [chk, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq] at h
+      obtain ⟨td, htd, ls, hls, cs, hcs, h⟩ := h
+      split at h
+      · next hok =>
+        cases h
+        simp only [Bool.and_eq_true] at hok
+        obtain ⟨hok1, _⟩ := hok
+        obtain ⟨vs, hvs, _⟩ := evAll_some hb hls
+        simp only [eval, hvs, htd]
+        have hq : ¬ low O κ → projT O P [.call t vs] = [] := fun hl => by
+          simp [proj_call_none htd (unseen_of_high hok1 (L.le_refl _) hl)]
+        have hreg : OpsIn P cs (regOf td t vs) := by
+          unfold compCs at hcs
+          unfold regOf
+          split at hcs
+          · next hc => simp only [hc]; exact OpsIn.nil _ _
+          · next c hc =>
+            simp only [hc]
+            split at hcs
+            · next cd hcd =>
+              split at hcs
+              · cases hcs
+                intro op hop; simp at hop; subst hop
+                exact ⟨c, cd, ls, κ, by simp [htd, hc], hcd, by simp⟩
+              · cases hcs
+            · cases hcs
+        have hfl : L.le κ (κ ⋓ L.joins ls) := L.le_join_l _ _
+        generalize regOf td t vs = reg at hreg ⊢
+        by_cases hrq : (!td.req || o.req t vs) = true
+        · rw [if_pos hrq]
+          by_cases hu : o.unk t vs = true
+          · rw [if_pos hu]
+            refine ⟨fun hl => projT_keyed_none htd (unseen_of_high hok1 (L.le_refl _) hl) vs _
+              (unkOut_tr o t vs pv hh _), fun v hv => absurd hv (unkOut_ret o t vs pv hh _ v),
+              fun _ _ => hfl, ?_, fun w hw => ?_⟩
+            · rcases unkOut_ops o t vs pv hh reg with he | he
+              · rw [he]; exact hreg
+              · rw [he]; exact OpsIn.nil _ _
+            · simp only [unkOut_abort o t vs pv hh _ w hw, if_true]; exact hfl
+          · rw [if_neg hu]
+            cases o.tool t vs with
+            | some v =>
+              simp only []
+              by_cases hk : o.ack t vs = true
+              · rw [if_pos hk]
+                exact ⟨hq, (fun _ h => by cases h), (fun _ h => by cases h), hreg, (fun _ h => by cases h)⟩
+              · rw [if_neg hk]
+                exact ⟨hq, (fun _ h => by cases h), (fun _ _ => hfl), hreg, (fun _ h => by cases h)⟩
+            | none => exact ⟨hq, (fun _ h => by cases h), (fun _ _ => hfl), OpsIn.nil _ _, (fun _ h => by cases h)⟩
+        · rw [if_neg hrq]; exact C1.failOut _ (L.le_join_l _ _)
       · cases h
 
 end Aletheia.Flow

@@ -1,0 +1,751 @@
+[
+ {
+  "programa": "bench/fluxo/revisao/tu01_timeout_handler.ath",
+  "conjunto": "P0",
+  "handler": "A.on go",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`send` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "tratador de `TimeoutUnknown` fora da forma de F₂ (`reconcile p fuel n else { transfer p; \"…\" }`)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "tratador de `TimeoutUnknown` fora da forma de F₂ (`reconcile p fuel n else { transfer p; \"…\" }`)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "bench/m1/aletheia/agent.ath",
+  "conjunto": "P2",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": []
+  }
+ },
+ {
+  "programa": "bench/m1/aletheia/naive_port.ath",
+  "conjunto": "P2",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0412",
+    "E0412",
+    "E0412",
+    "E0417",
+    "E0412",
+    "E0417",
+    "E0412"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412",
+    "E0417",
+    "E0417"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412",
+    "E0417",
+    "E0417"
+   ]
+  }
+ },
+ {
+  "programa": "bench/replay/2026-11-09-groq-gpt-oss-120b-rev6/rollout-120b.ath",
+  "conjunto": "P2",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/errors/b0110_unbounded_prompt.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "B0110"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "B0110"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/b0207_loop_budget.ath",
+  "conjunto": "P0",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "B0207"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "B0207"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "B0207"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/b0207_wall_budget.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "B0207"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "B0207"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/b0302_overhead_schema.ath",
+  "conjunto": "P0",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "B0302"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "B0302"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "B0302"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0412_implicit_flow.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0412_injection.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0412",
+    "E0412",
+    "E0412",
+    "E0417",
+    "E0412",
+    "E0417",
+    "E0412"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412",
+    "E0417",
+    "E0417"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412",
+    "E0417",
+    "E0417"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0412_untrusted_iteration.ath",
+  "conjunto": "P0",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0415_prompt_injection.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0415"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0415",
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "E0415"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0417_untrusted_postcondition.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0417"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412",
+    "E0417"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412",
+    "E0417"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0450_policy_domain.ath",
+  "conjunto": "P0",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0450"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "E0450"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "E0450"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0451_refinement_literal.ath",
+  "conjunto": "P0",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0451"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "E0451"
+   ]
+  }
+ },
+ {
+  "programa": "examples/errors/e0452_list_bounds.ath",
+  "conjunto": "P0",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": false,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": [
+    "E0452"
+   ]
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "E0452"
+   ]
+  },
+  "fraca": {
+   "compila": false,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": [
+    "E0452"
+   ]
+  }
+ },
+ {
+  "programa": "examples/rc1/treasury.ath",
+  "conjunto": "P2",
+  "handler": "Treasurer.on settle",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`pay` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc10/triage.ath",
+  "conjunto": "P2",
+  "handler": "Triager.on triage",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`comment` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc2/treasury.ath",
+  "conjunto": "P2",
+  "handler": "Treasurer.on settle",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`pay` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc3/treasury.ath",
+  "conjunto": "P2",
+  "handler": "Treasurer.on settle",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`pay` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc4/treasury.ath",
+  "conjunto": "P2",
+  "handler": "Treasurer.on settle",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`pay` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc5/treasury.ath",
+  "conjunto": "P2",
+  "handler": "Treasurer.on settle",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`pay` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "o contrato de `pay` consome concessões (`s.authorizes`, estado entre chamadas)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc6/triage.ath",
+  "conjunto": "P2",
+  "handler": "Triager.on triage",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`comment` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc7/triage.ath",
+  "conjunto": "P2",
+  "handler": "Triager.on triage",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`comment` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc8/triage.ath",
+  "conjunto": "P2",
+  "handler": "Triager.on triage",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`comment` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rc9/triage.ath",
+  "conjunto": "P2",
+  "handler": "Triager.on triage",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`comment` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "a chave de `comment` viaja num parâmetro do corpo (`comment.key`, fora de F₂)",
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/remediate.ath",
+  "conjunto": "P2",
+  "handler": "Remediator.on alert",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": false,
+   "estado": "recusado",
+   "motivo": "ath-flow",
+   "codigos": [
+    "E0412"
+   ]
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": []
+  }
+ },
+ {
+  "programa": "examples/rollout.ath",
+  "conjunto": "P2",
+  "handler": "Rollout.on alert",
+  "antes": {
+   "compila": true,
+   "estado": "não certificado",
+   "motivo": "`page` recebe chave de idempotência (fora de F₁; etapa E2)",
+   "codigos": []
+  },
+  "estrita": {
+   "compila": true,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": []
+  },
+  "fraca": {
+   "compila": true,
+   "estado": "certificado",
+   "motivo": null,
+   "codigos": []
+  }
+ }
+]

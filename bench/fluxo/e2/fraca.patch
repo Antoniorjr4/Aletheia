@@ -1,0 +1,25 @@
+--- a/lean/Aletheia/Flow/Core.lean
++++ b/lean/Aletheia/Flow/Core.lean
+@@ -682,8 +682,8 @@
+     let ls ← labAll Γ as
+     let cs ← compCs P κ td ls
+     let k' := κ ⋓ L.joins ls
+-    if siteOk κ td ls && siteOk k' td ls then
+-      pure ⟨retLab td ls ⋓ L.joins ls, ⟨if h.isSome then k' else L.bot, k'⟩, cs⟩
++    if siteOk κ td ls then
++      pure ⟨retLab td ls ⋓ L.joins ls, ⟨if h.isSome then κ else L.bot, k'⟩, cs⟩
+     else none
+ 
+ end Aletheia.Flow
+--- a/lean/Aletheia/Flow/Why.lean
++++ b/lean/Aletheia/Flow/Why.lean
+@@ -180,8 +180,7 @@
+     let ls ← wlift (labAll Γ as) "argumento sem rótulo"
+     let cs ← compCsW P κ td ls
+     siteW κ td ls ""
+-    siteW (κ ⋓ L.joins ls) td ls "depois de `TimeoutUnknown` (o desfecho depende de todos os argumentos): "
+-    pure ⟨retLab td ls ⋓ L.joins ls, ⟨if h.isSome then κ ⋓ L.joins ls else L.bot, κ ⋓ L.joins ls⟩, cs⟩
++    pure ⟨retLab td ls ⋓ L.joins ls, ⟨if h.isSome then κ else L.bot, κ ⋓ L.joins ls⟩, cs⟩
+ 
+ /-- O programa com todos os canais em `Secret`: as obrigações de confidencialidade ficam
+ triviais e as de integridade, com os mesmos rótulos, não mudam. Se `chk` recusa o programa e
