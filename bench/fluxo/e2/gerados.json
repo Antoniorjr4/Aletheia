@@ -1,0 +1,33 @@
+{
+  "abort_runs": 2364,
+  "certified_runs": 10896,
+  "events": 45751,
+  "fail_runs": 2353,
+  "kinds": {
+    "call echo": 6097,
+    "call hold": 5364,
+    "call ko": 2127,
+    "call kpay": 6273,
+    "call kpub": 5448,
+    "call kq": 3093,
+    "call krefund": 262,
+    "call kwipe": 1561,
+    "call okp": 1038,
+    "call pay2": 2891,
+    "call pub": 3295,
+    "call release": 1150,
+    "dec acc": 1347,
+    "dec err": 260,
+    "dec exh": 887,
+    "query kq": 2258,
+    "transfer ko": 1052,
+    "transfer kpay": 404,
+    "transfer kpub": 436,
+    "transfer kq": 385,
+    "transfer kwipe": 123
+  },
+  "not_compiled": 72,
+  "outside": 0,
+  "programs": 1500,
+  "runs": 11424
+}

@@ -15,6 +15,7 @@ Requer `lake` no PATH. Nada aqui chama modelo, rede ou API paga.
 import argparse
 import json
 import os
+import re
 import signal
 import subprocess
 
@@ -187,7 +188,10 @@ def main() -> int:
                 why = next((l.strip() for l in lines if "panicked" in l or "overflow" in l), "")
                 started = [l for l in lines if l.startswith("caso hostil/")]
                 why = (started[-1].strip() + ": " if started else "") + why
-            caught = t.returncode != 0 and f"hostil/{case}" in why
+            # o nome do caso inteiro ("hostil/opaco" não casa com "hostil/opaco_depois_da_saga");
+            # um caso terminado em "_" nomeia uma família ("ack_", "await_") e casa como prefixo
+            fim = "" if case.endswith("_") else "(?![A-Za-z0-9_])"
+            caught = t.returncode != 0 and re.search(rf"hostil/{re.escape(case)}{fim}", why) is not None
             out.append({"mutacao": name, "arquivo": rel, "caso": case, "teste": test, "detectada": caught,
                         "primeira_falha": why[:300]})
             print(("✓ detectada  " if caught else "✗ NÃO detectada  ") + name + "  ·  " + why[:120])

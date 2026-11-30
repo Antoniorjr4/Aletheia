@@ -108,9 +108,9 @@ where
       | _ => none
     else none
 
-/-- O primeiro argumento que não é a capacidade. -/
+/-- O primeiro argumento que não é a capacidade nem a chave. -/
 def arg1 (vs : List V) : String :=
-  match vs.filterMap str? |>.filter (· ≠ "%cap") with
+  match vs.filterMap str? |>.filter (fun s => s ≠ "%cap" && s ≠ "%key") with
   | x :: _ => x
   | [] => ""
 
@@ -127,7 +127,26 @@ def tool (t : String) (vs : List V) : Option V :=
   | "okp" => some (.bool true)
   | "okq" => some (.bool false)
   | "hold2" => some (.str ("h" ++ short))
+  -- E2c: as ferramentas com chave do mundo "e2"; o compensador `krefund` falha com `rf`
+  | "kpay" | "kq" | "ko" => if contains x "zz" then none else some (.str ("p" ++ short))
+  | "krefund" => if contains x "rf" then none else some .unit
   | _ => some .unit
+
+/-- **E2c.** O mundo "e2": a chamada com chave termina em `TimeoutUnknown` se o primeiro argumento
+contém `to`. A `k`-ésima tentativa da reconciliação: "não aplicada" com `tna`; desconhecida sempre
+com `tex`, e na primeira tentativa com `t2`; senão aplicada, com `r` e os 12 primeiros caracteres
+(`()` nas ferramentas que devolvem `Unit`). Igual em `crates/athc/tests/ciclo2_e2c.rs` e
+`bench/fluxo/e2/mundo.py`. -/
+def unk (t : String) (vs : List V) : Bool :=
+  (t == "kpay" || t == "kq" || t == "ko" || t == "kwipe" || t == "kpub") && contains (arg1 vs) "to"
+
+def st (t : String) (vs : List V) (k : Nat) : St :=
+  let x := arg1 vs
+  if contains x "tna" then .notapp (.str "falha")
+  else if contains x "tex" then .unknown
+  else if contains x "t2" && k == 1 then .unknown
+  else if t == "kwipe" || t == "kpub" then .done .unit
+  else .done (.str ("r" ++ x.take 12))
 
 /-- O sítio de um rascunho: o nome do campo em `modelo|tipo|campos@posição`. -/
 def site (m : String) : String :=
@@ -208,10 +227,9 @@ def orc (salt : String) (sites : List (String × Ex)) : Orc where
   polls := fun s => match sites.lookup s with
     | some c => evals (within s) (condLat c) - 1
     | none => 0
-  -- E2: o mundo "e4" não tem chamada com chave; o mundo da correspondência da E2 (E2c) fica por
-  -- definir junto com os hosts de teste do ARX e do Python
-  unk := fun _ _ => false
-  st := fun _ _ _ => .unknown
+  -- E2c: o mundo "e2" (chamadas com chave), que estende o "e4"
+  unk := unk
+  st := st
 
 partial def vjson : V → Json
   | .unit => Json.null
@@ -222,7 +240,8 @@ partial def vjson : V → Json
   | .rcd t fs => Json.mkObj [("tag", Json.str t), ("fields", Json.mkObj (fs.map fun (k, v) => (k, vjson v)))]
   | .draft m _ => Json.mkObj [("draft", Json.str m)]
 
-def nocap (vs : List V) : List V := vs.filter fun v => match v with | .str "%cap" => false | _ => true
+def nocap (vs : List V) : List V :=
+  vs.filter fun v => match v with | .str "%cap" => false | .str "%key" => false | _ => true
 
 def evJson : Ev → Json
   | .call t args => Json.mkObj [("call", Json.str t), ("args", Json.arr ((nocap args).map vjson).toArray)]

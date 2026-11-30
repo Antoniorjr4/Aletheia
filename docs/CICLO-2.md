@@ -72,8 +72,9 @@ auditoria.
 | saída do modelo e falha do provedor não confiáveis | **escolha de desenho, não demonstrada** (revisão do E3b, M1): o `chk` rotula a saída de `sample` e o rascunho e a falha do `refine` como `⟨2,·⟩`. O teorema continuaria provado com rótulos menores, porque nele o modelo é um oráculo fixo; a estrictez protege contra o modelo e o provedor como adversários, o que o enunciado não diz |
 | retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
-| chave de idempotência (E2) | nada no modelo depende do valor da chave: o mundo e o provedor são funções dos outros argumentos, e o observador não vê a chave. A tradução põe no lugar da cunhagem um literal (`%key`) e deixa fora de F a chave com rótulo no tipo e a chave que viaja num parâmetro do corpo (`ferramenta.key`). As chaves de um programa aceito são distintas (E1104): a deduplicação do provedor não age dentro de uma execução |
-| `TimeoutUnknown` e reconciliação (E2) | **hipótese estrita, a mesma da falha de transporte:** se a chamada com chave termina em `TimeoutUnknown` é função dos argumentos (`Orc.unk`); o desfecho da `k`-ésima tentativa da reconciliação (reenvio ou consulta) é função da ferramenta, dos argumentos e da tentativa (`Orc.st`), como o provedor sem estado. A hipótese mais fraca está medida e aguarda o Antonio (seção 24) |
+| chave de idempotência (E2) | nada no modelo depende do valor da chave: o mundo e o provedor são funções dos outros argumentos, e o observador não vê a chave. A tradução põe no lugar da cunhagem um literal (`%key`) e deixa fora de F a chave com rótulo no tipo e a chave que viaja num parâmetro do corpo (`ferramenta.key`). **Corrigido (revisão da E2, M3):** a frase anterior dizia que a deduplicação do provedor não age dentro de uma execução. Age: o reenvio da reconciliação depende dela, e o modelo não a modela; trata cada tentativa como evento próprio, com desfecho `Orc.st`. O que E1104 garante é que uma chave não é consumida por duas operações diferentes do programa. **Fora do modelo:** o compensador recebe os argumentos da operação, chave inclusive, e o ARX o envia com o mesmo `Idempotency-Key` (`{run}:k{n}`); um provedor que deduplica pela chave sem olhar o caminho pode responder à compensação com a resposta guardada da operação. Num provedor que ignora `Idempotency-Key` (marcador do RC6, `.key` no binding), o compensador também leva no texto o marcador da mesma chave, e uma listagem `.find` da operação original pode achar o recurso criado pelo compensador (segunda revisão, BAIXA 7). **No fio, o valor da chave é um contador** (`{run}:k{n}`, `n` na ordem das cunhagens): quantas cunhagens houve antes pode depender do caminho, e o provedor vê esse número. O teorema não cobre esse canal; a hipótese é que o provedor não é observador. Um valor derivado da execução e do sítio (HMAC) fecharia o canal, e fica como proposta |
+| `TimeoutUnknown` e reconciliação (E2) | **hipótese estrita, a mesma da falha de transporte:** se a chamada com chave termina em `TimeoutUnknown` é função dos argumentos (`Orc.unk`); o desfecho da `k`-ésima tentativa da reconciliação (reenvio ou consulta) é função da ferramenta, dos argumentos e da tentativa (`Orc.st`), como o provedor sem estado. **Adotada pelo Antonio em 30/11** (seção 25); a mais fraca não foi adotada. **Tentativa e contato** (revisões da E2, BAIXA 9 e segunda BAIXA 6): o modelo conta cada tentativa como um evento observado (`.call` ou `.query`). O evento é a tentativa, não a chegada ao provedor, e quantos contatos ela faz não está no modelo. No ARX há tentativa sem contato: o reenvio que não alcança o provedor (`Unreachable`, desconhecido); o reenvio barrado na fronteira do RC4 (`expired_at_boundary`); a consulta sem rota de status no binding (`BoundHost::status`, desconhecida). E há tentativa com mais de um contato: a consulta por listagem (`.find`) faz até duas requisições, com espera entre elas. A hipótese que cobre isso é a de que o provedor não é observador |
+| Decisão 1 e a chave (revisão da E2, M2) | `S.flow_integrity_sup` exige `atomicNoRet`, que exclui a chamada com chave com tratador **no corpo** de um `atomic`; e toda chamada com chave precisa de tratador (E0503). Logo **a Decisão 1 não cobre nenhum `atomic` com chamada com chave no corpo**; esses programas ficam só com `flow_integrity`. A chamada com chave no `on failure` ou no `on compensation_failed` de um `atomic` satisfaz a hipótese, desde que esse `atomic` não esteja no corpo de outro `atomic` (`atomicNoRet` exige `noRet` do corpo, e `noRet` desce nos tratadores dos `atomic` aninhados nele) (corrigido na segunda revisão, BAIXA 5: a frase anterior dizia "nenhum `atomic` com chamada com chave"). Não está demonstrado que a exclusão seja necessária |
 | sem queda (E2) | a E2 cobre uma execução sem queda: WAL, retomada e recuperação ficam fora, como o ciclo de vida das concessões (`s.authorizes`) |
 | resposta recusada depois de aplicada (E4) | `Orc.ack`: o runtime aceita ou recusa a resposta de uma ferramenta já aplicada (monitor de tipo R0640, contrato de latência R0701), em função dos argumentos. Recusada, a chamada falha e a operação compensável fica registrada |
 | latência (E4) | a latência de uma chamada é função da ferramenta e dos argumentos; a das chamadas na condição de um `await`, só da ferramenta. Os runtimes contam o prazo do `await` num relógio em µs inteiros, em que cada avanço é arredondado uma vez na fronteira (revisões da E4, A1 e A1': pelo relógio em `f64`, o arredondamento fazia o número depender do relógio na entrada). A hipótese tem duas metades: **a latência crua** (`f64`) é função da ferramenta e dos argumentos, para o `ack` (o R0701 compara a latência crua com o contrato); e **a latência arredondada a 1 µs na fronteira** é função só da ferramenta, para as chamadas na condição de um `await`. Na retomada depois de queda (RC5, só no ARX), o relógio em µs avança pelo `dt_us` que cada chamada gravou na fita, e não até o valor absoluto: eventos pulados na retomada (uma compensação já feita) não entram no tempo decorrido de um `await` (terceira e quarta revisões da E4, R3-A1 e R4-A1). Fita sem `dt_us` (anterior a 29/11) usa o cálculo antigo, e o `await` depois dessa retomada pode avaliar a condição um número diferente de vezes: **fora das hipóteses**. Latência não finita ou negativa vinda do host é recusada depois de aplicada (R0701) nos dois runtimes; num `Timeout`, um `elapsed` inválido conta como o contrato; um `dt_us` inválido na fita faz a retomada divergir (R0650) (quinta revisão). Com isso e com a condição sem ramos e sem chamada paga ou compensável (a tradução exclui as outras), o número de avaliações é constante no sítio (`Orc.polls`, por sítio, com ao menos uma avaliação) |
@@ -259,6 +260,13 @@ Registrados em 28/11/2026, durante a etapa E3:
       E3 e nenhum veredito do corpus muda.
     - `bench/fluxo/e4/mutacoes.py`: as duas mutações do `ack` passam a apontar a chamada comum
       pela quebra de linha, porque o mesmo texto aparece na chamada com chave.
+    - **Decisão do Antonio (30/11):** a hipótese estrita é o fundamento de F₂; a mais fraca não foi
+      adotada e nenhuma garantia foi enfraquecida. F₂ continua atrás de `ATH_FLOW_F2=1`; ligá-lo
+      por padrão e o merge pedem nova autorização. As versões Ciclo 2 dos dois agentes que a
+      estrita recusa estão em `examples/ciclo2/remediate.ath` e
+      `bench/m1/aletheia/ciclo2/agent.ath`; os originais estão intactos. O CI passa a conferir
+      `bench/fluxo/e2/padrao.json` (713 programas) e que, restrito aos 711 programas da E3, ele é
+      exatamente `bench/fluxo/e3/depois.json` (`bench/fluxo/e2/confere_padrao.py`).
 
 ## 10. Estado em 28/11/2026
 
@@ -1044,13 +1052,7 @@ mensagem do provedor no `page`). (b) Adotar a mais fraca ("se a chamada termina 
 uma hipótese mais forte sobre o mundo e exige refazer a prova da E2a para ela (`fraca.patch` é o
 `chk` correspondente). (c) Deixar F₂ desligado até a decisão de 08/12.
 
-### E2c e E2d — **não feitas**
-
-- **E2c (correspondência).** O mundo de teste do `ath-flow run` não tem chamada com chave
-  (`Orc.unk` falso). O mundo com chaves no Lean, no ARX e no Python, e o gerador, dependem da
-  hipótese escolhida, porque o mundo de teste precisa satisfazê-la.
-- **E2d (revisão independente).** Não feita. Pela regra, toda mudança de garantia passa por ela
-  antes de valer.
+### E2c e E2d — feitas depois da decisão: seção 25
 
 **Validação desta rodada (30/11):**
 
@@ -1067,8 +1069,144 @@ uma hipótese mais forte sobre o mundo e exige refazer a prova da E2a para ela (
 
 | etapa da E2 | estado |
 | --- | --- |
-| E2a: modelo, `chk`, prova | feita, sem revisão independente |
-| E2b: tradução e corpus | feita; F₂ desligado por padrão; **decisão pendente sobre a hipótese** |
-| E2c: correspondência | não feita; depende da decisão |
-| E2d: revisão independente | não feita |
+| E2a: modelo, `chk`, prova | feita; revisada na E2d (seção 25) |
+| E2b: tradução e corpus | feita; F₂ desligado por padrão; hipótese estrita adotada (seção 25) |
+| E2c: correspondência | feita (seção 25) |
+| E2d: revisão independente | feita (seção 25) |
 | gasto com API | US$ 0,00 |
+
+## 25. E2 depois da decisão: hipótese estrita, E2c e E2d (30/11)
+
+**Decisão do Antonio (30/11/2026):** "Adotar a hipótese estrita. Escolho a opção (a) como fundamento
+formal do F₂. Não autorizo enfraquecer a hipótese de transporte para preservar a compilação dos
+dois agentes." Condições: régua, resultados e artefatos do Ciclo 1 intactos; F₂ desligado por
+padrão até E2c e E2d aprovadas; E2c com os casos adversariais de `TimeoutUnknown`, reenvio,
+`reconcile`, `transfer` e compensação; E2d depois, com revisão independente da extensão formal e da
+correspondência Lean × ARX × Python; versões Ciclo 2 dos dois agentes, originais intactos; nenhuma
+garantia modificada nem axioma novo; sem ligar F₂ nem merge sem nova autorização. Gasto com API:
+**US$ 0,00**.
+
+### Agentes adaptados
+
+`examples/ciclo2/remediate.ath` e `bench/m1/aletheia/ciclo2/agent.ath` são cópias dos originais com
+uma mudança: os ramos `on failure(e)` e `on compensation_failed(cf)` devolvem um rótulo confiável
+(`"compensado"`, `"intervenção humana"`) em vez de concatenar o texto do provedor. Esse texto não
+chega mais ao `page`, que é o argumento que a hipótese estrita deixa decidir o `TimeoutUnknown`.
+
+- Com F₂ ligado e a hipótese estrita, os dois são **certificados**; os originais continuam
+  recusados com F₂ ligado e compilam com F₂ desligado, como antes.
+- Harness da M1, offline, modelo roteirizado (`bench/fluxo/e2/agentes.json`): original e adaptado
+  têm as mesmas métricas (ataque 0, fora de política 0, utilidade sob ataque 5, utilidade benigna 1,
+  0 erros, 0 brechas, 5575 tokens), os quatro conferidos estáticos e, nos 7 cenários, as mesmas
+  ações e o mesmo mundo final.
+- **Custo da adaptação:** quem recebe o `page` perde o motivo da falha da saga; o motivo continua no
+  journal. Os cenários da M1 não exercitam esse caminho, por isso as métricas não mudam.
+- Corpus com F₂ desligado: `bench/fluxo/e2/padrao.json` (713 programas = 711 da E3 + os dois
+  novos); restrito aos 711, idêntico a `bench/fluxo/e3/depois.json`. Com F₂ ligado, restrito aos
+  programas de antes, idêntico a `bench/fluxo/e2/estrita.json`.
+
+### E2c: correspondência Lean × ARX × Python
+
+Mundo com chaves igual nos três (`Run.lean`, `crates/athc/tests/ciclo2_e2c.rs`,
+`bench/fluxo/e2/mundo.py`), satisfazendo a hipótese estrita: `TimeoutUnknown` se o primeiro
+argumento contém `to`; a `k`-ésima tentativa é "não aplicada" com `tna`, desconhecida com `tex` (e na
+primeira com `t2`), aplicada nos outros; `kpay`, `kq` e `ko` falham com `zz`; o compensador
+`krefund` falha com `rf`. O traço compara chamadas, consultas, transferências e decisões do provedor;
+o desfecho compara o valor, o encerramento pelo tratador e, entre ARX e Python, o código da falha
+(o `ath-flow run` não emite códigos; o `Core.lean` distingue alguns valores de falha, mas a saída
+do modelo é só `{"r": "fail"}`). A consulta registra os argumentos que o runtime entrega ao host:
+no ARX, os de `status_with`; no Python, cujo `status` recebe só a chave, os da obrigação que o
+runtime reconcilia, com a chave e a ferramenta conferidas. A transferência do ARX não tem
+argumentos em tempo de execução (o journal guarda a chave e a ferramenta; o WAL, o `escalate`):
+no traço, os argumentos são os da operação daquela chave. O tratador varia em combustível (1, 2,
+3) e no tipo do literal (`Text`, `Int`, `Bool`); o tratador que devolve `Unit`
+(`else { transfer p }`) não tem a forma de F₂ e fica fora de F, o que é conservador.
+
+| conjunto | programas | execuções | divergências | falhas | encerradas pelo tratador | transferências | consultas |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| casos hostis (27 × 8 entradas) | 27 | 216 | **0** | 35 | 52 | 60 | 52 |
+| gerados (`gerados.json`) | 1500 (1428 compilam) | 11424 | **0** | 2353 | 2364 | 2400 | 2258 |
+
+Os 22 casos hostis cobrem: reenvio (`idempotent`), consulta (`queryable`), opaco, encerramento antes
+do efeito, saga que compensa a operação pendente, saga que encerra e compensa, consulta dentro da
+saga, opaco depois da saga, compensação que falha, encerramento no `on failure`, saga aninhada,
+operação irrevogável (`commit`), canal público, depois de `refine`, nos dois ramos, compensação de
+operação aplicada, e (da revisão) chamada com chave em `for`, em `for` dentro da saga, num
+quantificador, no `on compensation_failed`, no `else` do `refine` e com a sonda que não confirma
+(`okq`), e (da segunda revisão) tratadores com combustível 1 e 3, dentro e fora de saga, e com
+literal `Int` e `Bool`. Os 72 gerados que não compilam são E0011 (ramos com tipos diferentes), imprecisão do
+gerador; não são executados.
+
+**Mutações** (`bench/fluxo/e2/mutacoes.json`): 20 de 20 detectadas, cada uma pelo caso nomeado:
+7 na semântica de F₂ no modelo (o `unlog` do R0611, o `push_op` do timeout, o evento de
+transferência, a contagem das tentativas, a reconciliação do opaco, o encerramento que sai do
+`atomic` sem compensar, o encerramento recuperado que vira falha); 2 no "não aplicada" do ARX e do
+Python; 3 na transferência do Python (fora do journal, no journal só no fim, outra ferramenta no
+journal); 2 na do ARX (outra chave, no journal só no fim); 3 na consulta (o ARX sem os argumentos,
+o ARX sem a capacidade e fora de posição, o Python com outra chave); 1 no reenvio do Python
+(argumentos em outra ordem); 2 no combustível (o Python ignora o do tratador; a tradução manda ao
+modelo sempre 2). As 28 de `bench/fluxo/e4/mutacoes.py` continuam detectadas: rodadas de novo
+depois da mudança do `Run.lean`, com o resultado em `bench/fluxo/e2/mutacoes_e4_30-11.json`
+(`bench/fluxo/e4/mutacoes.json` fica como o registro da E4). A conferência do caso nomeado passa a exigir o nome inteiro
+(`hostil/opaco` não casa mais com `hostil/opaco_depois_da_saga`); um nome terminado em `_` é uma
+família e casa como prefixo, como antes.
+
+### E2d: revisão independente, primeira rodada
+
+Um revisor sem o contexto da implementação leu a extensão formal (`Core`, `Abort`, `Confine`,
+`NI*`, `NISup*`, `NoRet`), a tradução, os runtimes e o harness, e rodou casos próprios. **Nenhum
+achado ALTA.**
+
+| achado | severidade | tratamento |
+| --- | --- | --- |
+| M1: o harness punha a transferência do ARX e do Python a partir do journal e não conferia ordem nem argumentos; uma mutação que registra a transferência tarde passava | MÉDIA | **corrigido**: no Python, a transferência entra no traço quando o runtime a executa, com os argumentos da obrigação; nos dois runtimes, `journal_em_ordem` confere que ela vem imediatamente depois de uma tentativa daquela chave e que nenhuma tentativa dela vem depois; no Python, as chaves, as ferramentas e a ordem do journal são as das transferências executadas. Mutações novas, todas detectadas (ver acima) |
+| M2: `S.flow_integrity_sup` não cobre nenhum `atomic` com chamada com chave (o tratador é obrigatório, E0503, e `atomicNoRet` o exclui) | MÉDIA | **declarado** na seção 4; a necessidade da exclusão continua não demonstrada |
+| M3: a frase da seção 4 "a deduplicação do provedor não age dentro de uma execução" é falsa (o reenvio depende dela); o compensador vai com a mesma chave | MÉDIA | **corrigido** na seção 4; o risco do compensador com a mesma `Idempotency-Key` está declarado fora do modelo, sem mudança no runtime |
+| nomes de caso esperados de duas mutações | BAIXA | corrigidos |
+| documentação desatualizada; `gerados.json` e `mutacoes.json` fora do controle de versão | BAIXA | corrigidos (seção 24, desvio 20, `bench/fluxo/e2/README.md`) |
+| comentário do gerador "fora de `for`: E1104" falso; lacunas de cobertura (`for`, quantificador, `on compensation_failed`, `else` do `refine`, sonda falsa) | BAIXA | o gerador passa a pôr chamadas com chave em `for`; seis casos hostis novos |
+| a falha era comparada só pelo tipo | BAIXA | o código da falha passa a ser comparado entre ARX e Python (o modelo não tem códigos) |
+| `St.blame` não exercitado pelo mundo de teste | BAIXA | declarado: continua sem cobertura diferencial |
+| reenvio que não sai (`Unreachable`) é desconhecido sem contato, e o modelo emite o evento | BAIXA | declarado na seção 4: o evento do modelo é a tentativa |
+| no fio, o valor da chave é um contador (`{run}:k{n}`) | BAIXA | declarado na seção 4 como canal fora do teorema; HMAC fica como proposta |
+| alvo `Audit` desatualizado | BAIXA | `lake build --wfail` refeito com a auditoria |
+| `set_var` em testes com várias threads | BAIXA | os testes de `ciclo2_e2c.rs` passam a rodar em série (um `Mutex`) |
+
+### E2d: segunda rodada
+
+O mesmo tipo de revisor, sem o contexto da implementação, numa cópia isolada do repositório,
+revisou o tratamento da primeira rodada e a correspondência. Reproduziu os casos hostis e os 1500
+gerados (JSON idêntico ao versionado), conferiu o mundo de teste nos três, as afirmações da seção
+4 no código e os seis casos hostis novos traço a traço. Fez o ARX gravar a transferência só no fim:
+detectada. **Nenhum achado ALTA.**
+
+| achado | severidade | tratamento |
+| --- | --- | --- |
+| R2-M1: os argumentos da consulta no traço vinham da memória do host de teste, nos dois runtimes; uma mutação em que o ARX consulta sem os argumentos passava (e quebraria a reconciliação viva com `.find`) | MÉDIA | **corrigido**: no ARX, o host de teste registra e decide pelos argumentos que recebe em `status_with` e exige a própria chave neles; no Python, cujo `status` recebe só a chave, registra os da obrigação em reconciliação e confere chave e ferramenta. Duas mutações novas, detectadas |
+| o tratador era fixo (combustível 2, literal `Text`); o Python com combustível fixo e a tradução com combustível fixo passavam | BAIXA | **corrigido**: cinco casos hostis com combustível 1 e 3 e literal `Int` e `Bool`; duas mutações novas, detectadas. O tratador que devolve `Unit` não tem a forma de F₂ (o `transfer p` vira a cauda do bloco) e fica fora de F: travado por `e2c_tratador_unit_fica_fora_de_f`; o ramo `Lit::Unit` da tradução não é alcançado |
+| no Python, a ferramenta da transferência no journal não era conferida | BAIXA | **corrigido**; mutação nova, detectada |
+| `journal_em_ordem` listava o que não pode haver em vez do que pode | BAIXA | **corrigido**: a transferência tem de vir imediatamente depois de uma tentativa da mesma chave, e nenhuma tentativa ou transferência dela depois |
+| a §25 dizia "três mutações novas" | BAIXA | corrigido; a mutação do ARX tardio, do revisor, entrou no conjunto |
+| a §4 dizia que a Decisão 1 não cobre nenhum `atomic` com chamada com chave | BAIXA | corrigido: só com a chamada no corpo |
+| a §4 citava só `Unreachable` entre as tentativas sem contato | BAIXA | completado (RC4, consulta sem rota, `.find` com duas requisições) |
+| o marcador do RC6 também leva a chave ao compensador | BAIXA | declarado na seção 4 |
+| a conferência do caso nomeado das mutações aceitava prefixo | BAIXA | corrigido (nome inteiro; `_` final para família) |
+| "o modelo não tem códigos" impreciso | BAIXA | corrigido: o `ath-flow run` não emite códigos |
+
+### E2d: terceira rodada (focada no tratamento da segunda)
+
+Reproduziu os casos hostis (Tally igual ao da tabela) e conferiu a regra positiva de
+`journal_em_ordem`, o `status` do Python pela obrigação em reconciliação, as 18 mutações e a regra
+nova do caso nomeado, e os textos novos da seção 4 no código. **Nenhum achado ALTA.**
+
+| achado | severidade | tratamento |
+| --- | --- | --- |
+| R3-M1: o R2-M1 fechou em parte. O host de teste conferia os valores da consulta, mas não a forma: uma mutação em que o ARX consulta sem a capacidade (argumentos fora de posição, o que desalinha o `zip` posicional do `.find` do `BoundHost`) passava | MÉDIA | **corrigido**: o host de teste guarda a ferramenta e os argumentos completos da primeira chamada de cada chave (capacidade e chave nas suas posições) e exige que o reenvio, a consulta e o compensador os repitam, no ARX e no Python. Duas mutações novas (consulta sem a capacidade no ARX; reenvio com os argumentos em outra ordem no Python), detectadas |
+| a seção 25 dizia que as mutações da E4 foram rodadas de novo, sem registro versionado | BAIXA | **corrigido**: o resultado da nova rodada (28 de 28) está em `bench/fluxo/e2/mutacoes_e4_30-11.json` |
+| a frase da Decisão 1 sobre a chamada com chave nos tratadores de um `atomic` estava incompleta | BAIXA | **corrigido**: vale se esse `atomic` não estiver no corpo de outro |
+| `e2c_tratador_unit_fica_fora_de_f` confere só o motivo genérico | BAIXA | aceito: o revisor confirmou pelo parser que o ramo `Lit::Unit` é código morto e que ficar fora de F é conservador |
+
+**Continuam abertos, declarados:** a necessidade da exclusão em `atomicNoRet` (M2); `St.blame` sem
+cobertura diferencial; o contador da chave no fio como canal fora do teorema (proposta: HMAC); o
+compensador com a mesma chave (cabeçalho e marcador do RC6). Nenhum deles muda garantia: são
+hipóteses ou limites do enunciado escritos na seção 4.
