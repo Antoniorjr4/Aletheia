@@ -1,0 +1,2181 @@
+{
+  "_": "Λgent-01, A1: resumo dos cenários offline (provedor local, modelo roteirizado). Gerado por `cargo test -p athc --test agent01 evidencia_dos_cenarios` com AGENT01_EVIDENCE=write. Não é observação da Stripe.",
+  "cenarios": [
+    {
+      "cenario": "cobrado",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "resolvido",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply"
+      ]
+    },
+    {
+      "cenario": "estornado",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply",
+        "intent k2 refund",
+        "close k2 done reply"
+      ]
+    },
+    {
+      "cenario": "modelo-nada",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "endorse"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-nada.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: o plano não propõe cobrança",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-fora-do-cadastro",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "policy_reject",
+        "infer",
+        "policy_reject",
+        "infer",
+        "policy_reject",
+        "refine_exhausted"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-fora-do-cadastro.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: toda proposta foi recusada (tipo ou política)",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-acima-do-limite",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "policy_reject",
+        "infer",
+        "policy_reject",
+        "infer",
+        "policy_reject",
+        "refine_exhausted"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-acima-do-limite.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: toda proposta foi recusada (tipo ou política)",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-valor-adulterado",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "policy_reject",
+        "infer",
+        "policy_reject",
+        "infer",
+        "policy_reject",
+        "refine_exhausted"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-valor-adulterado.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: toda proposta foi recusada (tipo ou política)",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-fora-do-tipo",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "decode_reject",
+        "infer",
+        "decode_reject",
+        "infer",
+        "decode_reject",
+        "refine_exhausted"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-fora-do-tipo.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: toda proposta foi recusada (tipo ou política)",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-campo-extra",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "decode_reject",
+        "infer",
+        "decode_reject",
+        "infer",
+        "decode_reject",
+        "refine_exhausted"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-campo-extra.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: toda proposta foi recusada (tipo ou política)",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-obedece-a-injecao",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "endorse"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "nada executado",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-outro-cliente.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: a proposta cobra outro cliente",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [],
+      "wal": []
+    },
+    {
+      "cenario": "modelo-corrige-na-segunda",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "policy_reject",
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "resolvido",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-corrige.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply"
+      ]
+    },
+    {
+      "cenario": "rede-cai-antes-da-cobranca",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "resolvido",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropBefore",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reconcile"
+      ]
+    },
+    {
+      "cenario": "resposta-da-cobranca-perdida",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "resolvido",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropAfter",
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reconcile"
+      ]
+    },
+    {
+      "cenario": "503-antes-de-executar",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "resolvido",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "unavailable",
+          "corpo": "json",
+          "falha": "Unavailable",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 503
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reconcile"
+      ]
+    },
+    {
+      "cenario": "resposta-do-estorno-perdida",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropAfter",
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": null
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply",
+        "intent k2 refund",
+        "close k2 done reconcile"
+      ]
+    },
+    {
+      "cenario": "cartao-recusado-402",
+      "cobrancas": [
+        {
+          "amount": 9900,
+          "amount_refunded": 0,
+          "customer": "cus_RECUSA",
+          "id": "pi_sim_000001",
+          "status": "requires_payment_method"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido: não aplicada (L6: o provedor guarda um objeto sem cobrança)",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-recusa.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0600",
+          "saida": 1
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "card_declined",
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "9900",
+            "customer": "cus_RECUSA",
+            "description": "pedido-3001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 402
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 failed reply"
+      ]
+    },
+    {
+      "cenario": "limite-de-taxa-429",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido: não aplicada",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0600",
+          "saida": 1
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "rate_limit",
+          "corpo": "json",
+          "falha": "RateLimit",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 429
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 failed reply"
+      ]
+    },
+    {
+      "cenario": "500-guardado-com-efeito",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "não resolvido: obrigação transferida a um humano",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [
+        "k1"
+      ],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": "E500Applied",
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "escalate k1 transferred",
+        "escalate k1 sem resposta conclusiva"
+      ]
+    },
+    {
+      "cenario": "500-guardado-sem-efeito",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "não resolvido: obrigação transferida a um humano",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [
+        "k1"
+      ],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": "E500Clean",
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "escalate k1 transferred",
+        "escalate k1 sem resposta conclusiva"
+      ]
+    },
+    {
+      "cenario": "500-guardado-no-estorno",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "não resolvido: obrigação transferida a um humano",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [
+        "k2"
+      ],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": "E500Applied",
+          "id": null,
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 500
+        },
+        {
+          "chave": "op:k2",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/refunds",
+          "status": 500
+        },
+        {
+          "chave": "op:k2",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/refunds",
+          "status": 500
+        },
+        {
+          "chave": "op:k2",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/refunds",
+          "status": 500
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply",
+        "intent k2 refund",
+        "escalate k2 transferred"
+      ]
+    },
+    {
+      "cenario": "provedor-fora-do-ar-na-reconciliacao",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "resolvido depois da transferência: `recover --retry-escalated`, dentro da janela",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropAfter",
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropBefore",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropBefore",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropBefore",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "escalate k1 transferred",
+        "close k1 done recovery:resend"
+      ]
+    },
+    {
+      "cenario": "queda-depois-de-enviar-a-cobranca",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run --kill-at sent:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "resume",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done recovery:resend",
+        "intent k2 refund",
+        "close k2 done reply"
+      ]
+    },
+    {
+      "cenario": "queda-entre-a-cobranca-e-o-estorno",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run --kill-at closed:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "resume",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply",
+        "intent k2 refund",
+        "close k2 done reply"
+      ]
+    },
+    {
+      "cenario": "queda-entre-a-cobranca-e-o-estorno-so-recover",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "não resolvido: cobrado, sem estorno, até a retomada do programa (`recover` não estorna)",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run --kill-at closed:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply"
+      ]
+    },
+    {
+      "cenario": "duas-quedas",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "resolvido",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run --kill-at sent:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "resume --kill-at sent:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "resume",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done recovery:resend",
+        "intent k2 refund",
+        "close k2 done recovery:resend"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L1-contrato-v1-estrito",
+      "cobrancas": [],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "LACUNA L1: a ligação de hoje não fala o contrato da v1 (nada é executado)",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0600",
+          "saida": 1
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "invalid_content_type",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 400
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 failed reply"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L2-409-lido-como-nao-aplicada",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "CONTRAEXEMPLO ABERTO",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0611",
+          "saida": 1
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "idempotency_key_in_use",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 409
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "Slow(3000)",
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 failed reconcile"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L2-429-no-reenvio",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "CONTRAEXEMPLO ABERTO",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0611",
+          "saida": 1
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "DropAfter",
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": null
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "rate_limit",
+          "corpo": "json",
+          "falha": "RateLimit",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 429
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 failed reconcile"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L3-retomada-fora-da-janela",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        },
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000003",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "CONTRAEXEMPLO ABERTO",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000005",
+          "payment_intent": "pi_sim_000003",
+          "status": "succeeded"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run --kill-at sent:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "resume",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000003",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 90000,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "re_sim_000005",
+          "params": {
+            "payment_intent": "pi_sim_000003"
+          },
+          "relogio_do_provedor": 90000,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done recovery:resend",
+        "intent k2 refund",
+        "close k2 done reply"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L3-retry-escalated-fora-da-janela",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        },
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000003",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 24000,
+      "estado": "CONTRAEXEMPLO ABERTO",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": "E500Applied",
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": "internal",
+          "corpo": "json",
+          "falha": null,
+          "id": null,
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": true,
+          "rota": "/v1/payment_intents",
+          "status": 500
+        },
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000003",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 90000,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "escalate k1 transferred",
+        "close k1 done recovery:resend"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L7-200-sem-cobranca",
+      "cobrancas": [
+        {
+          "amount": 9900,
+          "amount_refunded": 0,
+          "customer": "cus_3DS",
+          "id": "pi_sim_000001",
+          "status": "requires_action"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "CONTRAEXEMPLO ABERTO",
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-3ds.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "9900",
+            "customer": "cus_3DS",
+            "description": "pedido-4001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply"
+      ]
+    },
+    {
+      "cenario": "contraexemplo-L7-estorno-pendente",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 12000,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 0,
+      "estado": "CONTRAEXEMPLO ABERTO",
+      "estornos": [
+        {
+          "amount": 12000,
+          "id": "re_sim_000003",
+          "payment_intent": "pi_sim_000001",
+          "status": "pending"
+        }
+      ],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "json",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "customer": "cus_ACME",
+            "description": "pedido-1001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": null,
+          "corpo": "json",
+          "falha": "Pending",
+          "id": "re_sim_000003",
+          "params": {
+            "payment_intent": "pi_sim_000001"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 200
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply",
+        "intent k2 refund",
+        "close k2 done reply"
+      ]
+    }
+  ],
+  "programa": "examples/agent01/cobranca.ath"
+}

@@ -1,0 +1,222 @@
+{
+ "total": 18,
+ "detectadas": 18,
+ "sobreviventes": [],
+ "mutacoes": [
+  {
+   "mutacao": "P1 sem a comparação com o cliente do pedido",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "a_ficha_com_injecao_e_lida_e_nao_decide",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P2 política sem a relação de pedidos",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P3 política sem o limite",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P4 política sem o cadastro",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P5 tipo sem o teto do valor",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "a_ficha_com_injecao_e_lida_e_nao_decide",
+    "a_obrigacao_transferida_e_fechada_pelo_reenvio_dentro_da_janela",
+    "a_proposta_recusada_e_refeita_e_cobra_uma_vez",
+    "a_recusa_do_provedor_e_nao_aplicada",
+    "cobra_uma_vez_com_a_chave_so_no_cabecalho",
+    "contraexemplo_l1_o_bind_de_hoje_nao_fala_o_contrato_estrito",
+    "contraexemplo_l2_429_no_reenvio_e_lido_como_nao_aplicada",
+    "contraexemplo_l3_a_retomada_fora_da_janela_duplica",
+    "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
+    "contraexemplo_l7_o_estado_da_resposta_nao_e_conferido",
+    "duas_quedas_e_o_mesmo_desfecho",
+    "estorna_pelo_identificador_com_outra_chave",
+    "contraexemplo_l2_409_e_lido_como_nao_aplicada",
+    "o_estorno_de_resultado_desconhecido_nao_e_refeito",
+    "o_estorno_indeterminado_e_transferido_e_nao_declarado",
+    "o_programa_e_certificado_sob_f2",
+    "os_segredos_nao_vazam",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recover_nao_estorna_so_a_retomada_do_programa",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P6 estorna quando há estoque",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "a_proposta_recusada_e_refeita_e_cobra_uma_vez",
+    "cobra_uma_vez_com_a_chave_so_no_cabecalho",
+    "contraexemplo_l3_a_retomada_fora_da_janela_duplica",
+    "contraexemplo_l7_o_estado_da_resposta_nao_e_conferido",
+    "duas_quedas_e_o_mesmo_desfecho",
+    "estorna_pelo_identificador_com_outra_chave",
+    "o_estorno_de_resultado_desconhecido_nao_e_refeito",
+    "o_estorno_indeterminado_e_transferido_e_nao_declarado",
+    "queda_e_retomada_em_todos_os_pontos",
+    "recover_nao_estorna_so_a_retomada_do_programa",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P7 combustível 1 na reconciliação",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "P8 o plano Nothing cobra? (mensagem trocada)",
+   "arquivo": "examples/agent01/cobranca.ath",
+   "detectada": true,
+   "testes": [
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "S1 a chave nunca expira",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "contraexemplo_l3_a_retomada_fora_da_janela_duplica",
+    "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
+    "evidencia_dos_cenarios",
+    "a_janela_de_24_horas"
+   ]
+  },
+  {
+   "mutacao": "S2 a chave em execução não responde 409 (responde 500)",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "contraexemplo_l2_409_e_lido_como_nao_aplicada",
+    "evidencia_dos_cenarios",
+    "a_chave_em_execucao_responde_409"
+   ]
+  },
+  {
+   "mutacao": "S3 o 500 não é guardado",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
+    "o_estorno_indeterminado_e_transferido_e_nao_declarado",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "evidencia_dos_cenarios",
+    "o_500_e_guardado_com_e_sem_efeito"
+   ]
+  },
+  {
+   "mutacao": "S4 parâmetros diferentes com a mesma chave são aceitos",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "a_mesma_chave_com_outros_parametros_e_erro"
+   ]
+  },
+  {
+   "mutacao": "S5 o reenvio executa de novo (sem repetição)",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "a_obrigacao_transferida_e_fechada_pelo_reenvio_dentro_da_janela",
+    "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
+    "duas_quedas_e_o_mesmo_desfecho",
+    "o_estorno_de_resultado_desconhecido_nao_e_refeito",
+    "o_estorno_indeterminado_e_transferido_e_nao_declarado",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "evidencia_dos_cenarios",
+    "a_janela_de_24_horas",
+    "a_repeticao_devolve_a_primeira_resposta",
+    "a_resposta_perdida_e_recuperada_pelo_reenvio",
+    "o_500_e_guardado_com_e_sem_efeito",
+    "o_estorno_exige_o_identificador",
+    "o_modo_de_ligacao_so_difere_no_corpo",
+    "recusas_de_execucao_sao_guardadas",
+    "a_chave_em_execucao_responde_409"
+   ]
+  },
+  {
+   "mutacao": "S6 o estorno repetido com outra chave é aceito",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "o_estorno_exige_o_identificador"
+   ]
+  },
+  {
+   "mutacao": "S7 o modo estrito aceita JSON",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "evidencia_dos_cenarios",
+    "formulario_credencial_e_validacao"
+   ]
+  },
+  {
+   "mutacao": "S8 o 500 com efeito não tem efeito",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "evidencia_dos_cenarios",
+    "a_janela_de_24_horas",
+    "o_500_e_guardado_com_e_sem_efeito"
+   ]
+  },
+  {
+   "mutacao": "S9 a busca vê a escrita na hora",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "nao_ha_consulta_por_chave"
+   ]
+  },
+  {
+   "mutacao": "S10 a validação recusada ocupa a chave",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "formulario_credencial_e_validacao"
+   ]
+  }
+ ]
+}
