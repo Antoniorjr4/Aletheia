@@ -1745,14 +1745,15 @@ fn stw_provider(log: &Journal, key: &str) -> String {
         .to_string()
 }
 
-/// O motivo da última escalada de `key`, se foi a guarda da janela (`window: …`).
+/// O motivo da escalada mais recente de `key` pela guarda da janela (`window: …`), se houve
+/// (depois dela o tratador pode ter registrado a transferência: a janela continua sendo o motivo).
 fn window_reason(log: &arx::journal::Journal, key: &str) -> Option<String> {
     log.entries
         .iter()
         .rev()
-        .find(|e| e["kind"] == "escalate" && e["detail"]["key"] == key)
-        .and_then(|e| e["detail"]["reason"].as_str())
-        .and_then(|r| r.strip_prefix("window: "))
+        .filter(|e| e["kind"] == "escalate" && e["detail"]["key"] == key)
+        .filter_map(|e| e["detail"]["reason"].as_str())
+        .find_map(|r| r.strip_prefix("window: "))
         .map(String::from)
 }
 

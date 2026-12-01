@@ -443,6 +443,7 @@ impl Parser {
             windows: Vec::new(),
         };
         let mut has_url = false;
+        let mut has_body = false;
         while *self.peek() != Tok::RBrace {
             let field = self.ident()?;
             // v1.0-RC6: `ferramenta.key = "parâmetro"` e `ferramenta.find = "GET /rota -> campo"`
@@ -532,7 +533,9 @@ impl Parser {
                                 }
                             },
                             _ => match v.parse::<u64>() {
-                                Ok(n) if (1..=31_536_000).contains(&n) => d.windows.push((field, n)),
+                                Ok(n) if (1..=31_536_000).contains(&n) && v.bytes().all(|c| c.is_ascii_digit()) => {
+                                    d.windows.push((field, n))
+                                }
                                 _ => {
                                     return Err(self.err(format!(
                                         "`{}.window` são os segundos de retenção da chave no provedor, de \"1\" a \"31536000\"",
@@ -544,7 +547,7 @@ impl Parser {
                     }
                     other => {
                         return Err(self.err(format!(
-                            "`{}.{other}`: esperado `.key` (o parâmetro que carrega a chave), `.find` (a consulta por chave) ou `.settle` (segundos até a listagem refletir uma escrita)",
+                            "`{}.{other}`: esperado `.key` (o parâmetro que carrega a chave), `.find` (a consulta por chave), `.settle` (segundos até a listagem refletir uma escrita) ou o contrato de deduplicação: `.send`, `.expect`, `.replay`, `.window`",
                             field.name
                         )))
                     }
@@ -631,6 +634,10 @@ impl Parser {
                     // Λgent-01, A2: `body = "form" | "json"`, a codificação do corpo. Um texto que é
                     // rota ou chamada continua sendo a ligação de uma ferramenta chamada `body`.
                     if f == "body" && Route::parse(&r).is_none() && McpCall::parse(&r).is_none() {
+                        if has_body {
+                            return Err(self.err("`body` declarado duas vezes".to_string()));
+                        }
+                        has_body = true;
                         match r.as_str() {
                             "form" => d.form = true,
                             "json" => d.form = false,

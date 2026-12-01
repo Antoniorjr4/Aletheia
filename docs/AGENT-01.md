@@ -325,8 +325,23 @@ Cinco opções novas no `bind`, todas opcionais e independentes de fornecedor:
 | `ferramenta.replay = "Cabeçalho -> 400 402"` | o cabeçalho que marca a resposta guardada e os códigos que, **nela**, provam que a operação original não executou | L2 |
 | `ferramenta.window = "segundos"` | a retenção da chave no provedor | L3 |
 
-As três últimas só valem em ferramenta com `own IdemKey`, `provider idempotent` e sem `.key`
-(`E0441`). Uma constante de `.send` não pode ter o nome de um parâmetro da ferramenta (`E0441`).
+Restrições, todas conferidas na compilação (`E0441`):
+
+- `.expect`, `.replay` e `.window` só valem em ferramenta com `own IdemKey`, `provider idempotent`
+  e sem `.key`; `.expect` e `.window` exigem `.replay` (sem saber qual é a resposta guardada, a
+  leitura de uma recusa num reenvio seria a antiga);
+- **as três são recusadas em ferramenta compensável, em compensador de saga e em qualquer módulo
+  com autoridade temporal.** A compensação de uma saga e a recuperação ancorada reenviam por
+  caminhos que não passam pela leitura de reenvio nem pela guarda da janela (achados A1 e A2 da
+  revisão independente, seção 9.11). O contrato não cobre esses caminhos, e o compilador não
+  deixa anunciá-lo ali;
+- `.send` exige `body = "form"` e uma rota de escrita, e uma constante não pode ter o nome de um
+  parâmetro da ferramenta;
+- com `body = "form"`, todo parâmetro de uma ferramenta de escrita é `Text`, `Int` ou `Bool`;
+- `.window` tem de passar de 3600 segundos.
+
+O formulário e as constantes valem só para a rota da própria ferramenta: a consulta por chave
+(`status`, `.find`) continua com o corpo de sempre.
 
 No runtime:
 
@@ -335,7 +350,8 @@ No runtime:
   por ele. **Era a causa raiz de L2:** os três reenvios usavam a chamada da primeira tentativa, e
   o host não sabia que era um reenvio.
 - `Host::window` (padrão: nenhuma) e `Arx::resend_blocked`: a guarda da janela, antes de todo
-  reenvio.
+  reenvio **de operação** (tratador, retomada, recuperação). A compensação de saga e o ciclo de
+  vida ancorado ficam fora, e por isso o contrato é recusado neles.
 - A intenção no WAL ganha `at`, o relógio de parede **anterior** ao primeiro envio, só para
   ferramenta com janela declarada.
 
@@ -368,7 +384,8 @@ tentativa e no reenvio (teste exaustivo de 100 a 599). Com `.replay`:
 
 Com `window = "86400"`, o reenvio só sai até **23 h** depois do instante gravado
 (`resend_limit`: a retenção menos uma hora, ou menos 1/24 dela, o que for maior; com retenção de
-até uma hora, nenhum reenvio sai). Bloqueiam o envio, em todas as vias:
+até uma hora, nenhum reenvio sai). Bloqueiam o envio, nas três vias de reenvio de uma operação (o tratador, a retomada e a
+recuperação, com e sem `--retry-escalated`):
 
 | situação | motivo registrado |
 | --- | --- |
@@ -391,8 +408,10 @@ duas vezes: o hash do programa mudou, e a intenção não tem `at`.
 
 Com `.expect`, um `200` cujo campo não tem o valor esperado é resultado desconhecido. O reenvio
 devolve a mesma resposta guardada; a obrigação é transferida. O programa não declara "cobrado"
-nem "estornado". O journal da tentativa traz o código, o campo, o estado observado e o
-identificador (`observed`), para quem recebe a obrigação.
+nem "estornado". O código, o campo, o estado observado e o identificador (`observed`) ficam no
+journal da tentativa e, na recuperação, no registro `escalate` (ou `close`) do WAL, para quem
+recebe a obrigação. Só um texto, um número ou um booleano casam com o estado esperado: campo
+ausente, `null`, lista e registro nunca casam.
 
 ### 9.5 Os sete contraexemplos da A1, corrigidos
 
@@ -442,10 +461,10 @@ classificação concorde com a da tabela em todos os cenários.
 | --- | --- |
 | 713 vereditos históricos | `confere_padrao.py`: idênticos; `padrao.json` e `depois.json` intocados |
 | raízes do Codex | `bench/agent01/confere_codex.py`: os 713 programas de antes têm a mesma raiz com o `athc` de `f088ce5` e com o de agora (372 têm raiz; os demais não compilam, antes e agora). No CI |
-| programa sem as opções | `agent01_legado.rs`: a raiz da A1 (`075e5cf9e85b`), os 25 testes da A1 e a evidência da A1, sem alteração |
-| host sem janela | `agent01_janela.rs`: nenhum `at` no WAL, o relógio não é lido, os mesmos reenvios, nenhuma entrada nova no journal |
+| programa sem as opções | `agent01_legado.rs`: a raiz da A1 (`075e5cf9e85b`), os 24 testes da A1 com as mesmas asserções, e a evidência da A1, sem alteração |
+| host sem janela | `agent01_janela.rs`: nenhum `at` no WAL, os mesmos reenvios com o relógio indisponível ou saltando um ano, nenhuma entrada nova no journal. (Que o relógio não é lido é verdade pela leitura de `stamp` e `resend_blocked`; nenhum teste conta as leituras) |
 | leitura sem `.replay` | `classify_without_a_contract_is_the_legacy_reading`, exaustivo |
-| testes históricos | nenhum alterado |
+| testes históricos | nenhum teste do Ciclo 1 ou 2 alterado. Os da A1 foram movidos de `agent01.rs` para `agent01_legado.rs` e para o arnês comum, com as mesmas asserções; `mutacoes_a1.py` passou a rodar também essa suíte |
 | `K0008`, `K0009`, F₂, HMAC | intocados; desligados por padrão |
 
 ### 9.8 Versão da API
@@ -476,18 +495,27 @@ programa fixar uma.
    chave; a cobrança recusada deixa um objeto no provedor.
 6. **`s.binds` não é consumida** (seção 4): duas execuções com o mesmo pedido cobram duas vezes.
 7. **Nada foi observado na Stripe.** O provedor local é a documentação escrita como código.
-8. **Intermitência herdada:** `retomada_com_dt_us_invalido_e_recusada` (Ciclo 2) falhou uma vez no
+8. **Saga e ciclo de vida ancorado estão fora do contrato.** O compilador recusa as opções ali
+   (seção 9.1). Quem precisa de janela ou de leitura de reenvio numa operação compensável não tem
+   hoje como declará-las: cobrir a compensação e a recuperação ancorada mexe na recuperação de
+   sagas e em `lifecycle`, e não foi feito.
+9. **Operação nunca enviada fica conservadora.** Se a execução cai entre gravar a intenção e
+   enviar, a retomada trata a operação como reenvio. Uma recusa de validação (não guardada pelo
+   provedor) fica desconhecida até o combustível acabar, e a mesma queda retomada depois de 23 h é
+   bloqueada com "o efeito pode ter acontecido", embora nada tenha saído. O erro é para o lado
+   seguro: transferência a um humano.
+10. **Intermitência herdada:** `retomada_com_dt_us_invalido_e_recusada` (Ciclo 2) falhou uma vez no
    CI com `Busy` na trava do WAL. Não é da A1 nem da A2; o teste não foi alterado.
 
 ### 9.10 Validação
 
 | | resultado |
 | --- | --- |
-| `agent01.rs` (contrato declarado, 41 cenários) | 27 testes |
-| `agent01_legado.rs` (sem o contrato, 31 cenários da A1) | 25 testes |
+| `agent01.rs` (contrato declarado, 41 cenários) | 30 testes |
+| `agent01_legado.rs` (sem o contrato, 31 cenários da A1) | 25 testes (os 24 da A1 e o da raiz do Codex) |
 | `agent01_janela.rs` (a guarda, por dentro) | 6 testes |
 | `agent01_provedor.rs` | 14 testes |
-| `classify` (`crates/arx`) | 2 testes, exaustivos |
+| `classify` e o estado esperado (`crates/arx`) | 3 testes; os de `classify` são exaustivos de 100 a 599 |
 | mutações da A2 (`bench/agent01/mutacoes_a2.py`) | ver `bench/agent01/mutacoes_a2.json` |
 | revisão independente | ver a seção 9.11 |
 

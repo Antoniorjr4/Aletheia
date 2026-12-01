@@ -2046,7 +2046,11 @@ impl<'m> Arx<'m> {
             let via = if decl.provider == ProviderClass::Idempotent { "recovery:resend" } else { "recovery:status" };
             match outcome {
                 Some(b) => {
-                    let d = json!({ "key": key, "status": if b { "done" } else { "failed" }, "evidence": via, "attempts": tries });
+                    let mut d = json!({ "key": key, "status": if b { "done" } else { "failed" }, "evidence": via, "attempts": tries });
+                    // (só um host com contrato declarado observa algo: sem ele, o registro é o de sempre)
+                    if let Some(seen) = self.host.observed() {
+                        d["observed"] = seen;
+                    }
                     // RC5: o valor que o provedor devolveu, para a retomada (na fita)
                     if let Some(v) = value.as_ref().and_then(resume::enc) {
                         self.tlog("value", json!({ "key": key, "value": v }));
@@ -2059,7 +2063,13 @@ impl<'m> Arx<'m> {
                     } else {
                         "sem resposta conclusiva"
                     };
-                    self.wlog("escalate", json!({ "key": key, "reason": reason, "attempts": tries }))
+                    let mut d = json!({ "key": key, "reason": reason, "attempts": tries });
+                    // Λgent-01, A2: o que a última resposta trouxe (código, estado, identificador)
+                    // fica com a obrigação, para quem a recebe
+                    if let Some(seen) = self.host.observed() {
+                        d["observed"] = seen;
+                    }
+                    self.wlog("escalate", d)
                 }
             }
         }

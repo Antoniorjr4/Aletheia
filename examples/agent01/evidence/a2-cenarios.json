@@ -621,7 +621,7 @@
         {
           "field": "status",
           "resend": false,
-          "state": null,
+          "state": "null",
           "status": 503,
           "stored": false
         }
@@ -955,21 +955,21 @@
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 409,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 409,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 409,
           "stored": false
         }
@@ -1129,7 +1129,7 @@
         {
           "field": "status",
           "resend": false,
-          "state": null,
+          "state": "null",
           "status": 409,
           "stored": false
         }
@@ -1211,7 +1211,7 @@
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 429,
           "stored": false
         }
@@ -1314,21 +1314,21 @@
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 401,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 401,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 401,
           "stored": false
         }
@@ -1463,21 +1463,21 @@
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 403,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 403,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 403,
           "stored": false
         }
@@ -1625,7 +1625,7 @@
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 402,
           "stored": false
         }
@@ -1730,28 +1730,28 @@
         {
           "field": "status",
           "resend": false,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         }
@@ -1952,28 +1952,28 @@
         {
           "field": "status",
           "resend": false,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         }
@@ -2190,28 +2190,28 @@
         {
           "field": "status",
           "resend": false,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         }
@@ -3063,6 +3063,11 @@
           "passo": "resume",
           "resultado": "pendente: obrigação transferida",
           "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
         }
       ],
       "provedor_post": [
@@ -3126,28 +3131,28 @@
         {
           "field": "status",
           "resend": false,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": false
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         },
         {
           "field": "status",
           "resend": true,
-          "state": null,
+          "state": "null",
           "status": 500,
           "stored": true
         }

@@ -65,6 +65,16 @@ struct Bound {
     window: Option<u64>,
 }
 
+/// O campo de estado da resposta tem o valor esperado? Só um texto, um número ou um booleano
+/// casam; campo ausente, `null`, lista ou registro nunca são o estado esperado.
+fn state_is(want: &str, got: &Json) -> bool {
+    match got {
+        Json::String(s) => s == want,
+        Json::Number(_) | Json::Bool(_) => serde_json::from_str::<Json>(want).is_ok_and(|w| w == *got),
+        _ => false,
+    }
+}
+
 /// **A leitura da resposta de uma operação com chave** (Λgent-01, A2), pelo histórico da operação
 /// e pela evidência que a resposta traz. `Ok(())`: o efeito aconteceu. `Err(true)`: não aconteceu
 /// (`Failed`). `Err(false)`: resultado desconhecido (`Timeout`).
@@ -628,6 +638,9 @@ impl BoundHost {
         route: &Route,
         fields: &Map<String, Json>,
         key: Option<&str>,
+        // a requisição é a da própria ferramenta: só ela leva o corpo em formulário e as constantes
+        // do contrato. A consulta por chave (`status`, `.find`) é outra rota, com o corpo de sempre.
+        own: bool,
     ) -> Result<(u16, String, f64, bool), HostError> {
         // v1.0-RC6: `{parâmetro}` no caminho recebe o argumento, codificado como UM segmento
         // (uma `/` no valor não cria caminho); o host é sempre o da `url`. O que vai no
@@ -686,14 +699,17 @@ impl BoundHost {
                 "PATCH" => self.agent.patch(&url),
                 _ => self.agent.post(&url),
             }
-            .header("Content-Type", if b.form { "application/x-www-form-urlencoded" } else { "application/json" });
+            .header(
+                "Content-Type",
+                if own && b.form { "application/x-www-form-urlencoded" } else { "application/json" },
+            );
             for (n, v) in &headers {
                 c = c.header(*n, *v);
             }
             // Λgent-01, A2: os campos constantes do contrato (`.send`) e o corpo em formulário
             // (`body = "form"`). Sem eles, o corpo é o de sempre.
             let text = |v: &Json| v.as_str().map(String::from).unwrap_or_else(|| v.to_string());
-            if b.form {
+            if own && b.form {
                 let pairs = fields
                     .iter()
                     .map(|(k, v)| (k.clone(), text(v)))
@@ -702,11 +718,8 @@ impl BoundHost {
                     .collect::<Vec<_>>();
                 c.send(pairs.join("&"))
             } else {
-                let mut body = fields.clone();
-                for (k, v) in &b.send {
-                    body.insert(k.clone(), json!(v));
-                }
-                c.send(Json::Object(body).to_string())
+                // (as constantes só existem com `body = "form"`: a conferência exige, `E0441`)
+                c.send(Json::Object(fields.clone()).to_string())
             }
         };
         let elapsed = t0.elapsed().as_secs_f64();
@@ -948,14 +961,17 @@ impl BoundHost {
         }
         let route = b.route.clone();
         self.seen = None;
-        let (status, body, lat, _) = self.http(b, &route, &fields, key.as_deref())?;
+        let (status, body, lat, _) = self.http(b, &route, &fields, key.as_deref(), true)?;
         let stored = self.stored.get();
         let doc: Json = serde_json::from_str(&body).unwrap_or(Json::String(body.clone()));
         let doc = self.scrub(&doc);
         let state = b.expect.as_ref().map(|(f, _)| doc[f.as_str()].clone());
+        // o estado esperado foi observado? Só um texto, um número ou um booleano da resposta
+        // casam: campo ausente, `null`, lista ou registro nunca são o estado esperado
         let expect_ok = match (&b.expect, &state) {
-            (Some((_, want)), Some(got)) => got.as_str().map(String::from).unwrap_or_else(|| got.to_string()) == *want,
-            _ => true,
+            (Some((_, want)), Some(got)) => state_is(want, got),
+            (Some(_), None) => false,
+            (None, _) => true,
         };
         match classify(status, expect_ok, b.replay.as_ref(), resend, stored) {
             // O efeito concluído: 200, 201, 204. Um `202 Accepted` (ou qualquer outro 2xx) diz
@@ -977,7 +993,9 @@ impl BoundHost {
                     let mut seen = json!({ "status": status, "stored": stored, "resend": resend });
                     if let (Some((f, _)), Some(got)) = (&b.expect, &state) {
                         seen["field"] = json!(f);
-                        seen["state"] = got.clone();
+                        // (o estado é um texto curto; o que o provedor mandar a mais é cortado)
+                        let shown = got.as_str().map(String::from).unwrap_or_else(|| got.to_string());
+                        seen["state"] = json!(shown.chars().take(80).collect::<String>());
                     }
                     if let Some(id) = doc["id"].as_str() {
                         seen["id"] = json!(id);
@@ -1038,7 +1056,7 @@ impl Host for BoundHost {
         let mut fields = Map::new();
         fields.insert("tool".into(), json!(tool));
         fields.insert("key".into(), json!(wire));
-        match self.http(b, &route, &fields, None) {
+        match self.http(b, &route, &fields, None, false) {
             Ok((200..=299, body, lat, _)) => {
                 let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
                 if doc["receipt"].is_object() {
@@ -1089,7 +1107,7 @@ impl Host for BoundHost {
         let settle = b.settle;
         let mut total = 0.0;
         for attempt in 0..2 {
-            match self.http(b, &find, &fields, None) {
+            match self.http(b, &find, &fields, None, false) {
                 Ok((200, body, lat, more)) => {
                     total += lat;
                     let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
@@ -1309,6 +1327,26 @@ mod tests {
                 assert_eq!(classify(status, true, None, resend, stored), legacy, "{status} {resend} {stored}");
             }
         }
+    }
+
+    /// O estado esperado: ausente, `null`, lista e registro nunca casam, nem com o texto deles.
+    #[test]
+    fn the_expected_state_is_a_scalar_that_is_there() {
+        assert!(state_is("succeeded", &json!("succeeded")));
+        assert!(state_is("true", &json!(true)) && state_is("3", &json!(3)));
+        for (want, got) in [
+            ("null", Json::Null),
+            ("succeeded", Json::Null),
+            ("succeeded", json!("pending")),
+            ("succeeded", json!("Succeeded")),
+            ("[]", json!([])),
+            ("{}", json!({})),
+            ("[\"succeeded\"]", json!(["succeeded"])),
+            ("true", json!("verdadeiro")),
+        ] {
+            assert!(!state_is(want, &got), "{want} × {got}");
+        }
+        assert!(!state_is("null", &json!({ "a": 1 })["status"]), "campo ausente");
     }
 
     /// **A leitura com o contrato declarado**, a tabela inteira de `classify`.
