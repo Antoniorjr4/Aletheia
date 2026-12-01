@@ -1745,15 +1745,19 @@ fn stw_provider(log: &Journal, key: &str) -> String {
         .to_string()
 }
 
-/// O motivo da escalada mais recente de `key` pela guarda da janela (`window: …`), se houve
-/// (depois dela o tratador pode ter registrado a transferência: a janela continua sendo o motivo).
+/// O motivo da guarda da janela (`window: …`), se foi ela que barrou a tentativa de reenvio mais
+/// recente de `key`. Depois dela o tratador pode ter registrado a transferência: a janela
+/// continua sendo o motivo. Uma recuperação posterior que reenviou não é a janela.
 fn window_reason(log: &arx::journal::Journal, key: &str) -> Option<String> {
     log.entries
         .iter()
         .rev()
         .filter(|e| e["kind"] == "escalate" && e["detail"]["key"] == key)
         .filter_map(|e| e["detail"]["reason"].as_str())
-        .find_map(|r| r.strip_prefix("window: "))
+        // (a transferência pelo tratador não é uma tentativa de reenvio: o motivo é o da
+        // escalada anterior a ela; qualquer outra escalada mais recente é o motivo de agora)
+        .find(|r| *r != "transferred")
+        .and_then(|r| r.strip_prefix("window: "))
         .map(String::from)
 }
 

@@ -672,7 +672,7 @@
 "bench/obrigacoes/revisao3/z/z05_campo_ponto.ath": "#73fecc71f4f8",
 "bench/replay/2026-11-09-groq-gpt-oss-120b-rev6/rollout-120b.ath": "#c759e62ad9f5",
 "docs/p2/centavos.ath": "#5b8b766baa88",
-"examples/agent01/cobranca.ath": null,
+"examples/agent01/cobranca.ath": "#075e5cf9e85b",
 "examples/ciclo2/remediate.ath": "#30c71660cbbc",
 "examples/errors/b0110_unbounded_prompt.ath": null,
 "examples/errors/b0207_loop_budget.ath": null,
