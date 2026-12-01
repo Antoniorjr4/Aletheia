@@ -539,13 +539,13 @@ programa fixar uma.
 
 | | resultado |
 | --- | --- |
-| `agent01.rs` (contrato declarado, 43 cenários) | 32 testes |
+| `agent01.rs` (contrato declarado, 43 cenários) | 33 testes |
 | `agent01_legado.rs` (sem o contrato, 31 cenários da A1) | 25 testes (os 24 da A1 e o da raiz do Codex) |
 | `agent01_janela.rs` (a guarda, por dentro) | 8 testes |
 | `bench/agent01/tests/test_estado.py` (o utilitário de estado) | 7 testes |
 | `agent01_provedor.rs` | 14 testes |
 | `classify` e o estado esperado (`crates/arx`) | 3 testes; os de `classify` são exaustivos de 100 a 599 |
-| mutações da A2 (`bench/agent01/mutacoes_a2.py`, 47) | MUTACOES |
+| mutações da A2 (`bench/agent01/mutacoes_a2.py`): runtime, analisador, conferência, Codex | 51 de 51 detectadas (`mutacoes_a2.json`). Na primeira passada duas sobreviveram (opção de deduplicação em ferramenta sem chave; a janela fora da raiz do Codex): eram lacunas de teste, fechadas por `cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex` |
 | revisão independente | três rodadas, seção 9.11 |
 
 ### 9.11 Revisão independente

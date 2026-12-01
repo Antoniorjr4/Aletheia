@@ -6,7 +6,7 @@ Cada mutação troca um trecho (que tem de aparecer exatamente uma vez) de um ar
 restaurado. Não rode em paralelo com outra compilação; rode DEPOIS de `cargo fmt` (as âncoras são
 do código formatado). Nada aqui usa rede.
 
-    python3 bench/agent01/mutacoes_a2.py [--out bench/agent01/mutacoes_a2.json]
+    python3 bench/agent01/mutacoes_a2.py [--out bench/agent01/mutacoes_a2.json] [--so S-2,C-2]
 """
 import json, os, subprocess, sys
 
@@ -130,7 +130,15 @@ MUTATIONS = [
     ("C-1 o Codex passa a endereçar `body` em todo programa", CODEX,
      "                if d.form {", "                if d.form || true {"),
     ("C-2 o Codex não endereça a janela", CODEX,
-     '                    let _ = write!(self.out, " (window ");', '                    let _ = write!(self.out, " (wind ");'),
+     "                let mut windows: Vec<_> = d.windows.iter().collect();", "                let mut windows: Vec<_> = d.windows.iter().take(0).collect();"),
+    ("C-3 o Codex não endereça a resposta guardada", CODEX,
+     "                let mut replays: Vec<_> = d.replays.iter().collect();", "                let mut replays: Vec<_> = d.replays.iter().take(0).collect();"),
+    ("C-4 o Codex não endereça o estado esperado", CODEX,
+     "                let mut expects: Vec<_> = d.expects.iter().collect();", "                let mut expects: Vec<_> = d.expects.iter().take(0).collect();"),
+    ("C-5 o Codex não endereça as constantes", CODEX,
+     "                let mut sends: Vec<_> = d.sends.iter().collect();", "                let mut sends: Vec<_> = d.sends.iter().take(0).collect();"),
+    ("C-6 o Codex não endereça a lista de códigos da resposta guardada", CODEX,
+     '                    let _ = write!(self.out, " {:?} {:?})", r.header, r.refused);', '                    let _ = write!(self.out, " {:?})", r.header);'),
 ]
 
 SUITES = ["agent01", "agent01_legado", "agent01_janela", "agent01_provedor"]
@@ -162,11 +170,18 @@ def main():
     if "--ancoras" in sys.argv:
         print(f"{len(MUTATIONS)} âncoras, cada uma aparece uma vez")
         return
+    only = sys.argv[sys.argv.index("--so") + 1].split(",") if "--so" in sys.argv else None
+    todo = [m for m in MUTATIONS if only is None or any(m[0].startswith(o + " ") for o in only)]
     base = suites()
     if base:
         sys.exit(f"as suítes não passam sem mutação: {base}")
     results = []
-    for name, path, old, new in MUTATIONS:
+    if only is not None and out_path and os.path.exists(os.path.join(ROOT, out_path)):
+        # (uma rodada parcial substitui só as mutações que rodou)
+        old_doc = json.load(open(os.path.join(ROOT, out_path), encoding="utf-8"))
+        names = [m[0] for m in todo]
+        results = [r for r in old_doc["mutacoes"] if r["mutacao"] not in names and r["mutacao"] in [m[0] for m in MUTATIONS]]
+    for name, path, old, new in todo:
         full = os.path.join(ROOT, path)
         src = open(full, encoding="utf-8").read()
         try:
