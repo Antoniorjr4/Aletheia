@@ -704,17 +704,11 @@ impl<'m> Arx<'m> {
     /// Fixa a derivação das identidades externas desta execução, no runtime e no host. Vem antes
     /// de qualquer efeito: do cabeçalho do WAL numa retomada, ou da opção de quem inicia.
     ///
-    /// **Não vale com o ciclo de vida ancorado da RC4** (`K0008`). A âncora confere o recibo
-    /// assinado do provedor contra `{run}:{key}`, que ela calcula sozinha; com a identidade
-    /// derivada ela não teria como calcular, e qualquer regra substituta mudaria essa garantia.
-    /// Enquanto não houver decisão sobre isso, um programa com autoridade temporal só executa
-    /// com a derivação legada, e `lifecycle.rs` fica como estava.
+    /// Não vale com autoridade temporal (`K0008`) nem com ferramentas por MCP (`K0009`): ver
+    /// `keyid::refusal`. O `athc` confere o mesmo antes de montar o host; aqui é a última barreira.
     pub fn set_key_ids(&mut self, ids: keyid::KeyIds) -> Result<(), String> {
-        if self.temporal {
-            return Err("K0008: a derivação `hmac` das identidades das chaves ainda não vale com o ciclo de vida \
-                        ancorado (autoridade temporal, RC4): a âncora confere o recibo contra `execução:kN`. Use a \
-                        derivação legada; nada foi enviado"
-                .into());
+        if let Some(why) = keyid::refusal(self.m) {
+            return Err(why);
         }
         if !self.host.set_key_ids(&ids) {
             return Err(

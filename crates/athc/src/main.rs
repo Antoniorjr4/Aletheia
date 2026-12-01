@@ -464,6 +464,11 @@ fn cmd_resume(opts: &Opts, st: Style) -> Result<bool, String> {
         if temporal {
             let wp = opts.one("wal").unwrap_or_default();
             let wal = Wal::open(PathBuf::from(wp)).map_err(|e| e.to_string())?;
+            // um WAL com a derivação nova não é de um programa com autoridade temporal (`K0008`):
+            // a recusa vem antes de a âncora ser consultada
+            if wal.log.entries.first().is_some_and(|e| e["kind"] == RUN_KEYIDS) {
+                return Err(arx::keyid::refusal(&c.module).unwrap_or_default());
+            }
             let run = wal.log.entries.first().and_then(|e| e["detail"]["run"].as_str()).unwrap_or_default().to_string();
             let tape = Wal::open(PathBuf::from(format!("{wp}.tape"))).map_err(|e| e.to_string())?;
             let mut anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
@@ -695,6 +700,11 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         None if opts.one("key-ids") == Some("hmac") => KeyIds::fresh(&run_id)?,
         None => KeyIds::legacy(&run_id),
     };
+    // K0008 e K0009 antes de o host ser montado (ligar um `bind` MCP já inicia o servidor) e antes
+    // de qualquer contato com a âncora
+    if let Some(why) = arx::keyid::refusal(&c.module).filter(|_| key_ids.hardened()) {
+        return Err(why);
+    }
     if resumed.is_some() && opts.one("key-ids").is_some_and(|o| (o == "hmac") != key_ids.hardened()) {
         println!(
             "  {} --key-ids ignorado: a execução retomada continua com a derivação {} do seu WAL",
@@ -1798,6 +1808,12 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             ath_codex::short(&c.codex.root)
         ));
     }
+    // a recuperação reenvia e consulta com as identidades com que a execução começou; onde a
+    // derivação nova não vale, para aqui, antes de montar o host
+    let key_ids = KeyIds::from_head(&head, &run)?;
+    if let Some(why) = arx::keyid::refusal(&c.module).filter(|_| key_ids.hardened()) {
+        return Err(why);
+    }
     println!(
         "  execução {run} · {}.{} · Codex #{}",
         head["agent"].as_str().unwrap_or("?"),
@@ -1851,8 +1867,6 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
         let mut arx = Arx::new(&c.module, host, Box::new(Scripted::default()));
         arx.bound = bound;
         arx.run_id = run.clone();
-        // a recuperação reenvia e consulta com as identidades com que a execução começou
-        let key_ids = KeyIds::from_head(&head, &run)?;
         if key_ids.hardened() {
             arx.set_key_ids(key_ids)?;
         }

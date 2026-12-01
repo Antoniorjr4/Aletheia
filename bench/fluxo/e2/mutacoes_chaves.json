@@ -24,7 +24,7 @@
     "teste": "hmac_a_recuperacao_compensa_com_a_identidade_da_compensacao",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:425:9: [\"call statement -: aplicada\", \"call pay 4411288c9b8513bea8771d15c9c72c1bff8aab489a4f8093e5e2f191237f65d1: aplicada\", \"call pay e71f6c448e705c478305cbf4d604f769a195bebc0b19f4cd944bef60a9a89237: aplicada\", \"call pay e71f6c448e705c478305cbf4d604f76"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:425:9: [\"call statement -: aplicada\", \"call pay 985892258e506a6a45674142f966cc3c4867d203993adc23487723e2aeaacd0f: aplicada\", \"call pay 719fe8d0198f33bf461509a291c4dcc359ab6cb4e3612821c93393b7c450ee2c: aplicada\", \"call pay 719fe8d0198f33bf461509a291c4dcc"
   },
   {
     "mutacao": "Python: o compensador da saga chega ao host como chamada comum",
@@ -42,7 +42,7 @@
     "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:429:9: [\"call statement -: aplicada\", \"call pay 82b0d8d4ef0d2328d3663c5b37f20641baf370de41a7c7ab96c57a5a0b2aa6db: aplicada\", \"call pay b1a73aeff83bd3e7a3733023e70a70b4cc59a80690734275c155e53af8a7fc2f: aplicada\", \"call pay b1a73aeff83bd3e7a3733023e70a70b"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:429:9: [\"call statement -: aplicada\", \"call pay 8ea50b226cac895124a5c810ca1b250ebc093a739d2796c57946a46cc1da48c7: aplicada\", \"call pay 111871473b7f876c938861628d533bd1c104791078d9a0acdf93328338f68339: aplicada\", \"call pay 111871473b7f876c938861628d533bd"
   },
   {
     "mutacao": "derivação: o contador fora da mensagem (todas as chaves com a mesma identidade)",
@@ -60,7 +60,7 @@
     "teste": "keyid::tests::os_vetores_fixos_sao_os_do_python",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/arx/src/keyid.rs:264:9: assertion `left == right` failed left: \"b509f63354e598f2533ba899e3190254e34306f49e6b74131a46631317df3090\" right: \"e5d3025521a6c9980c40df98ab0bdadeeff5d9e7901ff3388eb2456e4f569cbc\" stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3"
+    "primeira_falha": "panicked at crates/arx/src/keyid.rs:295:9: assertion `left == right` failed left: \"b509f63354e598f2533ba899e3190254e34306f49e6b74131a46631317df3090\" right: \"e5d3025521a6c9980c40df98ab0bdadeeff5d9e7901ff3388eb2456e4f569cbc\" stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3"
   },
   {
     "mutacao": "derivação: versão desconhecida no WAL aceita",
@@ -69,7 +69,7 @@
     "teste": "versao_desconhecida_ou_segredo_malformado_param_antes_de_qualquer_envio",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:556:9: versao: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-15071-ruim-versao/r.wal · 6 registros · cabeça #316ba8e75100 execução exec-ZQ7 · Treasurer.settle · Codex #27cda7f99b01 2 intenção(ões): 1 fechada(s), 1 em aberto,"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:556:9: versao: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-11626-ruim-versao/r.wal · 6 registros · cabeça #b081bb288881 execução exec-ZQ7 · Treasurer.settle · Codex #27cda7f99b01 2 intenção(ões): 1 fechada(s), 1 em aberto,"
   },
   {
     "mutacao": "host TCP: a compensação não cita a operação",
@@ -96,7 +96,7 @@
     "teste": "hmac_pela_ligacao_http",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:583:5: assertion `left == right` failed left: (Some(\"79442605f6c4f1c9fc0e6ab87e62144e78229ae33e64caf0887c453bf46e7bb7\"), Some(\"posted\")) right: (Some(\"79442605f6c4f1c9fc0e6ab87e62144e78229ae33e64caf0887c453bf46e7bb7\"), Some(\"reversed\")) stack backtrace:"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:583:5: assertion `left == right` failed left: (Some(\"6d628b311d9f0f4b7b74d4edd36b51a5acced79a4ab9afcad4ca34260d51fa2f\"), Some(\"posted\")) right: (Some(\"6d628b311d9f0f4b7b74d4edd36b51a5acced79a4ab9afcad4ca34260d51fa2f\"), Some(\"reversed\")) stack backtrace:"
   },
   {
     "mutacao": "host HTTP: a consulta por chave com a identidade da compensação (segunda revisão)",
@@ -105,7 +105,7 @@
     "teste": "hmac_pela_ligacao_http",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:599:9: sent:3: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-19960-http-sent-3/r.wal · 10 registros · cabeça #c12e5bcea03b execução exec-ZQ7 · Treasurer.settle · Codex #b921cd8fbb5f 3 intenção(ões): 2 fechada(s), 1 em aberto"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:599:9: sent:3: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-16600-http-sent-3/r.wal · 10 registros · cabeça #285b379f5954 execução exec-ZQ7 · Treasurer.settle · Codex #b921cd8fbb5f 3 intenção(ões): 2 fechada(s), 1 em aberto"
   },
   {
     "mutacao": "host em camadas: a derivação não chega ao host de dentro (segunda revisão)",
@@ -114,7 +114,7 @@
     "teste": "hmac_atravessa_um_host_em_camadas",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:738:5: assertion `left == right` failed left: (Some(\"f8d661d0f5abdeed6793f5c5766eea97213b2dbd8438407f5e80b73ba59f8408\"), Some(\"posted\")) right: (Some(\"f8d661d0f5abdeed6793f5c5766eea97213b2dbd8438407f5e80b73ba59f8408\"), Some(\"reversed\")) stack backtrace:"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:738:5: assertion `left == right` failed left: (Some(\"aa65102d6a72fc41c69ab8e7cbc3874d4daae2d2484316dd406bf3d4aaedf9d7\"), Some(\"posted\")) right: (Some(\"aa65102d6a72fc41c69ab8e7cbc3874d4daae2d2484316dd406bf3d4aaedf9d7\"), Some(\"reversed\")) stack backtrace:"
   },
   {
     "mutacao": "host em camadas: o compensador não ligado perde o papel (segunda revisão)",
@@ -150,7 +150,7 @@
     "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:695:13: authorized-1: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-notas-25654-authorized-1/n.wal · 1 registros · cabeça #857266332564 erro: K0003: o cabeçalho do WAL `/tmp/ath-chaves-notas-25654-authorized-1/n.wal` não com"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:695:13: authorized-1: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-notas-22380-authorized-1/n.wal · 1 registros · cabeça #97a69f2a0ab7 erro: K0003: o cabeçalho do WAL `/tmp/ath-chaves-notas-22380-authorized-1/n.wal` não com"
   },
   {
     "mutacao": "athc: o WAL com segredo e permissões abertas é retomado",
@@ -159,7 +159,7 @@
     "teste": "o_wal_com_o_segredo_e_so_do_dono",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:516:9: 644: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-25979-dono/r.wal · 6 registros · cabeça #5e6adb4a4614 execução exec-ZQ7 · Treasurer.settle · Codex #27cda7f99b01 2 intenção(ões): 1 fechada(s), 1 em aberto, 0 escalad"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:516:9: 644: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-22720-dono/r.wal · 6 registros · cabeça #5793ae6dc6aa execução exec-ZQ7 · Treasurer.settle · Codex #27cda7f99b01 2 intenção(ões): 1 fechada(s), 1 em aberto, 0 escalad"
   },
   {
     "mutacao": "WAL: o arquivo que já existia não é recriado (o segredo iria para um arquivo 0644)",
@@ -186,7 +186,7 @@
     "teste": "hmac_duas_quedas_e_o_mesmo_segredo",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:671:13: authorized-1: marcador que não é do WAL: primeira <!-- aletheia:93e54bdbc821c0600021a0a3ec080c42a33303880d2d2447a6928d749cbd8294 --> stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/sr"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:671:13: authorized-1: marcador que não é do WAL: primeira <!-- aletheia:2c536ce105f46be8b26a46ba9a38413fd5a289d36cc3305e876df7bae104ad56 --> stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/sr"
   },
   {
     "mutacao": "athc: um WAL legado retomado com --key-ids hmac troca de derivação",
@@ -195,7 +195,7 @@
     "teste": "um_wal_legado_e_retomado_no_formato_legado",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:658:9: assertion `left == right` failed: supervisionado: [\"primeira\\n\\n<!-- aletheia:6390e2c3f494a47c2b599edc693077a16fa4006c91b5ccd2653823bd3cd8cdc4 -->\", \"segunda\\n\\n<!-- aletheia:6ac12b46f3bb31f5dd1517c95d8b2c170f0f7bb3aea71e4e7af71fa7f1e377f3 -->\", "
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:658:9: assertion `left == right` failed: supervisionado: [\"primeira\\n\\n<!-- aletheia:fd4ef5c8a478adf2f201fb367a71184aa252ce7a5754ef0ecf9bdfa94c382b22 -->\", \"segunda\\n\\n<!-- aletheia:0e050712553fb0b2370c40957b564cf9b894c3d732224d82fd1de9f988edf32b -->\", "
   },
   {
     "mutacao": "athc: o WAL com o segredo não é protegido (0600)",
@@ -204,16 +204,52 @@
     "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:695:13: authorized-1: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-notas-30483-authorized-1/n.wal · 1 registros · cabeça #5b5551ae07c9 erro: K0005: o WAL `/tmp/ath-chaves-notas-30483-authorized-1/n.wal` guarda o segredo das"
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:695:13: authorized-1: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-notas-27325-authorized-1/n.wal · 1 registros · cabeça #c7c9ef5d58d8 erro: K0005: o WAL `/tmp/ath-chaves-notas-27325-authorized-1/n.wal` guarda o segredo das"
   },
   {
-    "mutacao": "runtime: a derivação nova aceita com o ciclo de vida ancorado da RC4",
-    "arquivo": "crates/arx/src/lib.rs",
+    "mutacao": "derivação: aceita com autoridade temporal (a âncora da RC4)",
+    "arquivo": "crates/arx/src/keyid.rs",
     "alvo": "-p athc --test ciclo2_chaves",
     "teste": "com_a_ancora_da_rc4_a_derivacao_nova_e_recusada",
     "compila": true,
     "detectada": true,
     "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:805:5: ✓ verificado: E0 E1 E2 E3 E5 E6 · Codex #ac4d1acd592e ▶ Treasurer.settle(\"Pague 120.00 a ACME (NF 4471) e 75.50 a BETA; ag\"…) provedor: scripted t +Δt ✗ abortado: R0639 o protocolo RC4 (autoridade temporal) exige o registro de ciclo de vida ancor"
+  },
+  {
+    "mutacao": "derivação: aceita com ferramentas ligadas por MCP",
+    "arquivo": "crates/arx/src/keyid.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "com_mcp_a_derivacao_nova_e_recusada",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:829:5: ✓ verificado: E0 E1 E2 E3 E5 E6 · Codex #2a5eab90c182 erro: R0645: `bind gi‹secret:GH_TOKEN›hub`: o servidor MCP não pôde ser ligado: o servidor ‹secret:GH_TOKEN›erminou an‹secret:GH_TOKEN›es de responder à sonda `server/discover` (exi‹secret:GH_"
+  },
+  {
+    "mutacao": "athc run: a recusa só depois de montar o host (o servidor MCP é iniciado)",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "com_mcp_a_derivacao_nova_e_recusada",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:829:5: ✓ verificado: E0 E1 E2 E3 E5 E6 · Codex #2a5eab90c182 erro: R0645: `bind gi‹secret:GH_TOKEN›hub`: o servidor MCP não pôde ser ligado: o servidor ‹secret:GH_TOKEN›erminou an‹secret:GH_TOKEN›es de responder à sonda `server/discover` (exi‹secret:GH_"
+  },
+  {
+    "mutacao": "athc recover: a recusa só depois de montar o host (WAL forjado; o servidor MCP é iniciado)",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "um_wal_forjado_nao_fura_os_bloqueios",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:912:9: recover: ✓ WAL íntegro: /tmp/ath-chaves-31504-forjado/m.wal · 1 registros · cabeça #e3e6448c9dcc execução exec-m · Triager.triage · Codex #2a5eab90c182 0 intenção(ões): 0 fechada(s), 0 em aberto, 0 escalada(s) antes; 0 saga(s) interrompida(s) err"
+  },
+  {
+    "mutacao": "athc resume: a âncora é consultada antes da recusa (WAL forjado)",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "um_wal_forjado_nao_fura_os_bloqueios",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:894:5: erro: L0005: a âncora da fita não respondeu: Unreachable(\"resposta ilegível: EOF while parsing a value at line 1 column 0\"); nada foi executado stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/libr"
   },
   {
     "mutacao": "WAL: o `append` recria um WAL com segredo que sumiu",
@@ -231,6 +267,6 @@
     "teste": "wal::tests::a_wal_with_the_secret_is_born_private_and_is_never_recreated",
     "compila": true,
     "detectada": true,
-    "primeira_falha": "panicked at crates/arx/src/wal.rs:366:37: wal: não foi possível abrir `/tmp/wal-32404-privado.wal/w.jsonl` para escrita: No such file or directory (os error 2) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core"
+    "primeira_falha": "panicked at crates/arx/src/wal.rs:366:37: wal: não foi possível abrir `/tmp/wal-796-privado.wal/w.jsonl` para escrita: No such file or directory (os error 2) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::"
   }
 ]

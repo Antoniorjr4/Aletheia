@@ -107,6 +107,37 @@ pub fn message(run: &str, n: u64, role: Role) -> Vec<u8> {
     m
 }
 
+/// **Onde a derivação nova não vale** (decisão de 30/11): o motivo da recusa, ou `None`.
+///
+/// * `K0008`, autoridade temporal (o ciclo de vida ancorado da RC4): a âncora confere o recibo
+///   assinado do provedor contra `{run}:{key}`, que ela calcula sozinha. Com a identidade
+///   derivada ela não teria como calcular, e qualquer regra substituta mudaria essa garantia.
+///   O bloqueio fica; a compatibilidade é uma etapa independente, e `lifecycle.rs` não muda.
+/// * `K0009`, ferramentas ligadas por MCP: o caminho do marcador por MCP não tem validação
+///   própria com a derivação nova, e a compensação por MCP não tem como citar a operação.
+///
+/// Quem inicia, retoma ou recupera uma execução confere isto **antes** de montar o host (ligar um
+/// `bind` MCP já inicia o servidor) e antes de falar com a âncora.
+pub fn refusal(m: &ath_syntax::ast::Module) -> Option<String> {
+    use ath_syntax::ast::{Guarantee, Item};
+    if m.items.iter().any(|i| matches!(i, Item::Authority(d) if d.guarantee() == Guarantee::Temporal)) {
+        return Some(
+            "K0008: a derivação `hmac` das identidades das chaves ainda não vale com o ciclo de vida ancorado \
+             (autoridade temporal, RC4): a âncora confere o recibo contra `execução:kN`. Use a derivação legada; \
+             nada foi enviado"
+                .into(),
+        );
+    }
+    if m.items.iter().any(|i| matches!(i, Item::Bind(b) if b.mcp.is_some())) {
+        return Some(
+            "K0009: a derivação `hmac` das identidades das chaves ainda não foi validada com ferramentas ligadas \
+             por MCP; use a derivação legada. Nada foi enviado"
+                .into(),
+        );
+    }
+    None
+}
+
 /// O comprimento da execução entra na mensagem em 32 bits: um identificador de execução fora de
 /// qualquer uso razoável é recusado, em vez de truncado.
 pub const MAX_RUN: usize = 4096;
