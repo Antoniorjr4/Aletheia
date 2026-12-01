@@ -2010,6 +2010,10 @@ impl<'m> Arx<'m> {
             // obrigação fica escalada, com o motivo. A guarda é conferida antes de CADA reenvio:
             // uma passagem longa (prazo grande, processo suspenso) pode sair da janela no meio.
             let mut window: Option<String> = None;
+            // (sem combustível o laço não roda: a janela é conferida mesmo assim, para o motivo)
+            if fuel == 0 && decl.provider == ProviderClass::Idempotent {
+                window = self.resend_blocked(&tool, d["at"].as_u64());
+            }
             if decl.provider != ProviderClass::Opaque {
                 for _ in 0..fuel {
                     if decl.provider == ProviderClass::Idempotent {
@@ -2064,8 +2068,8 @@ impl<'m> Arx<'m> {
                     };
                     let mut d = json!({ "key": key, "reason": reason, "attempts": tries });
                     // Λgent-01, A2: o que a última resposta trouxe (código, estado, identificador)
-                    // fica com a obrigação, para quem a recebe
-                    if let Some(seen) = self.host.observed() {
+                    // fica com a obrigação, para quem a recebe (só se houve reenvio nesta passagem)
+                    if let Some(seen) = self.host.observed().filter(|_| tries > 0) {
                         d["observed"] = seen;
                     }
                     self.wlog("escalate", d)

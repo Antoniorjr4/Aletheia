@@ -437,7 +437,7 @@ retomada 22 h depois (reenvia); 23 h 30 depois (bloqueia, com a chave ainda guar
 recover` com intenção em aberto 25 h depois; relógio duas horas para trás; relógio do executor
 30 h adiantado.
 
-### 9.6 Estados finais dos 42 cenários
+### 9.6 Estados finais dos 43 cenários
 
 | estado | cenários | `estado.py` |
 | --- | --- | --- |
@@ -447,6 +447,7 @@ recover` com intenção em aberto 25 h depois; relógio duas horas para trás; r
 | obrigação transferida e depois fechada com evidência, dentro da janela; o programa não continuou | 3 | 3 |
 | não resolvido: obrigação transferida a um humano | 13 | 3 |
 | não resolvido por desenho (`recover` não estorna, L4) | 1 | 3 |
+| não resolvido: cobrado; o estorno foi recusado e o programa abortou | 1 | 3 |
 | risco residual (relógio do executor parado) | 1 | 0 |
 
 Resumo determinístico em `examples/agent01/evidence/a2-cenarios.json`, conferido por teste. A
@@ -457,16 +458,27 @@ pelo programa sem as opções novas.
 transfere. O Λgent-01 classifica a execução por
 `examples/agent01/estado.py <wal> <journal do último run ou resume>`:
 
-- **0**, concluída: o programa chegou ao fim, sem desvio do tratador, e nada ficou pendente;
-- **1**, falhou: o programa abortou e nada ficou pendente (a operação recusada não foi aplicada);
-- **3**, não concluída: há obrigação transferida ou intenção sem desfecho; ou o journal não tem
-  fim (a execução foi interrompida); ou o tratador encerrou a execução.
+- **0**, concluída: o programa chegou ao fim (`end` é a última entrada do journal, sem desvio do
+  tratador) e nada ficou pendente;
+- **1**, falhou sem efeito: o programa abortou, nada ficou pendente e **nenhuma** operação com
+  chave foi aplicada;
+- **3**, não concluída: há obrigação transferida ou intenção sem desfecho; o journal não termina
+  em `end` ou `abort` (a execução foi interrompida); o tratador encerrou a execução; o programa
+  abortou **depois** de uma operação aplicada (cobrou, e o estorno foi recusado); ou o WAL tem
+  saga aberta, pendente ou com resíduo;
+- **2**, erro: arquivo ilegível, ou o journal não é desta execução (agente, evento ou argumentos
+  diferentes dos do cabeçalho do WAL).
 
 O journal é exigido porque o WAL registra as operações com chave, não o fim do programa: uma
 execução morta entre a cobrança e o estorno deixa um WAL sem nada em aberto (achado N1 da
-revisão). E uma obrigação transferida que `athc recover` fecha depois não conclui a execução: o
+revisão). Uma obrigação transferida que `athc recover` fecha depois não conclui a execução: o
 programa parou na transferência, não conferiu o estoque e não estornou. O teste da evidência
-exige o código da tabela acima em todos os 42 cenários.
+exige o código da tabela acima em todos os 43 cenários, e `bench/agent01/tests/test_estado.py`
+cobre os casos que um cenário não fabrica.
+
+Dois limites do utilitário: o journal não traz o identificador da execução, e a conferência com o
+WAL é pelo agente, pelo evento e pelos argumentos (dois pedidos idênticos não são distinguidos:
+use um journal por execução); e ele lê só o que o agente registrou.
 
 O utilitário lê o que o agente registrou. No cenário de risco residual ele devolve 0: o agente não
 sabe da duplicação, e ele também não.
@@ -527,12 +539,13 @@ programa fixar uma.
 
 | | resultado |
 | --- | --- |
-| `agent01.rs` (contrato declarado, 42 cenários) | 31 testes |
+| `agent01.rs` (contrato declarado, 43 cenários) | 32 testes |
 | `agent01_legado.rs` (sem o contrato, 31 cenários da A1) | 25 testes (os 24 da A1 e o da raiz do Codex) |
-| `agent01_janela.rs` (a guarda, por dentro) | 7 testes |
+| `agent01_janela.rs` (a guarda, por dentro) | 8 testes |
+| `bench/agent01/tests/test_estado.py` (o utilitário de estado) | 7 testes |
 | `agent01_provedor.rs` | 14 testes |
 | `classify` e o estado esperado (`crates/arx`) | 3 testes; os de `classify` são exaustivos de 100 a 599 |
-| mutações da A2 (`bench/agent01/mutacoes_a2.py`, 46) | MUTACOES |
+| mutações da A2 (`bench/agent01/mutacoes_a2.py`, 47) | MUTACOES |
 | revisão independente | três rodadas, seção 9.11 |
 
 ### 9.11 Revisão independente
@@ -562,10 +575,25 @@ de furar a recusa) e M1 a B7 fechados, com B5 parcial. Achados novos:
 | --- | --- | --- |
 | N1, alta | `estado.py` dizia "concluída" para uma execução interrompida com o cliente cobrado e sem estorno, e o teste não cobria esse estado (reproduzido) | o utilitário passou a exigir o journal; o teste exige o código de saída em todos os cenários |
 | N2, média | a recuperação conferia a janela uma vez e fazia até `fuel` reenvios (reproduzido com reenvios de uma hora) | conferida antes de cada reenvio |
-| N3 | a correção do B5 fazia `recover` dizer "nada foi reenviado" depois de reenviar | a mensagem fala da tentativa mais recente |
+| N3 | a correção do B5 fazia `recover` dizer "nada foi reenviado" depois de reenviar | a mensagem fala da última recuperação registrada e não afirma mais que nada foi reenviado (ver a terceira rodada) |
 | N4 a N6 | afirmações do relatório; diagnósticos `E0441` repetidos e em ordem enganosa; `408` aceito em `.replay`; estado ausente gravado como o texto "null" | corrigidos |
 
-**Terceira rodada.** TERCEIRA
+**Terceira rodada (sobre `37cf09f`), curta.** N2 e N5 fechados (nenhuma recusa se perdeu na
+reordenação dos diagnósticos); N1 e N3 parciais:
+
+| | achado | o que foi feito |
+| --- | --- | --- |
+| R3-1, alta | `estado.py` devolvia 1 ("falhou") com o cliente cobrado e o estorno recusado (reproduzido) | 1 só quando nenhuma operação foi aplicada; abortar depois de uma operação aplicada é 3. Cenário novo e teste |
+| R3-2, média | `estado.py` não ligava o journal ao WAL, aceitava um `end` que não era a última entrada e ignorava sagas | confere agente, evento e argumentos; o fim tem de ser a última entrada; saga aberta ou com resíduo é 3. O journal não traz o identificador da execução: limite declarado |
+| R3-3, média | `recover` ainda dizia "nada foi reenviado" quando o tratador tinha reenviado depois do bloqueio | a frase foi retirada; a mensagem diz que a última recuperação foi bloqueada pela janela e que `--retry-escalated` só reenvia dentro dela |
+| R3-4, R3-5 | com `--fuel 0` o motivo da janela se perdia; o bloqueio podia anexar um `observed` alheio | corrigidos, com teste |
+
+**As correções da terceira rodada não passaram por uma quarta.** São pequenas e têm regressões
+próprias, mas a revisão independente não as viu.
+
+Limite que fica: os reenvios do tratador vão para o journal, não para o WAL. `athc recover` lê o
+WAL: a mensagem dele descreve a última recuperação, não tudo o que foi enviado. Quem recebe a
+obrigação lê o journal.
 
 O que a revisão não cobriu, por declaração dela: as quedas com concessões executadas de fato (só
 por leitura); o ramo temporal em execução; a fidelidade do provedor local à Stripe; o CI.
