@@ -14,6 +14,7 @@ pub mod cassette;
 pub mod grant;
 pub mod host;
 pub mod journal;
+pub mod keyid;
 pub mod lifecycle;
 pub mod lock;
 pub mod mcp;
@@ -261,6 +262,10 @@ pub struct Arx<'m> {
     pub meter: Meter,
     pub journal: Journal,
     pub clock: f64,
+    /// O mesmo relógio em µs inteiros: cada avanço é arredondado uma vez, na fronteira (host,
+    /// provedor, espera). O `await` conta o prazo por ele, e não por diferenças do `clock` em `f64`,
+    /// cujo arredondamento depende do valor do relógio (Ciclo 2, E4, revisões A1 e A1').
+    pub ticks_us: i64,
     pub events: Vec<Event>,
     scopes: Vec<Vec<(String, Value)>>,
     next_key: u64,
@@ -305,6 +310,9 @@ pub struct Arx<'m> {
     /// As concessões desta execução (`s.authorizes`) e a identidade da execução.
     pub grants: grant::GrantStore,
     pub run_id: String,
+    /// A derivação das identidades externas das chaves (`keyid`). `None`: a legada,
+    /// `{run_id}:k{n}`, como em toda execução anterior ao endurecimento.
+    key_ids: Option<keyid::KeyIds>,
     /// As concessões reivindicadas pela avaliação em curso (ainda não consumidas).
     claim: Vec<usize>,
     /// O contrato em curso consultou uma concessão: a sua recusa é linear, não defeito da análise.
@@ -427,6 +435,7 @@ impl<'m> Arx<'m> {
             meter: Meter::default(),
             journal: Journal::default(),
             clock: 0.0,
+            ticks_us: 0,
             events: Vec::new(),
             scopes: Vec::new(),
             next_key: 1,
@@ -457,6 +466,7 @@ impl<'m> Arx<'m> {
             auth: Vec::new(),
             grants: grant::GrantStore::default(),
             run_id: String::new(),
+            key_ids: None,
             claim: Vec::new(),
             linear: false,
             grants_logged: false,
@@ -691,6 +701,29 @@ impl<'m> Arx<'m> {
     }
 
     /// Executa `on <event>` do agente. Capacidades concedidas = as declaradas nos parâmetros.
+    /// Fixa a derivação das identidades externas desta execução, no runtime e no host. Vem antes
+    /// de qualquer efeito: do cabeçalho do WAL numa retomada, ou da opção de quem inicia.
+    ///
+    /// Não vale com autoridade temporal (`K0008`) nem com ferramentas por MCP (`K0009`): ver
+    /// `keyid::refusal`. O `athc` confere o mesmo antes de montar o host; aqui é a última barreira.
+    pub fn set_key_ids(&mut self, ids: keyid::KeyIds) -> Result<(), String> {
+        if let Some(why) = keyid::refusal(self.m) {
+            return Err(why);
+        }
+        if !self.host.set_key_ids(&ids) {
+            return Err(
+                "K0006: o host desta execução não adota a derivação das identidades das chaves; nada foi enviado"
+                    .into(),
+            );
+        }
+        self.key_ids = Some(ids);
+        Ok(())
+    }
+
+    pub fn key_ids(&self) -> keyid::KeyIds {
+        self.key_ids.clone().unwrap_or_else(|| keyid::KeyIds::legacy(&self.run_id))
+    }
+
     pub fn run(&mut self, agent: &str, event: &str, args: Vec<Value>) -> Result<Value, RtError> {
         let (a, h) = self
             .handler(agent, event)
@@ -706,10 +739,9 @@ impl<'m> Arx<'m> {
         // registro reaceito, o tempo atestado. Sem isso, nada (`R0639`).
         self.lc_start()?;
         // **Os argumentos `Trusted` são de quem diz ser.** Com uma autoridade declarada, um
-        // parâmetro rotulado `Trusted` só é aceito com a assinatura dela sobre a execução e os
+        // parâmetro rotulado `Trusted` (também sob `own` ou `^ Internal`; revisão da E3, M2) só é aceito com a assinatura dela sobre a execução e os
         // argumentos: o pedido de uma execução não vale em outra.
-        let trusted_param =
-            h.params.iter().any(|p| matches!(&p.ty, TypeExpr::Labeled(_, ath_syntax::ast::Label::Trusted, _)));
+        let trusted_param = h.params.iter().any(|p| p.ty.top_label() == Some(ath_syntax::ast::Label::Trusted));
         if trusted_param && !self.authorities.is_empty() {
             let by = match self.args_attestation.as_ref() {
                 Some((raw, text)) => {
@@ -1024,7 +1056,8 @@ impl<'m> Arx<'m> {
             ExprKind::Binary(op, l, r) => self.binary(*op, l, r),
             ExprKind::Unary(op, x) => match (op, self.eval(x)?) {
                 (UnOp::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
-                (UnOp::Neg, Value::Int(n)) => Ok(Value::Int(-n)),
+                // `i64` com volta, como `+ - *` e o runtime Python (E4: `-i64::MIN` abortava o processo)
+                (UnOp::Neg, Value::Int(n)) => Ok(Value::Int(n.wrapping_neg())),
                 _ => Err(rt("R0103", "operando inválido").into()),
             },
             ExprKind::If { cond, then, els } => match self.eval(cond)? {
@@ -1044,7 +1077,10 @@ impl<'m> Arx<'m> {
                 let scope = arm
                     .binds
                     .iter()
-                    .filter_map(|b| fields.iter().find(|(k, _)| *k == b.name).map(|(k, v)| (k.clone(), v.clone())))
+                    .zip(&arm.fields)
+                    .filter_map(|(b, f)| {
+                        fields.iter().find(|(k, _)| *k == f.name).map(|(_, v)| (b.name.clone(), v.clone()))
+                    })
                     .collect();
                 self.scopes.push(scope);
                 let r = self.eval(&arm.body);
@@ -1323,17 +1359,23 @@ impl<'m> Arx<'m> {
 
         let prev = std::mem::replace(&mut self.obligation, true);
         let mut residual = Vec::new();
-        for op in ops.iter().rev() {
+        for (slot, op) in ops.iter().enumerate().rev() {
             let Some(comp) = op.tool.compensator.as_ref().and_then(|c| self.tools.get(c.name.as_str()).copied()) else {
                 residual.push(format!("{}: sem compensador", op.tool.name.name));
                 continue;
             };
             let key = op.args.iter().find_map(|v| if let Value::Key(k) = v { Some(format!("k{k}")) } else { None });
-            // RC5: uma compensação que a execução original já fez não é refeita
-            let done = self
-                .resume
-                .as_ref()
-                .and_then(|rs| rs.compensated.get(&(sid, key.clone().unwrap_or_default())).copied());
+            // RC5: uma compensação que a execução original já fez não é refeita. Sem chave, a
+            // operação é identificada pela posição na saga (`#slot`): com uma só identidade para
+            // todas, a retomada pulava compensações que não tinham sido feitas (quarta revisão da
+            // E4, achado incidental). WAL anterior, sem `slot`: a identidade antiga
+            let ident = key.clone().unwrap_or_else(|| format!("#{slot}"));
+            let done = self.resume.as_ref().and_then(|rs| {
+                rs.compensated
+                    .get(&(sid, ident.clone()))
+                    .or_else(|| if key.is_none() { rs.compensated.get(&(sid, String::new())) } else { None })
+                    .copied()
+            });
             if let Some(ok) = done {
                 self.journal.push(
                     self.clock,
@@ -1349,10 +1391,16 @@ impl<'m> Arx<'m> {
                 residual.push(format!("{}: retomada divergente, nada é enviado", comp.name.name));
                 continue;
             }
-            match self.host.call(&comp.name.name, &op.args) {
+            let res = match self.host.compensate(&comp.name.name, &op.args) {
+                Ok((_, lat)) if !(lat.is_finite() && lat >= 0.0) => {
+                    Err(HostError::Failed(format!("`{}`: latência inválida devolvida pelo host", comp.name.name)))
+                }
+                r => r,
+            };
+            match res {
                 Ok((out, lat)) => {
-                    self.clock += lat;
-                    self.meter.settle(0, comp.usd, lat);
+                    let q = self.advance(lat);
+                    self.meter.settle(0, comp.usd, q);
                     if comp.usd > op.held.0 + 1e-12 || lat > op.held.1 + 1e-9 {
                         // A hipótese `cc ≤ ccost` falhou: o compensador custou mais do que o
                         // contrato reservou. Fica no journal; o orçamento não é mais garantido.
@@ -1368,14 +1416,19 @@ impl<'m> Arx<'m> {
                         "compensate",
                         json!({ "of": op.tool.name.name, "tool": comp.name.name, "key": key, "ok": true, "result": out.to_json() }),
                     );
-                    self.wlog("compensated", json!({ "saga": sid, "of": op.tool.name.name, "key": key, "ok": true }));
+                    self.wlog(
+                        "compensated",
+                        json!({ "saga": sid, "of": op.tool.name.name, "key": key, "slot": slot, "ok": true }),
+                    );
                     self.line(format!("↩ {}({})", comp.name.name, key.unwrap_or_default()), out.show(), lat, None);
                 }
                 Err(e) => {
                     let msg = match e {
                         HostError::Failed(m) | HostError::Unreachable(m) => m,
                         HostError::Timeout { elapsed } => {
-                            self.clock += elapsed;
+                            // um `elapsed` inválido do host conta como o contrato (quinta revisão)
+                            let elapsed = if elapsed.is_finite() && elapsed >= 0.0 { elapsed } else { comp.latency };
+                            self.advance(elapsed);
                             format!("`{}` sem resposta em {elapsed:.1} s", comp.name.name)
                         }
                     };
@@ -1384,7 +1437,10 @@ impl<'m> Arx<'m> {
                         "compensate",
                         json!({ "of": op.tool.name.name, "tool": comp.name.name, "key": key, "ok": false, "error": msg }),
                     );
-                    self.wlog("compensated", json!({ "saga": sid, "of": op.tool.name.name, "key": key, "ok": false }));
+                    self.wlog(
+                        "compensated",
+                        json!({ "saga": sid, "of": op.tool.name.name, "key": key, "slot": slot, "ok": false }),
+                    );
                     self.line(
                         format!("↩ {}({})", comp.name.name, key.unwrap_or_default()),
                         msg.clone(),
@@ -1435,26 +1491,48 @@ impl<'m> Arx<'m> {
         r
     }
 
+    /// Avança o relógio, em `f64` e em µs inteiros (o avanço arredondado uma vez), e devolve o
+    /// avanço arredondado, em segundos: é o que o medidor liquida. O medidor em tempo cru e o
+    /// `await` em µs arredondados divergiam em até 0,5 µs por avaliação, e o orçamento podia se
+    /// esgotar conforme um dado protegido num programa que o E6 aceitava (quinta revisão da E4).
+    fn advance(&mut self, dt: f64) -> f64 {
+        self.clock += dt;
+        let us = (dt * 1e6).round() as i64;
+        self.ticks_us = self.ticks_us.saturating_add(us);
+        us as f64 / 1e6
+    }
+
     /// Pós-condição observada: sonda até ser verdadeira ou até o prazo esgotar.
+    ///
+    /// O prazo é contado em µs inteiros desde a entrada, não no relógio absoluto em `f64` (Ciclo 2,
+    /// E4, revisão A1): com `deadline = start + within`, o arredondamento fazia o número de
+    /// avaliações depender do relógio na entrada, que pode depender de dado protegido (chamadas
+    /// num ramo anterior). Assim, o número depende só do prazo e das latências da condição.
     fn await_cond(&mut self, cond: &Expr, within: f64) -> R<Value> {
         let start = self.clock;
-        let deadline = start + within;
+        let within_us = (within * 1e6).round() as i64;
+        let poll_us = (AWAIT_POLL * 1e6).round() as i64;
+        let mut elapsed_us: i64 = 0;
         loop {
+            let before = self.ticks_us;
             let ok = match self.eval(cond)? {
                 Value::Bool(b) => b,
                 _ => return Err(rt("R0103", "pós-condição não booleana").into()),
             };
+            elapsed_us += self.ticks_us - before;
             if ok {
                 self.journal.push(self.clock, "await_ok", json!({ "after_s": self.clock - start }));
                 return Ok(Value::Unit);
             }
-            if self.clock >= deadline {
+            if elapsed_us >= within_us {
                 self.journal.push(self.clock, "await_timeout", json!({ "within_s": within }));
                 return Err(rt("R0910", format!("pós-condição não observada em {within:.0} s")).into());
             }
-            let step = (deadline - self.clock).min(AWAIT_POLL);
-            self.clock += step;
-            self.meter.settle(0, 0.0, step);
+            let step_us = (within_us - elapsed_us).min(poll_us);
+            elapsed_us += step_us;
+            self.clock += step_us as f64 / 1e6;
+            self.ticks_us += step_us;
+            self.meter.settle(0, 0.0, step_us as f64 / 1e6);
         }
     }
 
@@ -1524,8 +1602,8 @@ impl<'m> Arx<'m> {
                 },
                 ProviderClass::Queryable => self.host.status_with(&tool, key, &args),
             };
-            self.clock += lat;
-            self.meter.settle(0, 0.0, lat);
+            let q = self.advance(lat);
+            self.meter.settle(0, 0.0, q);
             let label = match &status {
                 Status::Done(_) => "done",
                 Status::NotApplied => "not_applied",
@@ -1548,8 +1626,8 @@ impl<'m> Arx<'m> {
                     break;
                 }
                 Status::Unknown if attempt < fuel => {
-                    self.clock += RECONCILE_BACKOFF;
-                    self.meter.settle(0, 0.0, RECONCILE_BACKOFF);
+                    let q = self.advance(RECONCILE_BACKOFF);
+                    self.meter.settle(0, 0.0, q);
                 }
                 Status::Unknown => {}
             }
@@ -1918,7 +1996,7 @@ impl<'m> Arx<'m> {
                     .zip(op["args"].as_array().into_iter().flatten())
                     .map(|(p, j)| self.arg_from_json(j, &p.ty))
                     .collect();
-                let ok = match args.map(|a| self.host.call(&comp.name.name, &a)) {
+                let ok = match args.map(|a| self.host.compensate(&comp.name.name, &a)) {
                     Some(Ok(_)) => true,
                     // o provedor não foi alcançado: o estorno não saiu. A saga continua aberta
                     // para a próxima recuperação; nada é dado por compensado nem por perdido
@@ -1977,7 +2055,8 @@ impl<'m> Arx<'m> {
             (BinOp::Sub, Value::Int(a), Value::Int(b)) => Value::Int(a.wrapping_sub(b)),
             (BinOp::Mul, Value::Int(a), Value::Int(b)) => Value::Int(a.wrapping_mul(b)),
             (BinOp::Div, Value::Int(_), Value::Int(0)) => return Err(rt("R0107", "divisão por zero").into()),
-            (BinOp::Div, Value::Int(a), Value::Int(b)) => Value::Int(a / b),
+            // `i64::MIN / -1` volta a `i64::MIN` (E4: abortava o processo)
+            (BinOp::Div, Value::Int(a), Value::Int(b)) => Value::Int(a.wrapping_div(b)),
             (BinOp::Lt, Value::Int(a), Value::Int(b)) => Value::Bool(a < b),
             (BinOp::Le, Value::Int(a), Value::Int(b)) => Value::Bool(a <= b),
             (BinOp::Gt, Value::Int(a), Value::Int(b)) => Value::Bool(a > b),
@@ -2086,6 +2165,22 @@ impl<'m> Arx<'m> {
                 }
                 return Ok(Value::Text(parts.join(&sep)));
             }
+            "contains" => {
+                let (Value::Text(t), Value::Text(p)) = (self.eval(&args[0])?, self.eval(&args[1])?) else {
+                    return Err(rt("R0103", "`contains` sobre valor não textual").into());
+                };
+                return Ok(Value::Bool(t.contains(p.as_str())));
+            }
+            "lower" | "ascii_letters" | "ascii_digits" => {
+                let Value::Text(t) = self.eval(&args[0])? else {
+                    return Err(rt("R0103", format!("`{}` sobre valor não textual", callee.name)).into());
+                };
+                return Ok(match callee.name.as_str() {
+                    "lower" => Value::Text(t.to_ascii_lowercase()),
+                    "ascii_letters" => Value::Int(t.chars().filter(char::is_ascii_alphabetic).count() as i64),
+                    _ => Value::Int(t.chars().filter(char::is_ascii_digit).count() as i64),
+                });
+            }
             "len" => {
                 return match self.eval(&args[0])? {
                     Value::List(items) => Ok(Value::Int(items.len() as i64)),
@@ -2115,15 +2210,25 @@ impl<'m> Arx<'m> {
             for a in args {
                 vals.push(self.eval(a)?);
             }
-            let arg = vals.into_iter().next().unwrap_or(Value::Unit);
-            return Ok(Value::Bool(self.eval_policy(p, arg)?));
+            let mut it = vals.into_iter();
+            let arg = it.next().unwrap_or(Value::Unit);
+            return Ok(Value::Bool(self.eval_policy_with(p, arg, it.next())?));
         }
         Err(rt("R0108", format!("função `{}` desconhecida", callee.name)).into())
     }
 
     fn eval_policy(&mut self, p: &'m PolicyDecl, arg: Value) -> R<bool> {
+        self.eval_policy_with(p, arg, None)
+    }
+
+    /// A política de `keeping` com estado: o segundo argumento é a lista dos já aceitos.
+    fn eval_policy_with(&mut self, p: &'m PolicyDecl, arg: Value, accepted: Option<Value>) -> R<bool> {
         let saved = std::mem::take(&mut self.scopes);
-        self.scopes = vec![vec![(p.params[0].name.name.clone(), arg)]];
+        let mut frame = vec![(p.params[0].name.name.clone(), arg)];
+        if let (Some(acc), Some(param)) = (accepted, p.params.get(1)) {
+            frame.push((param.name.name.clone(), acc));
+        }
+        self.scopes = vec![frame];
         let r = self.eval(&p.body);
         self.scopes = saved;
         match r? {
@@ -2183,6 +2288,24 @@ impl<'m> Arx<'m> {
                 }
                 // a entrada observada antes da queda: o relógio e o medidor voltam ao que eram
                 self.clock = rec["clock"].as_f64().unwrap_or(0.0).max(self.clock);
+                // O relógio em µs avança pelo que a chamada avançou ao vivo (`dt_us`), não até o valor
+                // absoluto da fita: eventos pulados na retomada (uma compensação já feita) não
+                // avançam o relógio, e saltar até o absoluto punha a latência deles dentro do tempo
+                // decorrido do `await` seguinte (quarta revisão da E4, R4-A1). Recalcular do relógio
+                // em `f64` refazia o arredondamento do A1' (terceira revisão, R3-A1). O relógio em µs
+                // só é usado por diferenças, no `await`. Fita sem `dt_us`: o valor da fita, e, sem
+                // ele (anterior a 29/11), o cálculo antigo; o `await` depois dessas retomadas pode
+                // avaliar a condição um número diferente de vezes (seção 4 de `docs/CICLO-2.md`)
+                // `dt_us` presente tem de ser um inteiro ≥ 0: um valor inválido caía em silêncio no
+                // salto absoluto do R4-A1 (quinta revisão)
+                if !rec["dt_us"].is_null() && !rec["dt_us"].as_i64().is_some_and(|d| d >= 0) {
+                    return Err(self.diverge(format!("{what}: a fita registra `dt_us` inválido: {}", rec["dt_us"])));
+                }
+                self.ticks_us = match (rec["dt_us"].as_i64(), rec["ticks_us"].as_i64()) {
+                    (Some(dt), _) => self.ticks_us.saturating_add(dt),
+                    (None, Some(t)) => self.ticks_us.max(t),
+                    (None, None) => self.ticks_us.max((self.clock * 1e6).round() as i64),
+                };
                 if let Some(m) = rec["meter"].as_array() {
                     // (só para cima: a fita nunca diminui o que a re-execução já contou)
                     self.meter.tok = m.first().and_then(|x| x.as_u64()).unwrap_or(0).max(self.meter.tok);
@@ -2347,9 +2470,11 @@ impl<'m> Arx<'m> {
             }
         }
         let depth = self.sagas.last().map_or(0, |f| f.len());
+        let t0 = self.ticks_us;
         let r = self.call_tool_live(t, args);
         let pushed = self.sagas.last().map_or(0, |f| f.len()) > depth;
-        self.record_ret(&name, &key, n, &ah, &r, pushed);
+        let dt = self.ticks_us - t0;
+        self.record_ret_dt(&name, &key, n, &ah, &r, pushed, Some(dt));
         r
     }
 
@@ -2410,12 +2535,21 @@ impl<'m> Arx<'m> {
         };
         let Value::List(items) = std::mem::replace(&mut fields[pos].1, Value::Unit) else { unreachable!() };
         let (mut kept, mut dropped) = (Vec::new(), Vec::new());
+        let stateful = q.params.len() == 2;
+        let proposed = if k.all { items.clone() } else { Vec::new() };
         for x in items {
-            if self.eval_policy(q, x.clone())? {
+            // Em ordem. Um erro ao avaliar a política aborta o `refine`: nunca vira aceitação.
+            let acc = stateful.then(|| Value::List(kept.clone()));
+            if self.eval_policy_with(q, x.clone(), acc)? {
                 kept.push(x);
             } else {
                 dropped.push(x);
             }
+        }
+        // `keeping all`: uma recusa basta para nada ficar; o que sai é a proposta inteira.
+        if k.all && !dropped.is_empty() {
+            kept.clear();
+            dropped = proposed;
         }
         let min = self
             .m
@@ -2473,6 +2607,22 @@ impl<'m> Arx<'m> {
 
     /// Grava no WAL o que a chamada devolveu ao programa, com o relógio e o medidor.
     fn record_ret(&mut self, tool: &str, key: &Option<String>, n: Option<u64>, ah: &str, r: &R<Value>, pushed: bool) {
+        self.record_ret_dt(tool, key, n, ah, r, pushed, None)
+    }
+
+    /// `dt_us`: quanto a chamada avançou o relógio em µs ao vivo. A retomada avança o relógio por
+    /// ele (quarta revisão da E4, R4-A1).
+    #[allow(clippy::too_many_arguments)]
+    fn record_ret_dt(
+        &mut self,
+        tool: &str,
+        key: &Option<String>,
+        n: Option<u64>,
+        ah: &str,
+        r: &R<Value>,
+        pushed: bool,
+        dt_us: Option<i64>,
+    ) {
         if self.diverged.is_some() {
             return;
         }
@@ -2487,6 +2637,7 @@ impl<'m> Arx<'m> {
         self.tlog(
             "ret",
             json!({ "key": key, "n": n, "tool": tool, "args": ah, "r": body, "clock": self.clock,
+                    "ticks_us": self.ticks_us, "dt_us": dt_us,
                     "meter": [self.meter.tok, self.meter.usd, self.meter.wall], "pushed": pushed }),
         );
     }
@@ -2680,8 +2831,12 @@ impl<'m> Arx<'m> {
         if let Some(k) = key_n {
             self.wcrash(wal::CrashPoint::Sent, k);
         }
-        let (out, lat) = match hr {
-            Ok(r) => r,
+        let (out, lat, lat_ok) = match hr {
+            // Latência não finita ou negativa vinda do host (quarta revisão da E4, BAIXA): o
+            // relógio avança pelo contrato e a resposta é recusada depois de aplicada (R0701, o
+            // `ack` do modelo), em vez de o NaN desligar o medidor ou o `await` não terminar
+            Ok((out, lat)) if lat.is_finite() && lat >= 0.0 => (out, lat, true),
+            Ok((out, _)) => (out, t.latency, false),
             // `Unreachable` na primeira tentativa: a requisição não saiu do processo, a operação
             // não aconteceu. A evidência registrada diz qual dos dois foi.
             Err(e @ (HostError::Failed(_) | HostError::Unreachable(_))) => {
@@ -2700,8 +2855,11 @@ impl<'m> Arx<'m> {
                 return Err(rt("R0600", m).into());
             }
             Err(HostError::Timeout { elapsed }) => {
-                self.clock += elapsed;
-                self.meter.settle(0, t.usd, elapsed);
+                // um `elapsed` não finito ou negativo do host conta como o contrato: NaN desligava
+                // as reservas seguintes, e um valor negativo devolvia orçamento (quinta revisão)
+                let elapsed = if elapsed.is_finite() && elapsed >= 0.0 { elapsed } else { t.latency };
+                let q = self.advance(elapsed);
+                self.meter.settle(0, t.usd, q);
                 let Some(k) = key_n else {
                     // Sem chave não há consequência a reconciliar: o timeout é uma falha comum.
                     return Err(rt("R0601", format!("`{name}` sem resposta em {elapsed:.1} s")).into());
@@ -2737,8 +2895,8 @@ impl<'m> Arx<'m> {
         if let (Some(k), Some(v)) = (key_n, resume::enc(&out)) {
             self.tlog("value", json!({ "key": format!("k{k}"), "value": v, "blame": blame }));
         }
-        self.clock += lat;
-        self.meter.settle(0, t.usd, lat);
+        let q = self.advance(lat);
+        self.meter.settle(0, t.usd, q);
         if t.class == EffClass::Compensable {
             self.push_op(t, &args, held);
         }
@@ -2794,11 +2952,11 @@ impl<'m> Arx<'m> {
             note: None,
             verdict: None,
         });
-        if lat > t.latency + 1e-9 {
+        if !lat_ok || lat > t.latency + 1e-9 {
             self.journal.push(
                 self.clock,
                 "contract_breach",
-                json!({ "tool": name, "declared": t.latency, "observed": lat }),
+                json!({ "tool": name, "declared": t.latency, "observed": if lat_ok { json!(lat) } else { json!("inválida") } }),
             );
             return Err(rt(
                 "R0701",
@@ -2906,8 +3064,8 @@ impl<'m> Arx<'m> {
         let t0 = self.clock;
         // A chamada aconteceu: o consumo é liquidado antes de qualquer veredito sobre o contrato,
         // para que o `spent` do journal inclua também a amostra que o violou.
-        self.clock += wall;
-        self.meter.settle(tok_in + tok_out, usd, wall);
+        let q = self.advance(wall);
+        self.meter.settle(tok_in + tok_out, usd, q);
         // Deriva do contrato, em ordem: modelo servido ≠ contratado, tokens de saída acima do teto,
         // latência acima do contrato, entrada acima de prompt + overhead declarado.
         let served_drift = match (md.meta("id"), c.served_model.as_deref()) {

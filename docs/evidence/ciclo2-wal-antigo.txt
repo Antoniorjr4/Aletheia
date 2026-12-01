@@ -1,0 +1,22 @@
+
+== 0. construção
+   ✓ athc de agora, ath-world e o athc antigo (/tmp/antigo-target/debug/athc)
+
+== 1. o athc de agora, com --key-ids hmac, morre depois de enviar o segundo pagamento
+   ✓ o processo morreu por SIGKILL: 137
+   ✓ o cabeçalho do WAL: run-keyids1
+   ✓ requisições no provedor até aqui: 3 · {"pays_posted":2,"pays_refunded":0,"receipts":0,"scheduled":0,"wires":0}
+
+== 2. o athc antigo recusa o WAL e não envia nada
+   ✓ `recover` do athc antigo: W0004: o WAL `target/ciclo2-wal-antigo/r.wal` não começa com o registro da execução 
+   ✓ requisições no provedor depois do `recover` antigo: 3
+   ✓ `resume` do athc antigo: W0004: o WAL `target/ciclo2-wal-antigo/r.wal` não começa com o registro da execução 
+   ✓ requisições no provedor depois do `resume` antigo: 3
+   ✓ o estado do provedor não mudou: {"pays_posted":2,"pays_refunded":0,"receipts":0,"scheduled":0,"wires":0}
+   ✓ o WAL ficou byte a byte o mesmo: ee3163ad7bb694b8dcbfb2567711cd1b8758358596615bbaef5eb53043dd07c8
+
+== 3. o athc de agora retoma o mesmo WAL e termina
+   ✓ efeitos no provedor: 2 1 1 0
+   ✓ nenhuma requisição levou a identidade da execução
+
+Tudo conferido.

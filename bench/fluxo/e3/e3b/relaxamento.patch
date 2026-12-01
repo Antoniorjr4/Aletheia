@@ -1,0 +1,127 @@
+diff --git a/lean/Aletheia/Flow/Confine.lean b/lean/Aletheia/Flow/Confine.lean
+index aefe653..411251e 100644
+--- a/lean/Aletheia/Flow/Confine.lean
++++ b/lean/Aletheia/Flow/Confine.lean
+@@ -425,7 +425,7 @@ theorem confine (O : Obs) (o : Orc) (P : Prog) : ∀ (n : Nat) (capt : Bool) (Γ
+         simp only [eval, hv]
+         have hkv : L.le κ ⟨κ.a, max κ.b ld.b⟩ := by simp [L.le]; omega
+         have hkb : L.le κ (⟨κ.a, max κ.b ld.b⟩ ⋓ re.x.cont capt) := L.le_trans hkv (L.le_join_l _ _)
+-        have hfail : L.le κ (re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ) := L.le_join_r _ _
++        have hfail : L.le κ (re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ) := L.le_join_r _ _
+         split
+         · split
+           · exact C1.only _ (endorse_quiet _ hka) (fun _ h => by cases h) (fun _ _ => hfail)
+diff --git a/lean/Aletheia/Flow/Core.lean b/lean/Aletheia/Flow/Core.lean
+index e35e69e..2d512d1 100644
+--- a/lean/Aletheia/Flow/Core.lean
++++ b/lean/Aletheia/Flow/Core.lean
+@@ -474,7 +474,9 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
+   | .ret a => do let _ ← a.lab Γ; pure ⟨L.bot, ⟨κ, L.bot⟩, []⟩
+   | .infer _ as => do
+     let ls ← labAll Γ as
+-    pure ⟨⟨2, (L.joins ls).b⟩, ⟨L.bot, κ⟩, []⟩
++    -- o rascunho só depende dos campos (não chama o provedor); a saída do modelo é que não é
++    -- confiável, em `sample` e no veredito de `refine`
++    pure ⟨L.joins ls, ⟨L.bot, κ⟩, []⟩
+   | .sample d => do
+     let ld ← d.lab Γ
+     pure ⟨⟨2, ld.b⟩, ⟨L.bot, κ ⋓ ⟨2, ld.b⟩⟩, []⟩
+@@ -489,7 +491,7 @@ def chk (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → Option Res
+       let kb := kv ⋓ re.x.cont capt
+       let lx : L := ⟨max 1 re.l.a, max ld.b re.l.b⟩ ⋓ kv
+       let rb ← chk P capt ((xd, ⟨2, ld.b⟩ ⋓ kv) :: (x, lx) :: Γ) kb body
+-      pure ⟨rb.l ⋓ kv, ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩, re.cs ++ rb.cs⟩
++      pure ⟨rb.l ⋓ kv, ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ⟩, re.cs ++ rb.cs⟩
+     else none
+   | .atomic rc body _ fx fb _ cx cb => do
+     let rb ← chk P true Γ κ body
+diff --git a/lean/Aletheia/Flow/NI.lean b/lean/Aletheia/Flow/NI.lean
+index 491a776..3e5a603 100644
+--- a/lean/Aletheia/Flow/NI.lean
++++ b/lean/Aletheia/Flow/NI.lean
+@@ -875,7 +875,7 @@ theorem ni_refine (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) (n : Nat)
+     -- aceito o mesmo valor nas duas execuções
+     have accAg : ∀ v dr₁ dr₂, (low O (⟨2, ld.b⟩ ⋓ ⟨κ.a, max κ.b ld.b⟩) → dr₁ = dr₂) →
+         Agree O P capt ⟨rb.l ⋓ ⟨κ.a, max κ.b ld.b⟩,
+-          ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩, re.cs ++ rb.cs⟩
++          ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ⟩, re.cs ++ rb.cs⟩
+           ⟨(eval o P n ((xd, dr₁) :: (x, v) :: ρ₁) body).r, .endorse (.acc v) ::
+             (eval o P n ((xd, dr₁) :: (x, v) :: ρ₁) body).tr, (eval o P n ((xd, dr₁) :: (x, v) :: ρ₁) body).ops⟩
+           ⟨(eval o P n ((xd, dr₂) :: (x, v) :: ρ₂) body).r, .endorse (.acc v) ::
+@@ -886,7 +886,7 @@ theorem ni_refine (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) (n : Nat)
+         (by simp [L.le]; omega) (by rw [lcompOf_append]; exact L.le_join_r _ _)
+     -- esgotado nas duas execuções
+     have exhAg : Agree O P capt ⟨rb.l ⋓ ⟨κ.a, max κ.b ld.b⟩,
+-          ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩, re.cs ++ rb.cs⟩
++          ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ⟩, re.cs ++ rb.cs⟩
+         ((⟨(eval o P n ρ₁ els).r, .endorse .exh :: (eval o P n ρ₁ els).tr, (eval o P n ρ₁ els).ops⟩ : Out).seq
+           fun v => eval o P n ((xd, .list []) :: (x, v) :: ρ₁) body)
+         ((⟨(eval o P n ρ₂ els).r, .endorse .exh :: (eval o P n ρ₂ els).tr, (eval o P n ρ₂ els).ops⟩ : Out).seq
+@@ -899,8 +899,18 @@ theorem ni_refine (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) (n : Nat)
+         (L.le_join_l _ _) (L.le_refl _) (by simp [X.join, L.le]; omega) (L.le_refl _)
+     cases O with
+     | int =>
+-      have hhigh : ¬ low .int (re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ) := by simp [low]; omega
+-      have hhigh' : ¬ low .int (X.dec ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩) :=
++      by_cases hlo : low .int ld
++      · -- o rascunho é visível: as duas execuções pedem o mesmo ao modelo e decidem igual
++        have := hw hlo; subst this
++        simp only [eval, h₁, h₂]
++        split
++        · split
++          · exact Agree.refl _
++          · exact accAg _ _ _ (fun _ => rfl)
++          · exact exhAg
++        · exact Agree.refl _
++      have hhigh : ¬ low .int (re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ) := by simp [low] at hlo ⊢; omega
++      have hhigh' : ¬ low .int (X.dec ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ⟩) :=
+         not_low_up (X.dec_fail _) hhigh
+       rcases eval_refine_cases o P n ρ₁ x xd d pol k els body with ⟨m₁, e₁⟩ | ⟨v₁, dr₁, e₁⟩ | e₁ <;>
+         rcases eval_refine_cases o P n ρ₂ x xd d pol k els body with ⟨m₂, e₂⟩ | ⟨v₂, dr₂, e₂⟩ | e₂ <;>
+@@ -934,10 +944,10 @@ theorem ni_refine (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) (n : Nat)
+         · exact Agree.refl _
+       · -- o veredito depende do rascunho que o observador não vê: tudo depois é silencioso
+         have side : ∀ ρ, Bound Γ ρ → C1 (.conf c) P ⟨κ.a, max κ.b ld.b⟩
+-            ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩ (re.cs ++ rb.cs)
++            ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ⟩ (re.cs ++ rb.cs)
+             (eval o P (n + 1) ρ (.refine x xd d pol k els body)) := by
+           intro ρ hb
+-          have hfail : L.le ⟨κ.a, max κ.b ld.b⟩ (re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ) := by
++          have hfail : L.le ⟨κ.a, max κ.b ld.b⟩ (re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ) := by
+             simp [L.le]; omega
+           have hka' : (⟨κ.a, max κ.b ld.b⟩ : L).a ≤ 1 := hka
+           rcases eval_refine_cases o P n ρ x xd d pol k els body with ⟨m, e⟩ | ⟨v, dr, e⟩ | e <;> rw [e]
+@@ -1336,10 +1346,7 @@ theorem ni (O : Obs) (o : Orc) (P : Prog) (hR : Resp o P) : ∀ (n : Nat) (capt
+       obtain ⟨ls, hls, rfl⟩ := h
+       obtain ⟨vs₁, vs₂, e₁, e₂, hr⟩ := evAll_low hlow hls
+       simp only [eval, e₁, e₂]
+-      refine Agree.leaf (fun hl => ?_)
+-      cases O with
+-      | int => simp [low] at hl
+-      | conf c => rw [hr.eq_of_low (by simpa [low] using hl)]
++      exact Agree.leaf (fun hl => by rw [hr.eq_of_low hl])
+     | sample d =>
+       exact ni_sample O o P hR n ih capt Γ κ r ρ₁ ρ₂ d h hlow
+     | refine x xd d pol k els body =>
+diff --git a/lean/Aletheia/Flow/Why.lean b/lean/Aletheia/Flow/Why.lean
+index 38c3506..700b0e3 100644
+--- a/lean/Aletheia/Flow/Why.lean
++++ b/lean/Aletheia/Flow/Why.lean
+@@ -108,7 +108,7 @@ def chkW (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → W Res
+   | .ret a => do let _ ← wlift (a.lab Γ) "valor sem rótulo"; pure ⟨L.bot, ⟨κ, L.bot⟩, []⟩
+   | .infer _ as => do
+     let ls ← wlift (labAll Γ as) "campo sem rótulo"
+-    pure ⟨⟨2, (L.joins ls).b⟩, ⟨L.bot, κ⟩, []⟩
++    pure ⟨L.joins ls, ⟨L.bot, κ⟩, []⟩
+   | .sample d => do
+     let ld ← wlift (d.lab Γ) "rascunho sem rótulo"
+     pure ⟨⟨2, ld.b⟩, ⟨L.bot, κ ⋓ ⟨2, ld.b⟩⟩, []⟩
+@@ -120,7 +120,7 @@ def chkW (P : Prog) (capt : Bool) (Γ : Ctx) (κ : L) : Ex → W Res
+       let kb := kv ⋓ re.x.cont capt
+       let lx : L := ⟨max 1 re.l.a, max ld.b re.l.b⟩ ⋓ kv
+       let rb ← wsub 1 (chkW P capt ((xd, ⟨2, ld.b⟩ ⋓ kv) :: (x, lx) :: Γ) kb body)
+-      pure ⟨rb.l ⋓ kv, ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ⟨2, ld.b⟩ ⋓ κ⟩, re.cs ++ rb.cs⟩
++      pure ⟨rb.l ⋓ kv, ⟨re.x.ret ⋓ rb.x.ret, re.x.fail ⋓ rb.x.fail ⋓ ld ⋓ κ⟩, re.cs ++ rb.cs⟩
+     else wfail "E0412" "a decisão de endosso (`refine`) fica sob controle de dado não confiável"
+   | .atomic rc body _ fx fb _ cx cb => do
+     let rb ← wsub 1 (chkW P true Γ κ body)

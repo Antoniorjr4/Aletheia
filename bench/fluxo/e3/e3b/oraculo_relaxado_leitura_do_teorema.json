@@ -1,0 +1,5423 @@
+{
+  "chaves": {
+    "programas": [
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 0,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 1,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 2,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 3,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 4,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 5,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 6,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 7,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 8,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 9,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 10,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 11,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 12,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 13,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 14,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 15,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 16,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 17,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 18,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 19,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 20,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 21,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 22,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 23,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 24,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 25,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 26,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 27,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 28,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 29,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 30,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 31,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 32,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 33,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 34,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 35,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 36,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 37,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 38,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 39,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 40,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 41,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 42,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 43,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 44,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 45,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 46,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 47,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 48,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 49,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 50,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 51,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 52,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 53,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 54,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 55,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 56,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 57,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 58,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 59,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 60,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 61,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 62,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 63,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 64,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 65,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 66,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 67,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 68,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 69,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 70,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 71,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 72,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 73,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 74,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 75,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 76,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 77,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 78,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 79,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 80,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 81,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 82,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 83,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 84,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 85,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 86,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 87,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 88,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 89,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 90,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 91,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 92,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 93,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 94,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 95,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 96,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 97,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 98,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 99,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 100,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 101,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 102,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 103,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 104,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 105,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 106,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 107,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 108,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 109,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 110,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 111,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 112,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 113,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 114,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 115,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 116,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 117,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 118,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 119,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 120,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 121,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 122,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 123,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 124,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 125,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 126,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 127,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 128,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 129,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 130,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 131,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 132,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 133,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 134,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 135,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 136,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 137,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 138,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 139,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 140,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 141,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 142,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 143,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 144,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 145,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 146,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 147,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 148,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 5,
+        "pares": 10,
+        "semente": 149,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 150,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 151,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 152,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 23,
+        "pares": 253,
+        "semente": 153,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 154,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 155,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 156,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 157,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 158,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 159,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 160,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 161,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 162,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 163,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 164,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 165,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 166,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 167,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 168,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 169,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 170,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 171,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 172,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 173,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 174,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 175,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 176,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 177,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 178,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 179,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 180,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 181,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 182,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 183,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 184,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 185,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 186,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 187,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 188,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 23,
+        "pares": 253,
+        "semente": 189,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 190,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 191,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 192,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 193,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 194,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 9,
+        "pares": 36,
+        "semente": 195,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 196,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 197,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 198,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 10,
+        "pares": 45,
+        "semente": 199,
+        "violacoes_o2": 0
+      }
+    ],
+    "resumo": {
+      "aceito: sem violação em O2": 200
+    }
+  },
+  "compensação paga": {
+    "programas": [
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 0,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 1,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 2,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 3,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 4,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 5,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 6,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 7,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 8,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 9,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 10,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 11,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 12,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 13,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 14,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 15,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 16,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 17,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 18,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 19,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 20,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 21,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 22,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 23,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 24,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 25,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 26,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 27,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 28,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 29,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 30,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 31,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 32,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 33,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 34,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 35,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 36,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 37,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 38,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 39,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 40,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 41,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 42,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 43,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 44,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 45,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 46,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 47,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 48,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 49,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 50,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 51,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 52,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 53,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 54,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 55,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 56,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 57,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 58,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 59,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 60,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 61,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 62,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 63,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 64,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 65,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 66,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 67,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 68,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 69,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 70,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 71,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 72,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 73,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 74,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 75,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 76,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 77,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 78,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 79,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 10,
+        "pares": 45,
+        "semente": 80,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 81,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 82,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 83,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 84,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 85,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 86,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 87,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 88,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 89,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 90,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 91,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 92,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 93,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 94,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 95,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 96,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 97,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 98,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 99,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 100,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 101,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 102,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 5,
+        "pares": 10,
+        "semente": 103,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 104,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 105,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 106,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 107,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 108,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 109,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 110,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 111,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 112,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 113,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 114,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 115,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 116,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 117,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 118,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 119,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 120,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 121,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 122,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 123,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 124,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 125,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 126,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 127,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 128,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 129,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 130,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 131,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 132,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 133,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 134,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 135,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 136,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 137,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 138,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 139,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 140,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 141,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 142,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 143,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 144,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 145,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 6,
+        "pares": 15,
+        "semente": 146,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 147,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 148,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 5,
+        "pares": 10,
+        "semente": 149,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 150,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 151,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 152,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 23,
+        "pares": 253,
+        "semente": 153,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 154,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 155,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 156,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 157,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 158,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 159,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 160,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 161,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 162,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 163,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 164,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 165,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 166,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 167,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 168,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 169,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 170,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 171,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 172,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 173,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 174,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 175,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 176,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 177,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 178,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 179,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 180,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 181,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 182,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 183,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 184,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 185,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 186,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 187,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 188,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 189,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 1,
+        "pares": 0,
+        "semente": 190,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 191,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 192,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 193,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 194,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 9,
+        "pares": 36,
+        "semente": 195,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 196,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 197,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 0,
+        "pares": 0,
+        "semente": 198,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 10,
+        "pares": 45,
+        "semente": 199,
+        "violacoes_o2": 0
+      }
+    ],
+    "resumo": {
+      "aceito: sem violação em O2": 200
+    }
+  },
+  "sagas": {
+    "programas": [
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 0,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 1,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 2,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 3,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 4,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 5,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 6,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 7,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 8,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 9,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 10,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 11,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 12,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 13,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 14,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 15,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 16,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 17,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 18,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 19,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 20,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 21,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 22,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 23,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 24,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 25,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 26,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 10,
+        "pares": 45,
+        "semente": 27,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 28,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 29,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 30,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 23,
+        "pares": 253,
+        "semente": 31,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 32,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 23,
+        "pares": 253,
+        "semente": 33,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 34,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 35,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 36,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 37,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 38,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 39,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 40,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 41,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 42,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 43,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 44,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 45,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 46,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 47,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 48,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 49,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 50,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 51,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 52,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 53,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 54,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 55,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 56,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 57,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 58,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 59,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 60,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 61,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 62,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 63,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 64,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 65,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 66,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 67,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 68,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 69,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 70,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 71,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 72,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 73,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 74,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 75,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 76,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 77,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 78,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 79,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 10,
+        "pares": 45,
+        "semente": 80,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 8,
+        "pares": 28,
+        "semente": 81,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 82,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 83,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 84,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 85,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 86,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 87,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 88,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 9,
+        "pares": 36,
+        "semente": 89,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 90,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 91,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 92,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 93,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 94,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 95,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 96,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 97,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 98,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 99,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 100,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 101,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 102,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 103,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 104,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 105,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 106,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 107,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 108,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 109,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 110,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 111,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 112,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 113,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 114,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 115,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 116,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 117,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 118,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 119,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 120,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 121,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 122,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 123,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 124,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 125,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 126,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 127,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 128,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 129,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 130,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 131,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 132,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 133,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 134,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 135,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 136,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 137,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 138,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 10,
+        "pares": 45,
+        "semente": 139,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 140,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 141,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 142,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 143,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 144,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 13,
+        "pares": 78,
+        "semente": 145,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 6,
+        "pares": 15,
+        "semente": 146,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 147,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 148,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 149,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 150,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 151,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 152,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 23,
+        "pares": 253,
+        "semente": 153,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 154,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 155,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 156,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 157,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 158,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 159,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 160,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 161,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 162,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 163,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 164,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 165,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 166,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 167,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 168,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 169,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 170,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 171,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 172,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 173,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 22,
+        "pares": 231,
+        "semente": 174,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 175,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 176,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 177,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 178,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 5,
+        "pares": 10,
+        "semente": 179,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 14,
+        "pares": 91,
+        "semente": 180,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 181,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 182,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 183,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 19,
+        "pares": 171,
+        "semente": 184,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 185,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 186,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 18,
+        "pares": 153,
+        "semente": 187,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 17,
+        "pares": 136,
+        "semente": 188,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 189,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 190,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 191,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 192,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 21,
+        "pares": 210,
+        "semente": 193,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 16,
+        "pares": 120,
+        "semente": 194,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 12,
+        "pares": 66,
+        "semente": 195,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 20,
+        "pares": 190,
+        "semente": 196,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 15,
+        "pares": 105,
+        "semente": 197,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": true,
+        "execucoes": 24,
+        "normais": 11,
+        "pares": 55,
+        "semente": 198,
+        "violacoes_o2": 0
+      },
+      {
+        "classe": "aceito: sem violação em O2",
+        "decisoes": false,
+        "execucoes": 24,
+        "normais": 24,
+        "pares": 276,
+        "semente": 199,
+        "violacoes_o2": 0
+      }
+    ],
+    "resumo": {
+      "aceito: sem violação em O2": 200
+    }
+  }
+}

@@ -616,3 +616,54 @@ open Aletheia
 
 /-- info: 'Aletheia.Conf.a_real_leak_is_rejected' does not depend on any axioms -/
 #guard_msgs in #print axioms Conf.a_real_leak_is_rejected
+
+/-! ## Ciclo 2: o verificador de fluxo provado (`Aletheia/Flow`) -/
+
+/-- info: 'Aletheia.Flow.flow_integrity' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.flow_integrity
+
+/-- info: 'Aletheia.Flow.flow_confidentiality' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.flow_confidentiality
+
+/-- info: 'Aletheia.Flow.ni' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.ni
+
+/-- info: 'Aletheia.Flow.confine' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.confine
+
+/-! ## Ciclo 2, Decisão 1: o contraexemplo da proposta "`EDiv` sem `err`" -/
+
+/-- info: 'Aletheia.Flow.Decisao1.proposta_falsa' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Flow.Decisao1.proposta_falsa
+
+/-- info: 'Aletheia.Flow.Decisao1.corrigida_falsa' does not depend on any axioms -/
+#guard_msgs in #print axioms Flow.Decisao1.corrigida_falsa
+
+/-! ## Ciclo 2, Decisão 1: "a falha só suprime", provada (`Aletheia/Flow/NISup.lean`) -/
+
+/-- info: 'Aletheia.Flow.S.flow_integrity_sup' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.S.flow_integrity_sup
+
+/-- info: 'Aletheia.Flow.S.flow_integrity_sup_implica' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.S.flow_integrity_sup_implica
+
+/-- info: 'Aletheia.Flow.S.ni' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.S.ni
+
+/-- info: 'Aletheia.Flow.Decisao1.term_sup' does not depend on any axioms -/
+#guard_msgs in #print axioms Flow.Decisao1.term_sup
+
+/-- info: 'Aletheia.Flow.Decisao1.term₂_sup' does not depend on any axioms -/
+#guard_msgs in #print axioms Flow.Decisao1.term₂_sup
+
+/-- info: 'Aletheia.Flow.Decisao1.term₂_pelo_teorema' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Flow.Decisao1.term₂_pelo_teorema
+
+/-- info: 'Aletheia.Flow.Decisao1.necessaria' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Flow.Decisao1.necessaria
+
+/-- info: 'Aletheia.Flow.Sup.err_suffix' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Flow.Sup.err_suffix
+
+/-- info: 'Aletheia.Flow.Decisao1.term₃_nao_sup' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Flow.Decisao1.term₃_nao_sup

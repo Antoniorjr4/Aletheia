@@ -1,0 +1,226 @@
+[
+  {
+    "mutacao": "ack: a operação recusada depois de aplicada não é registrada (o modelo da E3)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "ack_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/ack_compensa#2: Lean × ARX, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"ok\")], \"call\": String(\"release\")}) × Some(Object {\"args\": Array [String(\"sl1\")], \"call\": String(\"release\")})"
+  },
+  {
+    "mutacao": "ack: o runtime sempre aceita a resposta (sem R0701/R0640 no modelo)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "ack_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/ack_compensa#2: Lean × ARX, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"ok\")], \"call\": String(\"pay2\")}) × Some(Object {\"args\": Array [String(\"sl1\")], \"call\": String(\"release\")})"
+  },
+  {
+    "mutacao": "await: `awaitL` sem a avaliação obrigatória (o modelo da E3)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "await_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_0#0: Lean × ARX, primeira diferença no evento 0: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [String(\"p\")], \"call\": String(\"echo\")})"
+  },
+  {
+    "mutacao": "await: um número de sondagens para todos os sítios (o oráculo de teste da E3)",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "caso": "await_10_depois_30",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_10_depois_30#0: Lean × ARX, primeira diferença no evento 9: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [String(\"p\")], \"call\": String(\"echo\")})"
+  },
+  {
+    "mutacao": "sum: soma em Int, sem volta (o modelo da E3)",
+    "arquivo": "lean/Aletheia/Flow/Core.lean",
+    "caso": "soma_com_volta",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/soma_com_volta#2: desfecho Lean × ARX"
+  },
+  {
+    "mutacao": "ARX: `-i64::MIN` sem volta",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "neg_com_volta",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (20961) panicked at crates/arx/src/lib.rs:1032:61:"
+  },
+  {
+    "mutacao": "ARX: `i64::MIN / -1` sem volta",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "div_com_volta",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (21935) panicked at crates/arx/src/lib.rs:2031:70:"
+  },
+  {
+    "mutacao": "Python: `i64::MIN / -1` sem volta",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "div_com_volta",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/div_com_volta#3: desfecho ARX × Python"
+  },
+  {
+    "mutacao": "ARX: prazo do `await` no relógio absoluto em f64 (antes da revisão A1)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "await_relogio_fracionario",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_relogio_fracionario#0: Lean × ARX, primeira diferença no evento 8: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [String(\"p\")], \"call\": String(\"echo\")})"
+  },
+  {
+    "mutacao": "Python: prazo do `await` no relógio absoluto em float (antes da revisão A1)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "await_relogio_fracionario",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_relogio_fracionario#0: ARX × Python, primeira diferença no evento 8: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [String(\"p\")], \"call\": String(\"echo\")})"
+  },
+  {
+    "mutacao": "ARX: tempo da condição pela diferença do relógio em f64 (antes da revisão do conserto, A1')",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "await_latencia_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_latencia_fora_de_us#0: Lean × ARX, primeira diferença no evento 3: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [], \"call\": String(\"okq\")})"
+  },
+  {
+    "mutacao": "Python: tempo da condição pela diferença do relógio em float (antes da revisão do conserto, A1')",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "await_latencia_",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_latencia_fora_de_us#0: ARX × Python, primeira diferença no evento 3: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [], \"call\": String(\"okq\")})"
+  },
+  {
+    "mutacao": "ARX: operação registrada depois do monitor e do contrato de latência",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "ack_compensa",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/ack_compensa#2: Lean × ARX, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"sl1\")], \"call\": String(\"release\")}) × Some(Object {\"args\": Array [String(\"ok\")], \"call\": String(\"release\")})"
+  },
+  {
+    "mutacao": "Python: operação registrada depois do contrato de latência",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "ack_compensa",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/ack_compensa#2: ARX × Python, primeira diferença no evento 2: Some(Object {\"args\": Array [String(\"sl1\")], \"call\": String(\"release\")}) × Some(Object {\"args\": Array [String(\"ok\")], \"call\": String(\"release\")})"
+  },
+  {
+    "mutacao": "tradução: condição de `await` com ramo dentro de F",
+    "arquivo": "crates/ath-check/src/flow.rs",
+    "caso": "await_com_ramo",
+    "teste": "e4_await_com_ramo_fica_fora_de_f",
+    "detectada": true,
+    "primeira_falha": "hostil/await_com_ramo: deveria ficar fora de F"
+  },
+  {
+    "mutacao": "tradução: condição de `await` com chamada paga dentro de F",
+    "arquivo": "crates/ath-check/src/flow.rs",
+    "caso": "await_com_custo",
+    "teste": "e4_await_com_custo_fica_fora_de_f",
+    "detectada": true,
+    "primeira_falha": "hostil/await_com_custo: deveria ficar fora de F"
+  },
+  {
+    "mutacao": "tradução: condição de `await` com chamada compensável dentro de F (antes da revisão do conserto)",
+    "arquivo": "crates/ath-check/src/flow.rs",
+    "caso": "await_com_custo",
+    "teste": "e4_await_com_custo_fica_fora_de_f",
+    "detectada": true,
+    "primeira_falha": "hostil/await_com_custo: deveria ficar fora de F"
+  },
+  {
+    "mutacao": "modelo do mundo: só o primeiro campo do `infer` (antes da revisão do conserto, M-a)",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "caso": "infer_dois_campos",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/infer_dois_campos#0: Lean × ARX, primeira diferença no evento 0: Some(Object {\"dec\": String(\"acc\"), \"value\": String(\"a\")}) × Some(Object {\"dec\": String(\"acc\"), \"value\": String(\"bb\")})"
+  },
+  {
+    "mutacao": "ARX: retomada recalcula o relógio em µs do relógio em f64 (antes da terceira revisão, R3-A1)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "retomada",
+    "teste": "e4_retomada_no_await_e_fiel",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/retomada × y=a, queda depois da chamada 3: chamadas"
+  },
+  {
+    "mutacao": "ARX: retomada avança o relógio em µs até o absoluto da fita (antes da quarta revisão, R4-A1)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "retomada_wal",
+    "teste": "ciclo2_e4_retomada:retomada_com_compensacao_pulada_nao_desloca_o_await",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/retomada_wal × R4-A1: com queda e retomada, o observável depende do dado protegido"
+  },
+  {
+    "mutacao": "ARX: compensações sem chave com uma só identidade na retomada (antes da quarta revisão)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "compensacoes_sem_chave",
+    "teste": "ciclo2_e4_retomada:compensacoes_sem_chave_nao_colidem_na_retomada",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/compensacoes_sem_chave × a retomada compensa cada operação uma vez"
+  },
+  {
+    "mutacao": "tradução: prazo do sítio do `await` em ms (antes da revisão, BAIXA)",
+    "arquivo": "crates/ath-check/src/flow.rs",
+    "caso": "await_submilissegundo",
+    "teste": "e4_casos_hostis_por_divergencia",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/await_submilissegundo#0: Lean × ARX, primeira diferença no evento 2: Some(Object {\"args\": Array [], \"call\": String(\"okp\")}) × Some(Object {\"args\": Array [String(\"p\")], \"call\": String(\"echo\")})"
+  },
+  {
+    "mutacao": "E6: tempo cru, sem arredondar o contrato e o prazo a µs (antes da quinta revisão)",
+    "arquivo": "crates/ath-check/src/budget.rs",
+    "caso": "medidor_em_us",
+    "teste": "ciclo2_e4_tempo5:medidor_em_us_confidencialidade",
+    "detectada": true,
+    "primeira_falha": "hostil/medidor_em_us × o E6 deveria recusar o orçamento"
+  },
+  {
+    "mutacao": "ARX: o medidor liquida a latência crua (antes da quinta revisão)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "medidor_em_us",
+    "teste": "ciclo2_e4_tempo5:medidor_em_us_confidencialidade",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/medidor_em_us × ARX: o observável ou o medidor depende de y"
+  },
+  {
+    "mutacao": "Python: o medidor liquida a latência crua (antes da quinta revisão)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "medidor_em_us",
+    "teste": "ciclo2_e4_tempo5:medidor_em_us_confidencialidade",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/medidor_em_us × Python: o observável ou o medidor depende de y"
+  },
+  {
+    "mutacao": "ARX: `Timeout { elapsed }` inválido aceito (antes da quinta revisão)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "timeout_invalido",
+    "teste": "ciclo2_e4_tempo5:timeout_com_elapsed_invalido_conta_como_o_contrato",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/timeout_invalido × ARX elapsed=NaN"
+  },
+  {
+    "mutacao": "Python: `HostTimeout(elapsed)` inválido aceito (antes da quinta revisão)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "caso": "timeout_invalido",
+    "teste": "ciclo2_e4_tempo5:timeout_com_elapsed_invalido_conta_como_o_contrato",
+    "detectada": true,
+    "primeira_falha": "hostil/timeout_invalido × Python caiu"
+  },
+  {
+    "mutacao": "ARX: `dt_us` inválido na fita aceito (antes da quinta revisão)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "caso": "dt_us_invalido",
+    "teste": "ciclo2_e4_tempo5:retomada_com_dt_us_invalido_e_recusada",
+    "detectada": true,
+    "primeira_falha": "assertion `left == right` failed: hostil/dt_us_invalido × dt_us=-5"
+  }
+]
