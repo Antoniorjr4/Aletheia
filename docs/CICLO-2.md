@@ -282,8 +282,8 @@ Registrados em 28/11/2026, durante a etapa E3:
       cada conserto deixava outro resíduo, porque a âncora deixa de prender o recibo à execução
       por cálculo próprio. **Isso é mudança de garantia operacional do Ciclo 1; parei e desfiz:**
       `crates/arx/src/lifecycle.rs` é byte a byte o de `8092990`, e `--key-ids hmac` num programa
-      com autoridade temporal é recusado antes de qualquer efeito. As duas saídas que vejo ficam
-      para decisão (seção 27).
+      com autoridade temporal é recusado antes de qualquer efeito. **Decisão do Antonio (30/11):**
+      o bloqueio fica; a compatibilidade é uma etapa independente (seção 27).
     - **O provedor de teste (`ath-world`).** O estorno achava o pagamento pela própria chave.
       Passa a aceitar a operação citada à parte (`compensates` no protocolo de linha,
       `Aletheia-Compensates` por HTTP); sem ela, usa a chave, como antes.
@@ -1290,15 +1290,16 @@ papel = "op" | "comp"
   herda as permissões dele: se o cabeçalho for a linha rasgada, um fragmento do segredo fica ali. Na retomada e na recuperação, um
   WAL com segredo acessível a grupo ou a outros é recusado (`K0005`). Sem
   `--wal`, o segredo vive só na memória do processo (não há retomada a preservar). O segredo não
-  aparece na saída, no journal, na fita, no relatório, no banco do provedor nem no da âncora
-  (conferido em teste), nem em `{:?}` de `KeyIds`.
+  aparece na saída, no journal, na fita nem no banco do provedor (conferido em teste), nem em
+  `{:?}` de `KeyIds`. A âncora não entra: a opção é recusada com ela.
 - **Retomada e recuperação.** `athc resume`, `athc recover` e `athc supervise` usam a derivação do
   cabeçalho do WAL, qualquer que seja a opção da linha de comando (a opção divergente é
   ignorada, com aviso; um valor inválido é recusado). WAL sem `keyids`: legado até o fim. Versão
   desconhecida (`K0002`), segredo malformado ou cabeçalho que não combina com o tipo (`K0003`): a
   retomada para antes de qualquer envio. Um `athc` anterior ao endurecimento não reconhece o
-  cabeçalho `run-keyids1` e recusa o WAL (`W0004`, por leitura do código de `8092990`; o binário
-  antigo não foi executado).
+  cabeçalho `run-keyids1` e recusa o WAL (`W0004`) sem enviar nada: **executado** com o binário
+  de `8092990` contra um WAL novo com operação pendente, em `recover` e em `resume`
+  (`scripts/ciclo2-wal-antigo.sh`, saída em `docs/evidence/ciclo2-wal-antigo.txt`).
 - **Papel da compensação.** O runtime chama o compensador por `Host::compensate` (ARX) e
   `keyid.compensate` (Python), com os argumentos da operação. O host deriva a identidade. No
   modelo de F₂ nada muda: a compensação já era um evento próprio, e nada depende do valor da chave.
@@ -1312,12 +1313,12 @@ papel = "op" | "comp"
 | `ath-world`, protocolo de linha | a chave é opaca; `refund` achava o pagamento pela chave do próprio estorno | o estorno passa a citar a operação em `compensates`, e o provedor de teste a usa; sem o campo, comportamento anterior. Testado |
 | HTTP por `bind` (`Idempotency-Key`) | 64 caracteres hexadecimais no cabeçalho; no estorno, a identidade da compensação e `Aletheia-Compensates` com a da operação | testado contra a face HTTP do `ath-world`. **Limite declarado:** um provedor real cujo compensador localiza a operação só pela chave de idempotência dela precisa ler esse cabeçalho; se não lê, use o modo legado |
 | marcador no texto (RC6, `.key` e `.find`) | o marcador é `<!-- aletheia:id(op, n) -->`; o do compensador é `id(comp, n)` | testado (queda em todo ponto e supervisor). A listagem da operação não acha mais o recurso do compensador (segunda revisão da E2d, BAIXA 7) |
-| MCP (RC9) | o marcador segue a mesma regra; não há cabeçalho, então a compensação não cita a operação | **não há teste próprio com a opção** (`call_mcp`, `find_mcp`) |
+| MCP (RC9) | nada: a combinação é recusada (`K0009`) antes de o servidor MCP ser iniciado, em `run`, `resume` e `recover` | **bloqueada até haver validação própria** (decisão de 30/11); testado (`com_mcp_a_derivacao_nova_e_recusada`) |
 | recibos assinados e âncora (RC4) | nada: a combinação é recusada (`K0008`) e a âncora fica como está | testado (`com_a_ancora_da_rc4_a_derivacao_nova_e_recusada`). Ver o desvio 21 e a seção 27 |
 
 ### Validação
 
-`crates/athc/tests/ciclo2_chaves.rs` (14 testes, processos `athc` reais contra o `ath-world`, com
+`crates/athc/tests/ciclo2_chaves.rs` (16 testes, processos `athc` reais contra o `ath-world`, com
 `SIGKILL`; o programa é a tesouraria da RC1, sem âncora), `arx::keyid` (5 testes de unidade, com os
 vetores da RFC 4231), `arx::wal` (1 teste novo), `ciclo2_e2c.rs` (`um_host_que_nao_adota_a_derivacao_e_recusado`) e
 `runtimes/python/tests/test_keyid.py` (4 testes; vetores fixos iguais aos do ARX).
@@ -1338,6 +1339,8 @@ vetores da RFC 4231), `arx::wal` (1 teste novo), `ciclo2_e2c.rs` (`um_host_que_n
 | programa meio ligado (`bind` + `--host`): a derivação e o papel atravessam a camada | `hmac_atravessa_um_host_em_camadas` |
 | no Python, o compensador chega pelo papel, na saga e na recuperação | `no_python_o_compensador_chega_pelo_papel` |
 | com a âncora da RC4, a opção é recusada antes de qualquer efeito | `com_a_ancora_da_rc4_a_derivacao_nova_e_recusada` |
+| com MCP, a opção é recusada antes de o servidor ser iniciado | `com_mcp_a_derivacao_nova_e_recusada` |
+| um WAL forjado com a derivação nova, para programa temporal ou com MCP: `recover` e `resume` recusam sem contatar provedor, âncora nem servidor MCP | `um_wal_forjado_nao_fura_os_bloqueios` |
 | o WAL com segredo: nasce 0600, não segue link, não é recriado pelo `append` | `wal::tests::a_wal_with_the_secret_is_born_private_and_is_never_recreated` |
 
 **Correspondência Lean × ARX × Python.** O modelo não tem valor de chave, então o que há para
@@ -1369,7 +1372,7 @@ resultados estão na seção 27.
 
 | conjunto | detectadas |
 | --- | --- |
-| endurecimento (`bench/fluxo/e2/mutacoes_chaves.json`) | 26 de 26 |
+| endurecimento (`bench/fluxo/e2/mutacoes_chaves.json`) | 30 de 30 |
 | F₂ (`bench/fluxo/e2/mutacoes.json`), de novo | 20 de 20 |
 | E4 (`bench/fluxo/e2/mutacoes_e4_30-11.json`), de novo | 28 de 28 |
 
@@ -1378,7 +1381,7 @@ e na recuperação, host em camadas); a separação de domínios, o contador e a
 mensagem; a versão desconhecida; a citação da operação (linha e HTTP) e o provedor de teste que a
 usa; a identidade na consulta por chave; a releitura do segredo na retomada; o WAL legado que
 continua legado; o tipo do cabeçalho; as permissões, o link e a recriação do WAL; o host que não
-adota a derivação; e a recusa com a âncora.
+adota a derivação; e as recusas com a âncora e com MCP, em `run`, `resume` e `recover`.
 
 ### Revisão independente: duas rodadas
 
@@ -1422,5 +1425,44 @@ Para valer também com a âncora, vejo dois caminhos, nenhum adotado:
    não precisa do segredo, mas muda o contrato do recibo com o provedor (RC4) e dá ao provedor uma
    marca comum às operações da mesma execução.
 
-Não houve terceira rodada de revisão depois de desfeita a regra: o que restou da âncora é o código
-de `8092990`, e o `K0008` tem teste e mutação.
+A terceira rodada, sobre a árvore depois de desfeita a regra, está no fim desta seção.
+
+### Decisão do Antonio sobre a âncora e a ativação (30/11, noite)
+
+- **A âncora:** o bloqueio `K0008` fica. Não se compartilha o segredo com a âncora nem se muda o
+  contrato do recibo nesta etapa; a garantia da RC4 permanece como é. A compatibilidade entre a
+  derivação nova e a autoridade temporal é uma etapa independente.
+- **Ativação:** F₂ e a derivação nova continuam disponíveis por ativação explícita, desligados por
+  padrão, e não precisam ser ativados juntos.
+- **Validação final pedida e feita:** o binário anterior ao endurecimento contra um WAL novo
+  (recusa com `W0004`, nada enviado, acima); MCP com a derivação nova bloqueado (`K0009`) até
+  haver validação própria; revisão independente curta da árvore final (a seguir).
+- **Merge:** autorizado para os componentes revisados, depois da revisão final sem achado ALTA,
+  do CI verde e da confirmação de que os vereditos e artefatos históricos não mudaram; sem
+  ativação padrão. O relatório e o commit consolidado vão ao Antonio antes da execução.
+- **Próxima prioridade:** o Λgent-01 (API real, F₂ e HMAC por ativação explícita, ferramentas
+  externas controladas, persistência, retomada, evidências verificáveis). A integração da
+  derivação nova com a RC4 não o bloqueia.
+
+### Revisão independente final (terceira rodada, curta)
+
+Sobre a árvore depois de desfeita a regra da âncora e com os bloqueios `K0008` e `K0009`.
+**Não há achado ALTA.**
+
+- **A âncora não mudou:** `git diff 8092990 -- crates/arx/src/lifecycle.rs` é vazio; em
+  `ath-world`, só o `compensates` do provedor; o registro unificado e o recibo não foram tocados.
+- **`K0008` é hermético:** `temporal` vem do módulo; a derivação só chega aos hosts por
+  `Arx::set_key_ids`. Com WALs forjados (`run-keyids1` para o programa da RC4) e portas que
+  registram conexões, `run`, `recover` e `resume` recusaram sem contatar o provedor.
+- **Modo legado inalterado:** nenhum teste, script ou artefato do Ciclo 1 mudou; `rc1` e `rc4`
+  passam.
+- **O script do WAL antigo prova o que diz.**
+
+| achado | severidade | tratamento |
+| --- | --- | --- |
+| `K0009` em `recover` e na fase 1 de `resume` só saía depois de o servidor MCP ser iniciado (WAL forjado) | MÉDIA | **corrigido**: as duas recusas saem de `keyid::refusal`, conferida antes de montar o host em `run`, `resume` e `recover`; teste e mutações novos |
+| em `resume --anchor`, a fita era conferida na âncora (uma leitura) antes do `K0008` | BAIXA | **corrigido**: a recusa vem antes da leitura |
+| `K0008` em `recover`/`resume` sem teste | BAIXA | **corrigido** (`um_wal_forjado_nao_fura_os_bloqueios`) |
+| `mutacoes_e4_30-11.json` e `mutacoes_chaves.json` gravados num estado intermediário | BAIXA | regravados sobre a árvore final |
+| o script do WAL antigo não conferia os bytes do WAL | BAIXA | **corrigido** (soma SHA-256 antes e depois) |
+| frases desatualizadas nas seções 9, 26 e 27 | BAIXA | corrigidas |

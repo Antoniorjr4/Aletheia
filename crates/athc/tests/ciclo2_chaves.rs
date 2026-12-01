@@ -810,3 +810,106 @@ fn com_a_ancora_da_rc4_a_derivacao_nova_e_recusada() {
     let o = c.output().unwrap();
     assert!(!text(&o).contains("K0008"), "{}", text(&o));
 }
+
+/// **Com ferramentas ligadas por MCP, a derivação nova é recusada** (`K0009`), antes de o
+/// servidor MCP receber qualquer chamada e sem criar WAL: esse caminho não tem validação própria.
+/// O programa é o da RC9, sem alteração; o comando do servidor é um que não chega a ser usado.
+#[test]
+fn com_mcp_a_derivacao_nova_e_recusada() {
+    let w = World::start("mcp");
+    let wal = w.p("m.wal");
+    let mut c = w.athc();
+    // (se o servidor chegasse a ser iniciado, deixaria este arquivo)
+    let started = w.p("servidor-iniciado");
+    c.env("GITHUB_MCP_SERVER", format!("touch {}", started.display()));
+    c.env("GH_TOKEN", "t").env("GITHUB_OWNER", "o").env("GITHUB_REPO", "r");
+    c.arg("run").arg(root().join("examples/rc9/triage.ath")).args(["--provider", "scripted"]);
+    c.args(["--arg", "\"1\"", "--arg", "\"2\"", "--key-ids", "hmac", "--wal"]).arg(&wal);
+    let o = c.output().unwrap();
+    assert!(!o.status.success() && text(&o).contains("K0009"), "{}", text(&o));
+    assert!(!wal.exists(), "o WAL foi criado");
+    assert!(!started.exists(), "o servidor MCP foi iniciado");
+    // sem a opção, o mesmo comando chega a iniciar o servidor (que aqui não é um servidor MCP)
+    let o = c.args(["--key-ids", "legacy"]).output().unwrap();
+    assert!(!text(&o).contains("K0009") && started.exists(), "{}", text(&o));
+}
+
+// ---------------------------------------------------------------- WAL forjado onde a derivação não vale
+
+/// Um WAL com o cabeçalho da derivação nova para `program`, como `athc run` nunca escreve para um
+/// programa com autoridade temporal ou com MCP: íntegro na cadeia, só do dono, sem operações.
+fn forged_wal(path: &Path, program: &Path, run: &str, agent: &str, event: &str, args: Json) {
+    let c =
+        athc::compile_with(&std::fs::read_to_string(program).unwrap(), ath_check::FlowMode::Legacy).expect("compila");
+    let _ = std::fs::remove_file(path);
+    {
+        let mut w = arx::wal::Wal::open(path.to_path_buf()).unwrap();
+        w.protect().unwrap();
+        let head = serde_json::json!({ "run": run, "program": c.codex.root, "agent": agent, "event": event, "args": args,
+                                       "keyids": { "v": 1, "secret": "5a".repeat(32) } });
+        w.append(0.0, "run-keyids1", head);
+    }
+    chmod(path, 0o600);
+}
+
+/// Uma porta que só conta quem bate nela.
+fn tripwire() -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap().to_string();
+    let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let m = n.clone();
+    std::thread::spawn(move || {
+        for _ in l.incoming() {
+            m.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+    });
+    (addr, n)
+}
+
+/// **Um WAL forjado com a derivação nova não fura os bloqueios.** `athc run` nunca cria esse WAL
+/// para um programa com autoridade temporal ou com MCP; reescrito à mão, `recover` e `resume` o
+/// recusam (`K0008`, `K0009`) antes de falar com o provedor ou com a âncora e antes de iniciar o
+/// servidor MCP.
+#[cfg(unix)]
+#[test]
+fn um_wal_forjado_nao_fura_os_bloqueios() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let w = World::start("forjado");
+    // K0008: o programa da RC4, com o provedor e a âncora em portas que só contam conexões
+    let rc4 = root().join("examples/rc4/treasury.ath");
+    let wal = w.p("t.wal");
+    forged_wal(&wal, &rc4, "exec-f", "Treasurer", "settle", serde_json::json!([REQUEST.trim_matches('"')]));
+    let (host, host_hits) = tripwire();
+    let (anchor, anchor_hits) = tripwire();
+    let o =
+        w.athc().arg("recover").arg(&rc4).arg("--wal").arg(&wal).args(["--host", &format!("tcp://{host}")]).output();
+    let o = o.unwrap();
+    assert!(!o.status.success() && text(&o).contains("K0008"), "{}", text(&o));
+    let mut c = w.athc();
+    c.arg("resume").arg(&rc4).args(["--provider", "scripted", "--models"]).arg(fx("models-legit.json"));
+    c.arg("--trusted").arg(fx("trusted.json")).arg("--wal").arg(&wal).args(["--arg", REQUEST]);
+    c.args(["--host", &format!("tcp://{host}"), "--anchor", &format!("tcp://{anchor}"), "--clock"]);
+    c.arg(format!("tcp://{anchor}"));
+    let o = c.output().unwrap();
+    assert!(!o.status.success() && text(&o).contains("K0008"), "{}", text(&o));
+    assert_eq!((host_hits.load(SeqCst), anchor_hits.load(SeqCst)), (0, 0), "o provedor ou a âncora foram contatados");
+    assert_eq!(jsonl(&wal).len(), 1, "o WAL forjado ganhou registros");
+
+    // K0009: o programa da RC9; se o servidor MCP fosse iniciado, deixaria o arquivo
+    let rc9 = root().join("examples/rc9/triage.ath");
+    let wal = w.p("m.wal");
+    forged_wal(&wal, &rc9, "exec-m", "Triager", "triage", serde_json::json!(["1", "2"]));
+    let started = w.p("servidor-iniciado");
+    for sub in ["recover", "resume"] {
+        let mut c = w.athc();
+        c.env("GITHUB_MCP_SERVER", format!("touch {}", started.display()));
+        c.env("GH_TOKEN", "t").env("GITHUB_OWNER", "o").env("GITHUB_REPO", "r");
+        c.arg(sub).arg(&rc9).arg("--wal").arg(&wal);
+        if sub == "resume" {
+            c.args(["--provider", "scripted", "--arg", "\"1\"", "--arg", "\"2\""]);
+        }
+        let o = c.output().unwrap();
+        assert!(!o.status.success() && text(&o).contains("K0009"), "{sub}: {}", text(&o));
+        assert!(!started.exists(), "{sub}: o servidor MCP foi iniciado");
+    }
+}

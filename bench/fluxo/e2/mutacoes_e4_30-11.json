@@ -45,7 +45,7 @@
     "caso": "neg_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (18350) panicked at crates/arx/src/lib.rs:1062:61:"
+    "primeira_falha": "caso hostil/neg_com_volta: thread 'e4_casos_hostis_por_divergencia' (3295) panicked at crates/arx/src/lib.rs:1060:61:"
   },
   {
     "mutacao": "ARX: `i64::MIN / -1` sem volta",
@@ -53,7 +53,7 @@
     "caso": "div_com_volta",
     "teste": "e4_casos_hostis_por_divergencia",
     "detectada": true,
-    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (19341) panicked at crates/arx/src/lib.rs:2061:70:"
+    "primeira_falha": "caso hostil/div_com_volta: thread 'e4_casos_hostis_por_divergencia' (4288) panicked at crates/arx/src/lib.rs:2059:70:"
   },
   {
     "mutacao": "Python: `i64::MIN / -1` sem volta",
