@@ -35,7 +35,9 @@ dependencies = [
  "ath-syntax",
  "blake3",
  "ed25519-dalek",
+ "getrandom",
  "serde_json",
+ "sha2",
  "ureq",
 ]
 

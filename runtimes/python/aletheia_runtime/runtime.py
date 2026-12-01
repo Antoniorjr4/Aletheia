@@ -8,7 +8,7 @@ aparece como hash diferente.
 
 from __future__ import annotations
 
-from . import blake3
+from . import blake3, keyid
 import json
 import math
 
@@ -949,7 +949,7 @@ class Runtime:
                 cdecl = self.p.tools[comp]
                 args = [self._arg_from_wal(k, j) for k, j in zip(cdecl.get("params", []), op.get("args", []))]
                 try:
-                    self.host.call(comp, args)
+                    keyid.compensate(self.host, comp, args)
                     ok = True
                 except (HostFailed, HostTimeout):
                     ok = False
@@ -1031,7 +1031,7 @@ class Runtime:
                 continue
             key = next((f"k{a.n}" for a in args if isinstance(a, Key)), None)
             try:
-                out, lat = self.host.call(comp, args)
+                out, lat = keyid.compensate(self.host, comp, args)
             except HostFailed as e:
                 msg = e.msg
             except HostTimeout as e:

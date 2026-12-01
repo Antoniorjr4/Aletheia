@@ -2,6 +2,7 @@ use arx::cassette::{first_divergence, Cassette};
 use arx::grant::{Grant, GrantStore};
 use arx::host::{Host, SimWorld};
 use arx::journal::Journal;
+use arx::keyid::KeyIds;
 use arx::model::{Constraint, Masked, ModelProvider, OpenAiCompat, Recorder, Replay, Scripted};
 use arx::remote::RemoteHost;
 use arx::wal::{CrashMode, CrashPoint, Wal, WalState};
@@ -30,8 +31,13 @@ uso:
                          [--core-journal núcleo.jsonl]
                          [--host tcp://127.0.0.1:PORTA --trusted confiável.json --timeout s]
                          [--run-id R] [--grants concessões.json] [--wal execução.wal]
-                         [--kill-at intent|sent|confirmed|closed:N]
+                         [--kill-at intent|sent|confirmed|closed:N] [--key-ids legacy|hmac]
       verifica e executa um handler no runtime ARX
+      --key-ids   a identidade das chaves de idempotência no provedor. `legacy` (padrão):
+                  `execução:kN`. `hmac`: HMAC-SHA-256 de um segredo da execução, opaca, com a
+                  compensação separada da operação; o segredo fica no cabeçalho do WAL, que passa
+                  a ser material sensível (criado com permissão 0600). Uma retomada usa sempre a
+                  derivação com que a execução começou.
       --host      executa as ferramentas num serviço externo (ath-world) em vez do mundo simulado;
                   a fotografia confiável `s.…` vem de --trusted, nunca do serviço
       --grants    as concessões desta execução (`s.authorizes`); o consumo fica em <arquivo>.spent
@@ -647,8 +653,8 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         if w.read.fresh {
             return Err(format!("W0003: o WAL `{wp}` não existe: não há execução a retomar"));
         }
-        let head = w.log.entries.first().filter(|e| e["kind"] == "run").map(|e| e["detail"].clone());
-        let Some(head) = head else {
+        let mut w = w;
+        let Some(head) = wal_head(&mut w, wp)? else {
             return Err(format!("W0004: o WAL `{wp}` não começa com o registro da execução (`run`)"));
         };
         if head["program"].as_str() != Some(c.codex.root.as_str()) {
@@ -678,6 +684,24 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         None => json!({}),
     };
     let run_id = head_str("run").or(opts.one("run-id").map(String::from)).unwrap_or_else(fresh_run_id);
+    // Ciclo 2: a derivação das identidades externas das chaves. Numa retomada, é a do cabeçalho
+    // do WAL, qualquer que seja a opção: uma execução não troca a identidade de uma operação
+    // pendente. Numa execução nova, é a legada, a não ser com `--key-ids hmac`.
+    if let Some(o) = opts.one("key-ids").filter(|o| !matches!(*o, "legacy" | "hmac")) {
+        return Err(format!("--key-ids espera `legacy` ou `hmac`, não `{o}`"));
+    }
+    let key_ids = match &resumed {
+        Some((_, head)) => KeyIds::from_head(head, &run_id)?,
+        None if opts.one("key-ids") == Some("hmac") => KeyIds::fresh(&run_id)?,
+        None => KeyIds::legacy(&run_id),
+    };
+    if resumed.is_some() && opts.one("key-ids").is_some_and(|o| (o == "hmac") != key_ids.hardened()) {
+        println!(
+            "  {} --key-ids ignorado: a execução retomada continua com a derivação {} do seu WAL",
+            st.bold("!"),
+            if key_ids.hardened() { "hmac" } else { "legada" }
+        );
+    }
     let has_binds = c.module.items.iter().any(|i| matches!(i, Item::Bind(_))) && opts.one("no-bind").is_none();
     let world: Box<dyn Host> = match opts.one("host") {
         Some(addr) => Box::new(remote_host(opts, addr, &run_id)?),
@@ -727,6 +751,9 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
     }
     arx.contracts = athc::contract_hashes(&c);
     arx.run_id = run_id.clone();
+    if key_ids.hardened() {
+        arx.set_key_ids(key_ids.clone())?;
+    }
     arx.bound = bound;
     arx.now_unix = now_unix();
     if let Some(g) = opts.one("grants") {
@@ -898,7 +925,14 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         if let (true, Some(a), Some(t)) = (arx.lc.is_some(), opts.one("anchor"), opts.one("clock")) {
             head["lifecycle"] = json!({ "anchor": a, "clock": t, "scope": arx.lc.as_ref().map(|l| l.scope.clone()) });
         }
-        w.append(0.0, "run", head);
+        // o segredo da derivação vai ao disco, num arquivo só do dono, antes de qualquer efeito
+        if let Some(k) = key_ids.head() {
+            w.protect().map_err(|e| format!("K0004: o WAL `{wp}` não pôde ser protegido ({e}); nada foi enviado"))?;
+            head["keyids"] = k;
+        }
+        // (com o segredo, o registro tem outro tipo: um executor anterior ao endurecimento não o
+        // reconhece como cabeçalho e recusa o WAL, em vez de retomá-lo com as identidades legadas)
+        w.append(0.0, if key_ids.hardened() { RUN_KEYIDS } else { "run" }, head);
         arx.wal = Some(w);
         // RC5: a fita das entradas, ao lado do WAL (que continua byte a byte o da RC4)
         // (uma fita sem o seu WAL é órfã: o WAL é novo, ela é posta de lado)
@@ -1701,6 +1735,33 @@ fn stw_provider(log: &Journal, key: &str) -> String {
         .to_string()
 }
 
+/// O tipo do cabeçalho de um WAL cuja execução usa a derivação `hmac` (versão 1).
+const RUN_KEYIDS: &str = "run-keyids1";
+
+/// O cabeçalho da execução no WAL: `run` (derivação legada) ou `run-keyids1` (com o segredo das
+/// identidades). Os dois tipos não se misturam: um `run` com `keyids`, ou um `run-keyids1` sem
+/// ele, é um WAL que este executor não escreve. Um WAL com segredo tem de ser só do dono.
+fn wal_head(w: &mut Wal, wp: &str) -> Result<Option<serde_json::Value>, String> {
+    let Some(first) = w.log.entries.first() else { return Ok(None) };
+    let head = first["detail"].clone();
+    match (first["kind"].as_str(), head["keyids"].is_null()) {
+        (Some("run"), true) => Ok(Some(head)),
+        (Some(RUN_KEYIDS), false) => {
+            w.require_private().map_err(|mode| {
+                format!(
+                    "K0005: o WAL `{wp}` guarda o segredo das identidades e está com permissão {mode}; \
+                     restrinja-o ao dono (0600) antes de retomar. Nada foi enviado"
+                )
+            })?;
+            Ok(Some(head))
+        }
+        (Some("run"), false) | (Some(RUN_KEYIDS), true) => {
+            Err(format!("K0003: o cabeçalho do WAL `{wp}` não combina com a sua derivação de chaves; nada foi enviado"))
+        }
+        _ => Ok(None),
+    }
+}
+
 fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
     let (path, src) = load(opts)?;
     let wp = opts.one("wal").ok_or("informe --wal")?;
@@ -1725,8 +1786,8 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             t.len()
         );
     }
-    let head = wal.log.entries.first().filter(|e| e["kind"] == "run").map(|e| e["detail"].clone());
-    let Some(head) = head else {
+    let mut wal = wal;
+    let Some(head) = wal_head(&mut wal, wp)? else {
         return Err(format!("W0004: o WAL `{wp}` não começa com o registro da execução (`run`)"));
     };
     let run = head["run"].as_str().unwrap_or_default().to_string();
@@ -1790,6 +1851,11 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
         let mut arx = Arx::new(&c.module, host, Box::new(Scripted::default()));
         arx.bound = bound;
         arx.run_id = run.clone();
+        // a recuperação reenvia e consulta com as identidades com que a execução começou
+        let key_ids = KeyIds::from_head(&head, &run)?;
+        if key_ids.hardened() {
+            arx.set_key_ids(key_ids)?;
+        }
         // as intenções que citam concessões só se decidem com o registro de consumo
         let cites = stw.open().iter().any(|(_, d)| d["grants"].as_array().is_some_and(|a| !a.is_empty()));
         let ledger = opts.one("grants").map(|g| format!("{g}.spent")).or(head["ledger"].as_str().map(String::from));
