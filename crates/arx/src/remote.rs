@@ -3,7 +3,8 @@
 //!
 //! * `call` envia a ferramenta, os argumentos e a **chave de fio** `execução:kN`. A chave leva a
 //!   identidade da execução: um processo novo que recupera a mesma execução reenvia a mesma
-//!   chave, e outra execução nunca colide com ela.
+//!   chave, e outra execução nunca colide com ela. Com a derivação nova (`keyid`, Ciclo 2), a
+//!   chave de fio é opaca, a compensação tem a sua e cita a operação em `compensates`.
 //! * conexão recusada: esta tentativa não saiu do processo (`Unreachable`). Na primeira
 //!   tentativa, a operação não aconteceu; numa retentativa, o resultado continua desconhecido;
 //! * enviado e sem resposta (prazo, conexão fechada): o efeito pode ou não ter acontecido
@@ -14,6 +15,7 @@
 //! host. O que o serviço devolve é dado `Untrusted`, como declara o tipo de cada ferramenta.
 
 use crate::host::{Host, HostError, Status, TrustedSnapshot};
+use crate::keyid::{KeyIds, Role};
 use crate::value::Value;
 use serde_json::{json, Value as Json};
 use std::io::{BufRead, BufReader, Write};
@@ -22,8 +24,10 @@ use std::time::{Duration, Instant};
 
 pub struct RemoteHost {
     addr: SocketAddr,
-    /// a identidade da execução, prefixo de toda chave de fio
+    /// a identidade da execução, prefixo de toda chave de fio na derivação legada
     pub run: String,
+    /// a derivação das identidades externas (a legada, até `set_key_ids`)
+    ids: KeyIds,
     /// o prazo de cada resposta
     pub timeout: Duration,
     pub snapshot: TrustedSnapshot,
@@ -56,6 +60,7 @@ impl RemoteHost {
         Ok(RemoteHost {
             addr,
             run: run.to_string(),
+            ids: KeyIds::legacy(run),
             timeout: Duration::from_secs_f64(timeout.max(0.05)),
             snapshot,
             attestation: None,
@@ -86,7 +91,35 @@ impl RemoteHost {
     }
 
     fn wire_key(&self, k: u64) -> String {
-        format!("{}:k{k}", self.run)
+        self.ids.wire(k, Role::Op)
+    }
+
+    /// A chamada como vai ao serviço. Na compensação com a derivação nova, a chave é a da
+    /// compensação e `compensates` cita a operação: é por ela que o provedor acha o que estornar.
+    fn send_call(&mut self, tool: &str, args: &[Value], role: Role) -> Result<(Value, f64), HostError> {
+        let n = args.iter().find_map(|v| if let Value::Key(k) = v { Some(*k) } else { None });
+        let key = n.map(|k| self.ids.wire(k, role));
+        // capacidades e a chave não são argumentos do provedor: a autoridade fica no ARX
+        let plain = plain_args(args);
+        let mut req = json!({ "op": "call", "tool": tool, "key": key, "args": plain });
+        if let (Role::Comp, Some(of)) = (role, n.and_then(|k| self.ids.compensates(k))) {
+            req["compensates"] = json!(of);
+        }
+        match self.send(&req) {
+            Wire::Unreachable(m) => Err(HostError::Unreachable(m)),
+            Wire::Silent(elapsed) => Err(HostError::Timeout { elapsed }),
+            Wire::Reply(j, lat) => {
+                if let (Some(k), true) = (&key, j["receipt"].is_object()) {
+                    self.receipts.insert(k.clone(), j["receipt"].clone());
+                }
+                if j["ok"] == json!(true) {
+                    self.last_raw = Some(j["value"].clone());
+                    Ok((RemoteHost::value(&j["value"]), lat))
+                } else {
+                    Err(HostError::Failed(j["error"].as_str().unwrap_or("erro do provedor").to_string()))
+                }
+            }
+        }
     }
 
     fn send(&self, req: &Json) -> Wire {
@@ -124,24 +157,16 @@ impl RemoteHost {
 
 impl Host for RemoteHost {
     fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
-        let key = args.iter().find_map(|v| if let Value::Key(k) = v { Some(self.wire_key(*k)) } else { None });
-        // capacidades e a chave não são argumentos do provedor: a autoridade fica no ARX
-        let plain = plain_args(args);
-        match self.send(&json!({ "op": "call", "tool": tool, "key": key, "args": plain })) {
-            Wire::Unreachable(m) => Err(HostError::Unreachable(m)),
-            Wire::Silent(elapsed) => Err(HostError::Timeout { elapsed }),
-            Wire::Reply(j, lat) => {
-                if let (Some(k), true) = (&key, j["receipt"].is_object()) {
-                    self.receipts.insert(k.clone(), j["receipt"].clone());
-                }
-                if j["ok"] == json!(true) {
-                    self.last_raw = Some(j["value"].clone());
-                    Ok((RemoteHost::value(&j["value"]), lat))
-                } else {
-                    Err(HostError::Failed(j["error"].as_str().unwrap_or("erro do provedor").to_string()))
-                }
-            }
-        }
+        self.send_call(tool, args, Role::Op)
+    }
+
+    fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.send_call(tool, args, Role::Comp)
+    }
+
+    fn set_key_ids(&mut self, ids: &KeyIds) -> bool {
+        self.ids = ids.clone();
+        true
     }
 
     fn status(&mut self, tool: &str, key: u64) -> (Status, f64) {

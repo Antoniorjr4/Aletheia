@@ -1,0 +1,236 @@
+[
+  {
+    "mutacao": "ARX: o compensador da saga chega ao host como chamada comum",
+    "arquivo": "crates/arx/src/lib.rs",
+    "alvo": "-p athc --test ciclo2_e2c e2c_casos_hostis",
+    "teste": "e2c_casos_hostis",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_e2c.rs:176:9: assertion `left == right` failed: `krefund`: o papel da chamada (compensação ou operação) não é o que chegou ao host left: true right: false stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/st"
+  },
+  {
+    "mutacao": "ARX: o compensador da saga chega como chamada comum (visto no provedor)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:739:5: assertion failed: w.log().iter().any(|l| l.starts_with(&format!(\"call refund {comp}:\")) && l.contains(\"aplicada\")) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:"
+  },
+  {
+    "mutacao": "ARX: o compensador da recuperação chega como chamada comum",
+    "arquivo": "crates/arx/src/lib.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_a_recuperacao_compensa_com_a_identidade_da_compensacao",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:425:9: [\"call statement -: aplicada\", \"call pay 4411288c9b8513bea8771d15c9c72c1bff8aab489a4f8093e5e2f191237f65d1: aplicada\", \"call pay e71f6c448e705c478305cbf4d604f769a195bebc0b19f4cd944bef60a9a89237: aplicada\", \"call pay e71f6c448e705c478305cbf4d604f76"
+  },
+  {
+    "mutacao": "Python: o compensador da saga chega ao host como chamada comum",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "alvo": "-p athc --test ciclo2_e2c e2c_casos_hostis",
+    "teste": "e2c_casos_hostis",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_e2c.rs:473:5: hostil/saga_compensa_pendente#0: Python Traceback (most recent call last): File \"/home/claude/aletheia/bench/fluxo/e2/mundo.py\", line 230, in <module> sys.exit(main(sys.argv[1:])) ~~~~^^^^^^^^^^^^^^ File \"/home/claude/aletheia/bench/fluxo/e2/mundo.p"
+  },
+  {
+    "mutacao": "derivação: a compensação no domínio da operação",
+    "arquivo": "crates/arx/src/keyid.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:429:9: [\"call statement -: aplicada\", \"call pay 82b0d8d4ef0d2328d3663c5b37f20641baf370de41a7c7ab96c57a5a0b2aa6db: aplicada\", \"call pay b1a73aeff83bd3e7a3733023e70a70b4cc59a80690734275c155e53af8a7fc2f: aplicada\", \"call pay b1a73aeff83bd3e7a3733023e70a70b"
+  },
+  {
+    "mutacao": "derivação: o contador fora da mensagem (todas as chaves com a mesma identidade)",
+    "arquivo": "crates/arx/src/keyid.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_queda_e_retomada_em_todos_os_pontos",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:420:5: assertion `left == right` failed left: (0, 1) right: (0, 2) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::panicking::panic_fmt at /rustc/2d8144b788059"
+  },
+  {
+    "mutacao": "derivação: outra codificação da mensagem (a execução sem o comprimento)",
+    "arquivo": "crates/arx/src/keyid.rs",
+    "alvo": "-p arx keyid",
+    "teste": "keyid::tests::os_vetores_fixos_sao_os_do_python",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/arx/src/keyid.rs:264:9: assertion `left == right` failed left: \"b509f63354e598f2533ba899e3190254e34306f49e6b74131a46631317df3090\" right: \"e5d3025521a6c9980c40df98ab0bdadeeff5d9e7901ff3388eb2456e4f569cbc\" stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3"
+  },
+  {
+    "mutacao": "derivação: versão desconhecida no WAL aceita",
+    "arquivo": "crates/arx/src/keyid.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "versao_desconhecida_ou_segredo_malformado_param_antes_de_qualquer_envio",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:556:9: versao: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-15071-ruim-versao/r.wal · 6 registros · cabeça #316ba8e75100 execução exec-ZQ7 · Treasurer.settle · Codex #27cda7f99b01 2 intenção(ões): 1 fechada(s), 1 em aberto,"
+  },
+  {
+    "mutacao": "host TCP: a compensação não cita a operação",
+    "arquivo": "crates/arx/src/remote.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:420:5: assertion `left == right` failed left: (2, 0) right: (0, 2) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::panicking::panic_fmt at /rustc/2d8144b788059"
+  },
+  {
+    "mutacao": "host HTTP: a compensação com a identidade da operação",
+    "arquivo": "crates/arx/src/bind.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_pela_ligacao_http",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:584:5: assertion failed: w.log().iter().any(|l| l.starts_with(&format!(\"call refund {comp}:\")) && l.contains(\"aplicada\")) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:"
+  },
+  {
+    "mutacao": "host HTTP: a compensação não cita a operação",
+    "arquivo": "crates/arx/src/bind.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_pela_ligacao_http",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:583:5: assertion `left == right` failed left: (Some(\"79442605f6c4f1c9fc0e6ab87e62144e78229ae33e64caf0887c453bf46e7bb7\"), Some(\"posted\")) right: (Some(\"79442605f6c4f1c9fc0e6ab87e62144e78229ae33e64caf0887c453bf46e7bb7\"), Some(\"reversed\")) stack backtrace:"
+  },
+  {
+    "mutacao": "host HTTP: a consulta por chave com a identidade da compensação (segunda revisão)",
+    "arquivo": "crates/arx/src/bind.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_pela_ligacao_http",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:599:9: sent:3: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-19960-http-sent-3/r.wal · 10 registros · cabeça #c12e5bcea03b execução exec-ZQ7 · Treasurer.settle · Codex #b921cd8fbb5f 3 intenção(ões): 2 fechada(s), 1 em aberto"
+  },
+  {
+    "mutacao": "host em camadas: a derivação não chega ao host de dentro (segunda revisão)",
+    "arquivo": "crates/arx/src/bind.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_atravessa_um_host_em_camadas",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:738:5: assertion `left == right` failed left: (Some(\"f8d661d0f5abdeed6793f5c5766eea97213b2dbd8438407f5e80b73ba59f8408\"), Some(\"posted\")) right: (Some(\"f8d661d0f5abdeed6793f5c5766eea97213b2dbd8438407f5e80b73ba59f8408\"), Some(\"reversed\")) stack backtrace:"
+  },
+  {
+    "mutacao": "host em camadas: o compensador não ligado perde o papel (segunda revisão)",
+    "arquivo": "crates/arx/src/bind.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_atravessa_um_host_em_camadas",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:739:5: assertion failed: w.log().iter().any(|l| l.starts_with(&format!(\"call refund {comp}:\")) && l.contains(\"aplicada\")) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:"
+  },
+  {
+    "mutacao": "Python: o compensador da recuperação chega como chamada comum (segunda revisão)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "no_python_o_compensador_chega_pelo_papel",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:781:13: assertion `left == right` failed: world-capacidade.json Some(\"sent:1\"): [Array [String(\"call\"), String(\"logs\")], Array [String(\"call\"), String(\"scale\")], Array [String(\"call\"), String(\"unscale\")]] left: false right: true stack backtrace: 0: __ru"
+  },
+  {
+    "mutacao": "runtime: um host que não adota a derivação é aceito",
+    "arquivo": "crates/arx/src/lib.rs",
+    "alvo": "-p athc --test ciclo2_e2c um_host_que_nao_adota",
+    "teste": "um_host_que_nao_adota_a_derivacao_e_recusado",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_e2c.rs:950:5: assertion failed: a.set_key_ids(ids.clone()).is_err_and(|e| e.contains(\"K0006\")) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::panicking::panic_fmt at /r"
+  },
+  {
+    "mutacao": "athc: o cabeçalho com segredo com o tipo `run` (um executor antigo o retomaria como legado)",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:695:13: authorized-1: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-notas-25654-authorized-1/n.wal · 1 registros · cabeça #857266332564 erro: K0003: o cabeçalho do WAL `/tmp/ath-chaves-notas-25654-authorized-1/n.wal` não com"
+  },
+  {
+    "mutacao": "athc: o WAL com segredo e permissões abertas é retomado",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "o_wal_com_o_segredo_e_so_do_dono",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:516:9: 644: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-25979-dono/r.wal · 6 registros · cabeça #5e6adb4a4614 execução exec-ZQ7 · Treasurer.settle · Codex #27cda7f99b01 2 intenção(ões): 1 fechada(s), 1 em aberto, 0 escalad"
+  },
+  {
+    "mutacao": "WAL: o arquivo que já existia não é recriado (o segredo iria para um arquivo 0644)",
+    "arquivo": "crates/arx/src/wal.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "o_wal_com_o_segredo_e_so_do_dono",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:510:5: assertion `left == right` failed left: 420 right: 384 stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::panicking::panic_fmt at /rustc/2d8144b7880597b6e6d"
+  },
+  {
+    "mutacao": "provedor de teste: o estorno ignora a operação citada",
+    "arquivo": "crates/ath-world/src/lib.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:420:5: assertion `left == right` failed left: (2, 0) right: (0, 2) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::panicking::panic_fmt at /rustc/2d8144b788059"
+  },
+  {
+    "mutacao": "athc: a retomada gera outro segredo em vez de reler o do WAL",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_duas_quedas_e_o_mesmo_segredo",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:671:13: authorized-1: marcador que não é do WAL: primeira <!-- aletheia:93e54bdbc821c0600021a0a3ec080c42a33303880d2d2447a6928d749cbd8294 --> stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/sr"
+  },
+  {
+    "mutacao": "athc: um WAL legado retomado com --key-ids hmac troca de derivação",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "um_wal_legado_e_retomado_no_formato_legado",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:658:9: assertion `left == right` failed: supervisionado: [\"primeira\\n\\n<!-- aletheia:6390e2c3f494a47c2b599edc693077a16fa4006c91b5ccd2653823bd3cd8cdc4 -->\", \"segunda\\n\\n<!-- aletheia:6ac12b46f3bb31f5dd1517c95d8b2c170f0f7bb3aea71e4e7af71fa7f1e377f3 -->\", "
+  },
+  {
+    "mutacao": "athc: o WAL com o segredo não é protegido (0600)",
+    "arquivo": "crates/athc/src/main.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:695:13: authorized-1: ↻ retomada, fase 1: as obrigações em aberto ✓ WAL íntegro: /tmp/ath-chaves-notas-30483-authorized-1/n.wal · 1 registros · cabeça #5b5551ae07c9 erro: K0005: o WAL `/tmp/ath-chaves-notas-30483-authorized-1/n.wal` guarda o segredo das"
+  },
+  {
+    "mutacao": "runtime: a derivação nova aceita com o ciclo de vida ancorado da RC4",
+    "arquivo": "crates/arx/src/lib.rs",
+    "alvo": "-p athc --test ciclo2_chaves",
+    "teste": "com_a_ancora_da_rc4_a_derivacao_nova_e_recusada",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/athc/tests/ciclo2_chaves.rs:805:5: ✓ verificado: E0 E1 E2 E3 E5 E6 · Codex #ac4d1acd592e ▶ Treasurer.settle(\"Pague 120.00 a ACME (NF 4471) e 75.50 a BETA; ag\"…) provedor: scripted t +Δt ✗ abortado: R0639 o protocolo RC4 (autoridade temporal) exige o registro de ciclo de vida ancor"
+  },
+  {
+    "mutacao": "WAL: o `append` recria um WAL com segredo que sumiu",
+    "arquivo": "crates/arx/src/wal.rs",
+    "alvo": "-p arx wal_with_the_secret",
+    "teste": "wal::tests::a_wal_with_the_secret_is_born_private_and_is_never_recreated",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/arx/src/wal.rs:442:9: o `append` recriou o WAL com segredo stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core::panicking::panic_fmt at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/"
+  },
+  {
+    "mutacao": "WAL: um link simbólico é trocado em silêncio por um arquivo local",
+    "arquivo": "crates/arx/src/wal.rs",
+    "alvo": "-p arx wal_with_the_secret",
+    "teste": "wal::tests::a_wal_with_the_secret_is_born_private_and_is_never_recreated",
+    "compila": true,
+    "detectada": true,
+    "primeira_falha": "panicked at crates/arx/src/wal.rs:366:37: wal: não foi possível abrir `/tmp/wal-32404-privado.wal/w.jsonl` para escrita: No such file or directory (os error 2) stack backtrace: 0: __rustc::rust_begin_unwind at /rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/std/src/panicking.rs:689:5 1: core"
+  }
+]

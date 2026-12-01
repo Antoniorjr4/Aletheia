@@ -146,6 +146,9 @@ def st (t : String) (vs : List V) (k : Nat) : St :=
   else if contains x "tex" then .unknown
   else if contains x "t2" && k == 1 then .unknown
   else if t == "kwipe" || t == "kpub" then .done .unit
+  -- o provedor diz "aplicada" com um valor fora do tipo: culpa do provedor (R0640). Só nas
+  -- ferramentas que devolvem valor: `Unit` não carrega valor a conferir
+  else if contains x "tbl" then .blame (.str "falha")
   else .done (.str ("r" ++ x.take 12))
 
 /-- O sítio de um rascunho: o nome do campo em `modelo|tipo|campos@posição`. -/

@@ -41,6 +41,8 @@ from aletheia_runtime.values import Cap, Key  # noqa: E402
 from aletheia_runtime.world import HostFailed, HostTimeout  # noqa: E402
 
 KEYED = ("kpay", "kq", "ko", "kwipe", "kpub")
+# os compensadores do mundo "e2": só chegam ao host por `compensate`, e só eles
+COMPENSATORS = ("krefund", "release")
 
 
 def st(tool: str, x: str, k: int):
@@ -66,8 +68,18 @@ class World(e4.World):
         self.args_of = {}  # chave → argumentos visíveis da operação
         self.contacts = {}  # chave → tentativas de reconciliação já feitas
         self.em_reconciliacao = None  # a obrigação que o runtime reconcilia agora
+        self.em_compensacao = False  # a chamada em curso chegou por `compensate`
+
+    def compensate(self, tool: str, args: list):
+        self.em_compensacao = True
+        try:
+            return self.call(tool, args)
+        finally:
+            self.em_compensacao = False
 
     def call(self, tool: str, args: list):
+        if (tool in COMPENSATORS) != self.em_compensacao:
+            raise AssertionError(f"`{tool}`: o papel da chamada (compensação ou operação) não é o que chegou ao host")
         key = next((a.n for a in args if isinstance(a, Key)), None)
         if key is None:
             return super().call(tool, args)

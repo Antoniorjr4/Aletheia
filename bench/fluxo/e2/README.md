@@ -18,6 +18,10 @@ F₂ continua desligado por padrão (`ATH_FLOW_F2=1` liga) até nova autorizaç�
 | `mundo.py` | o mundo "e2" no runtime Python, para o tripé da E2c (`crates/athc/tests/ciclo2_e2c.rs`) |
 | `mutacoes.py`, `mutacoes.json` | as mutações das escolhas de F₂ no modelo, no ARX e no Python, e se os casos hostis as detectam |
 | `gerados.json` | a contagem do tripé Lean × ARX × Python em 1500 programas gerados |
+| `blame.json` | `St.blame`, Lean × ARX: hostis e 1500 gerados nas entradas em que a reconciliação devolve um valor fora do tipo (`ATH_E2C_BLAME_N=1500 ATH_E2C_BLAME_OUT=…`, teste `e2c_blame_e_o_mesmo_do_modelo`) |
+| `mutacoes_e4_30-11.json` | as 28 mutações de `bench/fluxo/e4/mutacoes.py`, rodadas de novo depois das mudanças no mundo de teste |
+| `mutacoes_chaves.py`, `mutacoes_chaves.json` | as mutações do endurecimento das chaves (`--key-ids hmac`, `docs/CICLO-2.md` seções 26 e 27) e se os testes as detectam |
+| `papel.py` | por onde o compensador chega ao host no runtime Python (`call` ou `compensate`), na saga e na recuperação |
 
 Sem `ATH_FLOW_F2`, a tradução é a da E3 e o `mede.py` reproduz `bench/fluxo/e3/depois.json`
 exatamente (o CI confere).

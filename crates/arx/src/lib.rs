@@ -14,6 +14,7 @@ pub mod cassette;
 pub mod grant;
 pub mod host;
 pub mod journal;
+pub mod keyid;
 pub mod lifecycle;
 pub mod lock;
 pub mod mcp;
@@ -309,6 +310,9 @@ pub struct Arx<'m> {
     /// As concessões desta execução (`s.authorizes`) e a identidade da execução.
     pub grants: grant::GrantStore,
     pub run_id: String,
+    /// A derivação das identidades externas das chaves (`keyid`). `None`: a legada,
+    /// `{run_id}:k{n}`, como em toda execução anterior ao endurecimento.
+    key_ids: Option<keyid::KeyIds>,
     /// As concessões reivindicadas pela avaliação em curso (ainda não consumidas).
     claim: Vec<usize>,
     /// O contrato em curso consultou uma concessão: a sua recusa é linear, não defeito da análise.
@@ -462,6 +466,7 @@ impl<'m> Arx<'m> {
             auth: Vec::new(),
             grants: grant::GrantStore::default(),
             run_id: String::new(),
+            key_ids: None,
             claim: Vec::new(),
             linear: false,
             grants_logged: false,
@@ -696,6 +701,35 @@ impl<'m> Arx<'m> {
     }
 
     /// Executa `on <event>` do agente. Capacidades concedidas = as declaradas nos parâmetros.
+    /// Fixa a derivação das identidades externas desta execução, no runtime e no host. Vem antes
+    /// de qualquer efeito: do cabeçalho do WAL numa retomada, ou da opção de quem inicia.
+    ///
+    /// **Não vale com o ciclo de vida ancorado da RC4** (`K0008`). A âncora confere o recibo
+    /// assinado do provedor contra `{run}:{key}`, que ela calcula sozinha; com a identidade
+    /// derivada ela não teria como calcular, e qualquer regra substituta mudaria essa garantia.
+    /// Enquanto não houver decisão sobre isso, um programa com autoridade temporal só executa
+    /// com a derivação legada, e `lifecycle.rs` fica como estava.
+    pub fn set_key_ids(&mut self, ids: keyid::KeyIds) -> Result<(), String> {
+        if self.temporal {
+            return Err("K0008: a derivação `hmac` das identidades das chaves ainda não vale com o ciclo de vida \
+                        ancorado (autoridade temporal, RC4): a âncora confere o recibo contra `execução:kN`. Use a \
+                        derivação legada; nada foi enviado"
+                .into());
+        }
+        if !self.host.set_key_ids(&ids) {
+            return Err(
+                "K0006: o host desta execução não adota a derivação das identidades das chaves; nada foi enviado"
+                    .into(),
+            );
+        }
+        self.key_ids = Some(ids);
+        Ok(())
+    }
+
+    pub fn key_ids(&self) -> keyid::KeyIds {
+        self.key_ids.clone().unwrap_or_else(|| keyid::KeyIds::legacy(&self.run_id))
+    }
+
     pub fn run(&mut self, agent: &str, event: &str, args: Vec<Value>) -> Result<Value, RtError> {
         let (a, h) = self
             .handler(agent, event)
@@ -1363,7 +1397,7 @@ impl<'m> Arx<'m> {
                 residual.push(format!("{}: retomada divergente, nada é enviado", comp.name.name));
                 continue;
             }
-            let res = match self.host.call(&comp.name.name, &op.args) {
+            let res = match self.host.compensate(&comp.name.name, &op.args) {
                 Ok((_, lat)) if !(lat.is_finite() && lat >= 0.0) => {
                     Err(HostError::Failed(format!("`{}`: latência inválida devolvida pelo host", comp.name.name)))
                 }
@@ -1968,7 +2002,7 @@ impl<'m> Arx<'m> {
                     .zip(op["args"].as_array().into_iter().flatten())
                     .map(|(p, j)| self.arg_from_json(j, &p.ty))
                     .collect();
-                let ok = match args.map(|a| self.host.call(&comp.name.name, &a)) {
+                let ok = match args.map(|a| self.host.compensate(&comp.name.name, &a)) {
                     Some(Ok(_)) => true,
                     // o provedor não foi alcançado: o estorno não saiu. A saga continua aberta
                     // para a próxima recuperação; nada é dado por compensado nem por perdido

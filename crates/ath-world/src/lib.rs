@@ -184,7 +184,10 @@ fn amount(args: &[Json], i: usize) -> Result<i64, String> {
 }
 
 /// Aplica a operação dentro da transação `c`. `Err` é uma recusa do provedor: nada mudou.
-fn apply(c: &Connection, tool: &str, key: Option<&str>, args: &[Json]) -> Result<Json, String> {
+/// `of` é a operação que um estorno compensa, quando o cliente a cita à parte da chave do próprio
+/// estorno (`compensates`; Ciclo 2, endurecimento das chaves). Sem ela, é a própria chave, como
+/// sempre foi.
+fn apply(c: &Connection, tool: &str, key: Option<&str>, of: Option<&str>, args: &[Json]) -> Result<Json, String> {
     let e = |x: rusqlite::Error| x.to_string();
     let balance = |id: &str| -> Result<i64, String> {
         c.query_row("SELECT balance FROM accounts WHERE id = ?1", params![id], |r| r.get(0))
@@ -256,7 +259,7 @@ fn apply(c: &Connection, tool: &str, key: Option<&str>, args: &[Json]) -> Result
         }
         // o estorno de um `pay`, pela chave dele; total: sem lançamento, nada a estornar
         "refund" => {
-            let Some(k) = key else { return Err("`refund` exige a chave da operação".into()) };
+            let Some(k) = of.or(key) else { return Err("`refund` exige a chave da operação".into()) };
             let row: Option<(i64, String, i64)> = c
                 .query_row(
                     "SELECT seq, account, amount FROM ledger WHERE tool = 'pay' AND key = ?1 AND state = 'posted'",
@@ -440,7 +443,7 @@ fn handle(db: &Mutex<Connection>, req: &Json) -> Reply {
                 }
                 _ => {}
             }
-            let out = match apply(&tx, &tool, key.as_deref(), &args) {
+            let out = match apply(&tx, &tool, key.as_deref(), req["compensates"].as_str(), &args) {
                 Ok(v) => v,
                 Err(m) => {
                     // recusa do provedor: a transação é desfeita; só a contagem e o registro ficam
@@ -612,7 +615,7 @@ fn serve_http_one(svc: &Svc, token: Option<&str>, stream: TcpStream) {
     }
     let mut parts = first.split_whitespace();
     let (Some(method), Some(target)) = (parts.next(), parts.next()) else { return };
-    let (mut len, mut key, mut auth) = (0usize, None, None);
+    let (mut len, mut key, mut auth, mut of) = (0usize, None, None, None);
     loop {
         let mut h = String::new();
         if rd.read_line(&mut h).is_err() || h.trim().is_empty() {
@@ -622,6 +625,7 @@ fn serve_http_one(svc: &Svc, token: Option<&str>, stream: TcpStream) {
             match n.trim().to_ascii_lowercase().as_str() {
                 "content-length" => len = v.trim().parse().unwrap_or(0),
                 "idempotency-key" => key = Some(v.trim().to_string()),
+                "aletheia-compensates" => of = Some(v.trim().to_string()),
                 "authorization" => auth = Some(v.trim().to_string()),
                 _ => {}
             }
@@ -776,7 +780,11 @@ fn serve_http_one(svc: &Svc, token: Option<&str>, stream: TcpStream) {
             .iter()
             .map(|f| if method == "GET" { q.get(*f).map(|v| json!(v)).unwrap_or(Json::Null) } else { doc[*f].clone() })
             .collect();
-        json!({ "op": "call", "tool": tool, "key": key, "args": args })
+        let mut req = json!({ "op": "call", "tool": tool, "key": key, "args": args });
+        if let Some(of) = of {
+            req["compensates"] = json!(of);
+        }
+        req
     };
     let send = |stream: &mut TcpStream, j: Json| {
         if j.get("status").is_some() {

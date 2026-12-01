@@ -204,6 +204,21 @@ pub enum Status {
 pub trait Host {
     /// Executa a ferramenta; devolve o valor e a latência observada em segundos.
     fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError>;
+    /// **A chamada ao compensador de uma operação** (Ciclo 2, endurecimento da E2). Os argumentos
+    /// são os da operação, com a chave dela; o papel é o que distingue esta chamada. Um host que
+    /// fala com um provedor deriva daqui a identidade própria da compensação
+    /// (`keyid::Role::Comp`). O padrão é a chamada comum: num host sem identidade externa, e na
+    /// derivação legada, compensar é chamar.
+    fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.call(tool, args)
+    }
+    /// A derivação das identidades externas desta execução. Devolve se o host a adotou. **O
+    /// padrão é `false`**: um host que não a conhece (ou que embrulha outro sem repassá-la)
+    /// mandaria a compensação com a identidade da operação, em silêncio; o executor recusa a
+    /// derivação nova com um host assim (`K0006`).
+    fn set_key_ids(&mut self, _ids: &crate::keyid::KeyIds) -> bool {
+        false
+    }
     /// Consulta o estado da operação identificada pela chave (provedores `queryable`).
     fn status(&mut self, _tool: &str, _key: u64) -> (Status, f64) {
         (Status::Unknown, 0.0)
@@ -533,6 +548,12 @@ impl SimWorld {
 }
 
 impl Host for SimWorld {
+    /// O mundo simulado não tem identidade externa: a chave é o próprio `k{n}`, e não há o que
+    /// derivar.
+    fn set_key_ids(&mut self, _ids: &crate::keyid::KeyIds) -> bool {
+        true
+    }
+
     fn trusted_snapshot(&self) -> TrustedSnapshot {
         TrustedSnapshot {
             managed: self.managed.clone(),

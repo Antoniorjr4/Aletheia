@@ -77,7 +77,7 @@
     "caso": "reenvio",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (19210) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (5263) panicked at crates/athc/tests/ciclo2_e2c.rs:473:5:"
   },
   {
     "mutacao": "Python: a transferência vai ao journal só no fim da execução",
@@ -85,7 +85,7 @@
     "caso": "saga_compensa_pendente",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/saga_compensa_pendente: thread 'e2c_casos_hostis' (19242) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+    "primeira_falha": "caso hostil/saga_compensa_pendente: thread 'e2c_casos_hostis' (5294) panicked at crates/athc/tests/ciclo2_e2c.rs:473:5:"
   },
   {
     "mutacao": "ARX: a transferência cita outra chave",
@@ -93,7 +93,7 @@
     "caso": "reenvio",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (20096) panicked at crates/athc/tests/ciclo2_e2c.rs:399:63:"
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (6168) panicked at crates/athc/tests/ciclo2_e2c.rs:448:63:"
   },
   {
     "mutacao": "ARX: a transferência vai ao journal só no fim da execução (revisão 2)",
@@ -101,7 +101,7 @@
     "caso": "saga_compensa_pendente",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/saga_compensa_pendente: thread 'e2c_casos_hostis' (20812) panicked at crates/athc/tests/ciclo2_e2c.rs:399:63:"
+    "primeira_falha": "caso hostil/saga_compensa_pendente: thread 'e2c_casos_hostis' (6903) panicked at crates/athc/tests/ciclo2_e2c.rs:448:63:"
   },
   {
     "mutacao": "ARX: a consulta vai ao host sem os argumentos da operação (R2-M1)",
@@ -109,7 +109,7 @@
     "caso": "consulta",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (21666) panicked at crates/athc/tests/ciclo2_e2c.rs:207:9:"
+    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (7777) panicked at crates/athc/tests/ciclo2_e2c.rs:233:9:"
   },
   {
     "mutacao": "ARX: a consulta vai ao host sem a capacidade, fora de posição (terceira revisão)",
@@ -117,7 +117,7 @@
     "caso": "consulta",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (22402) panicked at crates/athc/tests/ciclo2_e2c.rs:207:9:"
+    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (8533) panicked at crates/athc/tests/ciclo2_e2c.rs:233:9:"
   },
   {
     "mutacao": "Python: a consulta cita outra chave (R2-M1)",
@@ -125,7 +125,7 @@
     "caso": "consulta",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (23138) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+    "primeira_falha": "caso hostil/consulta: thread 'e2c_casos_hostis' (9290) panicked at crates/athc/tests/ciclo2_e2c.rs:473:5:"
   },
   {
     "mutacao": "Python: o reenvio leva os argumentos em outra ordem (terceira revisão)",
@@ -133,7 +133,7 @@
     "caso": "reenvio",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (23192) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (9347) panicked at crates/athc/tests/ciclo2_e2c.rs:473:5:"
   },
   {
     "mutacao": "Python: a reconciliação ignora o combustível (sempre 2 tentativas)",
@@ -157,6 +157,6 @@
     "caso": "reenvio",
     "teste": "ciclo2_e2c:e2c_casos_hostis",
     "detectada": true,
-    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (25926) panicked at crates/athc/tests/ciclo2_e2c.rs:424:5:"
+    "primeira_falha": "caso hostil/reenvio: thread 'e2c_casos_hostis' (13501) panicked at crates/athc/tests/ciclo2_e2c.rs:473:5:"
   }
 ]

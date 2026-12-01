@@ -138,6 +138,10 @@ fn st(tool: &str, x: &str, k: u32) -> Status {
         Status::Unknown
     } else if matches!(tool, "kwipe" | "kpub") {
         Status::Done(Value::Unit)
+    } else if x.contains("tbl") {
+        // "aplicada", com um valor fora do tipo declarado: a culpa é do provedor (`St.blame`).
+        // Só nas ferramentas que devolvem valor: `Unit` não carrega valor a conferir
+        Status::Done(Value::Int(7))
     } else {
         Status::Done(Value::Text(format!("r{}", x.chars().take(12).collect::<String>())))
     }
@@ -151,10 +155,29 @@ struct World {
     /// revisão da E2: o `BoundHost` é posicional)
     orig: BTreeMap<u64, (String, String)>,
     contacts: BTreeMap<u64, u32>,
+    /// a chamada em curso chegou por `Host::compensate` (endurecimento das chaves)
+    in_comp: bool,
+    /// a resposta crua da última reconciliação que devolveu valor: é o que o monitor de tipo
+    /// confere (`Host::raw`), como num host de provedor real
+    last_raw: Option<Json>,
 }
 
+/// Os compensadores do mundo "e2": só chegam ao host por `compensate`, e só eles.
+const COMPENSATORS: [&str; 2] = ["krefund", "release"];
+
 impl Host for World {
+    fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.in_comp = true;
+        let r = self.call(tool, args);
+        self.in_comp = false;
+        r
+    }
     fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        assert_eq!(
+            COMPENSATORS.contains(&tool),
+            self.in_comp,
+            "`{tool}`: o papel da chamada (compensação ou operação) não é o que chegou ao host"
+        );
         let key = args.iter().find_map(|a| if let Value::Key(k) = a { Some(*k) } else { None });
         let vals: Vec<&Value> = args.iter().filter(|a| !matches!(a, Value::Cap(_) | Value::Key(_))).collect();
         let shown: Vec<Json> = vals.iter().map(|v| canon(v)).collect();
@@ -194,7 +217,10 @@ impl Host for World {
         let n = self.contacts.entry(k).or_insert(0);
         *n += 1;
         match st(tool, &x, *n) {
-            Status::Done(v) => Ok((v, 0.0)),
+            Status::Done(v) => {
+                self.last_raw = Some(canon(&v));
+                Ok((v, 0.0))
+            }
             Status::NotApplied => Err(HostError::Failed(format!("{tool} não aplicou {x}"))),
             Status::Unknown => Err(HostError::Timeout { elapsed: 1.0 }),
         }
@@ -213,7 +239,14 @@ impl Host for World {
         let x = arg1(&vals);
         let n = self.contacts.entry(key).or_insert(0);
         *n += 1;
-        (st(tool, &x, *n), 0.0)
+        let s = st(tool, &x, *n);
+        if let Status::Done(v) = &s {
+            self.last_raw = Some(canon(v));
+        }
+        (s, 0.0)
+    }
+    fn raw(&mut self) -> Option<Json> {
+        self.last_raw.take()
     }
     fn summary(&self) -> Vec<String> {
         Vec::new()
@@ -380,15 +413,30 @@ fn run_arx(c: &athc::Compiled, a: &Args) -> Obs {
             *self.1.borrow_mut() = self.0.args_of.clone();
             r
         }
+        fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+            let r = self.0.compensate(tool, args);
+            *self.1.borrow_mut() = self.0.args_of.clone();
+            r
+        }
         fn status_with(&mut self, tool: &str, key: u64, args: &[Value]) -> (Status, f64) {
             self.0.status_with(tool, key, args)
+        }
+        fn raw(&mut self) -> Option<Json> {
+            self.0.raw()
         }
         fn summary(&self) -> Vec<String> {
             Vec::new()
         }
     }
     let host = Shim(
-        World { log: log.clone(), args_of: BTreeMap::new(), orig: BTreeMap::new(), contacts: BTreeMap::new() },
+        World {
+            log: log.clone(),
+            args_of: BTreeMap::new(),
+            orig: BTreeMap::new(),
+            contacts: BTreeMap::new(),
+            in_comp: false,
+            last_raw: None,
+        },
         world.clone(),
     );
     let mut arx = Arx::new(&c.module, Box::new(host), Box::new(Model { salt: a.salt.into(), log: log.clone() }));
@@ -475,6 +523,16 @@ const ARGS: [Args; 8] = [
     Args { x: "rf", y: "no", n: 5, salt: "s7" },
 ];
 
+/// **`St.blame`:** a reconciliação diz "aplicada" com um valor fora do tipo declarado (na
+/// primeira ou na segunda tentativa). O monitor de tipo da fronteira (R0640) confere a resposta
+/// crua do host e só existe no ARX: o Python não tem host de resposta crua, como na E4
+/// (`e4_monitor_r0640_e_o_mesmo_ack_do_modelo`). Estas entradas vão só a Lean × ARX.
+const ARGS_BLAME: [Args; 3] = [
+    Args { x: "totbl", y: "tot2tbl", n: 2, salt: "s8" },
+    Args { x: "tot2tbl", y: "totbl", n: 1, salt: "s9" },
+    Args { x: "totblrf", y: "a", n: 0, salt: "s10" },
+];
+
 fn first_diff(a: &[Json], b: &[Json]) -> String {
     let i = a.iter().zip(b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
     format!("primeira diferença no evento {i}: {:?} × {:?}", a.get(i), b.get(i))
@@ -491,9 +549,16 @@ struct Tally {
     abort_runs: usize,
     events: usize,
     kinds: BTreeMap<String, usize>,
+    /// execuções em que o ARX falhou pelo monitor de tipo (só nas entradas de `ARGS_BLAME`)
+    r0640: usize,
 }
 
 fn tripod(tag: &str, src: &str, t: &mut Tally) -> bool {
+    tripod_on(tag, src, t, &ARGS, true)
+}
+
+/// Lean × ARX × Python nas entradas `args`; sem `python`, só Lean × ARX.
+fn tripod_on(tag: &str, src: &str, t: &mut Tally, args: &[Args], python: bool) -> bool {
     let c = match athc::compile(src) {
         Ok(c) => c,
         Err(_) => match athc::compile_with(src, ath_check::FlowMode::Legacy) {
@@ -512,16 +577,19 @@ fn tripod(tag: &str, src: &str, t: &mut Tally) -> bool {
         },
     };
     let certified = c.check.flow.iter().any(|u| matches!(u.state, ath_check::flow::State::Certified { ok: true }));
-    for (i, a) in ARGS.iter().enumerate() {
-        let tg = format!("{tag}#{i}");
+    for (i, a) in args.iter().enumerate() {
+        let tg = format!("{tag}#{}{i}", if python { "" } else { "b" });
         let Some(l) = run_lean(&c, &tg, a) else { return false };
         let x = run_arx(&c, a);
-        let p = run_python(&c, &tg, a);
         assert_eq!(l.trace, x.trace, "{tg}: Lean × ARX, {}\n{src}", first_diff(&l.trace, &x.trace));
         assert_eq!(l.result, x.result, "{tg}: desfecho Lean × ARX\n{src}");
-        assert_eq!(x.trace, p.trace, "{tg}: ARX × Python, {}\n{src}", first_diff(&x.trace, &p.trace));
-        assert_eq!(x.result, p.result, "{tg}: desfecho ARX × Python\n{src}");
-        assert_eq!(x.code, p.code, "{tg}: código da falha ARX × Python\n{src}");
+        if python {
+            let p = run_python(&c, &tg, a);
+            assert_eq!(x.trace, p.trace, "{tg}: ARX × Python, {}\n{src}", first_diff(&x.trace, &p.trace));
+            assert_eq!(x.result, p.result, "{tg}: desfecho ARX × Python\n{src}");
+            assert_eq!(x.code, p.code, "{tg}: código da falha ARX × Python\n{src}");
+        }
+        t.r0640 += usize::from(x.code.as_deref() == Some("R0640"));
         t.runs += 1;
         t.certified_runs += usize::from(certified);
         t.fail_runs += usize::from(l.result["r"] == "fail");
@@ -858,6 +926,79 @@ fn generate(seed: u64) -> String {
     let last = g.texpr(1);
     body.push(last);
     program(&body.join("\n    "))
+}
+
+/// **Um host que não adota a derivação é recusado** (`K0006`). O padrão de `Host::set_key_ids` é
+/// "não adotei": um host que embrulha outro e não repassa a derivação mandaria a compensação com
+/// a identidade da operação, em silêncio. O mundo simulado, que não tem identidade externa, adota.
+#[test]
+fn um_host_que_nao_adota_a_derivacao_e_recusado() {
+    struct Mudo;
+    impl Host for Mudo {
+        fn call(&mut self, _: &str, _: &[Value]) -> Result<(Value, f64), HostError> {
+            Ok((Value::Unit, 0.0))
+        }
+        fn summary(&self) -> Vec<String> {
+            Vec::new()
+        }
+    }
+    let _g = f2_on();
+    let c = athc::compile_with(&program("\"x\""), ath_check::FlowMode::Legacy).expect("compila");
+    let ids = arx::keyid::KeyIds::with_secret("r", [1; 32]);
+    let model = || Box::new(Model { salt: "s".into(), log: Rc::new(RefCell::new(Vec::new())) });
+    let mut a = Arx::new(&c.module, Box::new(Mudo), model());
+    assert!(a.set_key_ids(ids.clone()).is_err_and(|e| e.contains("K0006")));
+    assert!(!a.key_ids().hardened(), "a derivação recusada não ficou no runtime");
+    let sim = arx::host::SimWorld::from_json(&json!({})).unwrap();
+    let mut b = Arx::new(&c.module, Box::new(sim), model());
+    b.set_key_ids(ids.clone()).unwrap();
+    assert_eq!(b.key_ids(), ids);
+}
+
+/// **`St.blame`, Lean × ARX.** Os casos hostis e `ATH_E2C_BLAME_N` (padrão 150; a medição
+/// versionada usa 1500) programas gerados, nas entradas em que a reconciliação devolve um valor
+/// fora do tipo. No modelo, a chamada falha com a operação registrada; no ARX, é o R0640 do
+/// monitor de tipo sobre a resposta crua do host. A operação registrada aparece na compensação
+/// (`krefund`) que o modelo e o ARX têm de fazer igual.
+#[test]
+fn e2c_blame_e_o_mesmo_do_modelo() {
+    let _g = f2_on();
+    if ath_check::flow::binary().is_none() {
+        eprintln!("ath-flow ausente: teste pulado");
+        return;
+    }
+    let mut t = Tally::default();
+    for (name, body) in HOSTIS {
+        eprintln!("caso hostil/{name} (blame)");
+        t.programs += 1;
+        let src = hostile(body);
+        assert!(tripod_on(&format!("hostil/{name}"), &src, &mut t, &ARGS_BLAME, false), "{name}: fora de F");
+    }
+    for (name, ret, fuel, lit, body) in HOSTIS_TRATADOR {
+        eprintln!("caso hostil/{name} (blame)");
+        t.programs += 1;
+        let src = hostile_with(ret, fuel, lit, body);
+        assert!(tripod_on(&format!("hostil/{name}"), &src, &mut t, &ARGS_BLAME, false), "{name}: fora de F");
+    }
+    let hostile_r0640 = t.r0640;
+    let n: u64 = std::env::var("ATH_E2C_BLAME_N").ok().and_then(|v| v.parse().ok()).unwrap_or(150);
+    for seed in 0..n {
+        t.programs += 1;
+        if !tripod_on(&format!("gen/{seed}"), &generate(seed), &mut t, &ARGS_BLAME, false) {
+            t.outside += 1;
+        }
+    }
+    eprintln!("E2c blame: {t:?}");
+    if let Ok(p) = std::env::var("ATH_E2C_BLAME_OUT") {
+        let j = json!({
+            "programs": t.programs, "outside": t.outside, "not_compiled": t.not_compiled, "runs": t.runs,
+            "fail_runs": t.fail_runs, "abort_runs": t.abort_runs, "r0640_runs": t.r0640, "events": t.events,
+            "kinds": t.kinds,
+        });
+        std::fs::write(root().join(p), serde_json::to_string_pretty(&j).unwrap() + "\n").unwrap();
+    }
+    assert!(hostile_r0640 > 0 && t.r0640 > hostile_r0640, "o monitor de tipo não foi exercitado: {t:?}");
+    assert!(t.kinds.get("call krefund").copied().unwrap_or(0) > 0, "sem compensação depois da culpa: {t:?}");
 }
 
 #[test]

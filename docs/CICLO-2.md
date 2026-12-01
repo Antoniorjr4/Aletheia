@@ -72,7 +72,8 @@ auditoria.
 | saída do modelo e falha do provedor não confiáveis | **escolha de desenho, não demonstrada** (revisão do E3b, M1): o `chk` rotula a saída de `sample` e o rascunho e a falha do `refine` como `⟨2,·⟩`. O teorema continuaria provado com rótulos menores, porque nele o modelo é um oráculo fixo; a estrictez protege contra o modelo e o provedor como adversários, o que o enunciado não diz |
 | retorno do handler | o valor que o handler devolve a quem disparou o evento **não é canal observado**; rótulos no tipo de retorno do handler (`-> Text ^ Public`) não são conferidos (revisão da E3, M3) |
 | falha de transporte | **escolha inicial: estrita**, a falha de uma chamada pode depender de todos os argumentos. Se a precisão no corpus ficar ruim, a hipótese mais fraca vai ao Antonio com a medição, como prevê a fase 2 |
-| chave de idempotência (E2) | nada no modelo depende do valor da chave: o mundo e o provedor são funções dos outros argumentos, e o observador não vê a chave. A tradução põe no lugar da cunhagem um literal (`%key`) e deixa fora de F a chave com rótulo no tipo e a chave que viaja num parâmetro do corpo (`ferramenta.key`). **Corrigido (revisão da E2, M3):** a frase anterior dizia que a deduplicação do provedor não age dentro de uma execução. Age: o reenvio da reconciliação depende dela, e o modelo não a modela; trata cada tentativa como evento próprio, com desfecho `Orc.st`. O que E1104 garante é que uma chave não é consumida por duas operações diferentes do programa. **Fora do modelo:** o compensador recebe os argumentos da operação, chave inclusive, e o ARX o envia com o mesmo `Idempotency-Key` (`{run}:k{n}`); um provedor que deduplica pela chave sem olhar o caminho pode responder à compensação com a resposta guardada da operação. Num provedor que ignora `Idempotency-Key` (marcador do RC6, `.key` no binding), o compensador também leva no texto o marcador da mesma chave, e uma listagem `.find` da operação original pode achar o recurso criado pelo compensador (segunda revisão, BAIXA 7). **No fio, o valor da chave é um contador** (`{run}:k{n}`, `n` na ordem das cunhagens): quantas cunhagens houve antes pode depender do caminho, e o provedor vê esse número. O teorema não cobre esse canal; a hipótese é que o provedor não é observador. Um valor derivado da execução e do sítio (HMAC) fecharia o canal, e fica como proposta |
+| chave de idempotência (E2) | nada no modelo depende do valor da chave: o mundo e o provedor são funções dos outros argumentos, e o observador não vê a chave. A tradução põe no lugar da cunhagem um literal (`%key`) e deixa fora de F a chave com rótulo no tipo e a chave que viaja num parâmetro do corpo (`ferramenta.key`). **Corrigido (revisão da E2, M3):** a frase anterior dizia que a deduplicação do provedor não age dentro de uma execução. Age: o reenvio da reconciliação depende dela, e o modelo não a modela; trata cada tentativa como evento próprio, com desfecho `Orc.st`. O que E1104 garante é que uma chave não é consumida por duas operações diferentes do programa. **Fora do modelo (modo legado, o padrão; com `--key-ids hmac`, ver a linha seguinte):** o compensador recebe os argumentos da operação, chave inclusive, e o ARX o envia com o mesmo `Idempotency-Key` (`{run}:k{n}`); um provedor que deduplica pela chave sem olhar o caminho pode responder à compensação com a resposta guardada da operação. Num provedor que ignora `Idempotency-Key` (marcador do RC6, `.key` no binding), o compensador também leva no texto o marcador da mesma chave, e uma listagem `.find` da operação original pode achar o recurso criado pelo compensador (segunda revisão, BAIXA 7). **No fio, no modo legado, o valor da chave é um contador** (`{run}:k{n}`, `n` na ordem das cunhagens): quantas cunhagens houve antes pode depender do caminho, e o provedor vê esse número. O teorema não cobre esse canal; a hipótese é que o provedor não é observador. **Endurecimento (seção 26, opção `--key-ids hmac`, desligada por padrão):** com ela, a identidade no fio é derivada por HMAC e a compensação tem a sua; os dois riscos desta linha (o contador no fio e o compensador com a chave da operação) deixam de existir sob a hipótese operacional da linha seguinte. No padrão legado, continuam como estão descritos aqui |
+| identidade derivada das chaves (seção 26) | **hipótese operacional, fora da prova em Lean; não é prova de confidencialidade criptográfica.** Com `--key-ids hmac`, o provedor vê `HMAC-SHA-256(s, m)` no lugar de `{run}:k{n}`. Supõe-se: (1) o HMAC-SHA-256 se comporta como função pseudoaleatória; (2) o provedor não conhece `s`, 32 bytes do gerador do sistema, guardados só no cabeçalho do WAL (arquivo 0600), que passa a ser material sensível; quem lê o WAL recalcula todas as identidades; (3) o gerador do sistema é bom. Sob isso, a identidade não revela ao provedor a execução nem o contador. (A opção não vale com o ciclo de vida ancorado da RC4, `K0008`: nenhuma identidade derivada chega à âncora.) **O que continua visível ao provedor, com ou sem a opção:** quantas chamadas com chave chegam a ele, em que ordem e quando, e os argumentos; no modelo, são os eventos observados. Nada no `chk`, nos enunciados ou nas outras hipóteses desta tabela muda: o modelo já não dependia do valor da chave |
 | `TimeoutUnknown` e reconciliação (E2) | **hipótese estrita, a mesma da falha de transporte:** se a chamada com chave termina em `TimeoutUnknown` é função dos argumentos (`Orc.unk`); o desfecho da `k`-ésima tentativa da reconciliação (reenvio ou consulta) é função da ferramenta, dos argumentos e da tentativa (`Orc.st`), como o provedor sem estado. **Adotada pelo Antonio em 30/11** (seção 25); a mais fraca não foi adotada. **Tentativa e contato** (revisões da E2, BAIXA 9 e segunda BAIXA 6): o modelo conta cada tentativa como um evento observado (`.call` ou `.query`). O evento é a tentativa, não a chegada ao provedor, e quantos contatos ela faz não está no modelo. No ARX há tentativa sem contato: o reenvio que não alcança o provedor (`Unreachable`, desconhecido); o reenvio barrado na fronteira do RC4 (`expired_at_boundary`); a consulta sem rota de status no binding (`BoundHost::status`, desconhecida). E há tentativa com mais de um contato: a consulta por listagem (`.find`) faz até duas requisições, com espera entre elas. A hipótese que cobre isso é a de que o provedor não é observador |
 | Decisão 1 e a chave (revisão da E2, M2) | `S.flow_integrity_sup` exige `atomicNoRet`, que exclui a chamada com chave com tratador **no corpo** de um `atomic`; e toda chamada com chave precisa de tratador (E0503). Logo **a Decisão 1 não cobre nenhum `atomic` com chamada com chave no corpo**; esses programas ficam só com `flow_integrity`. A chamada com chave no `on failure` ou no `on compensation_failed` de um `atomic` satisfaz a hipótese, desde que esse `atomic` não esteja no corpo de outro `atomic` (`atomicNoRet` exige `noRet` do corpo, e `noRet` desce nos tratadores dos `atomic` aninhados nele) (corrigido na segunda revisão, BAIXA 5: a frase anterior dizia "nenhum `atomic` com chamada com chave"). Não está demonstrado que a exclusão seja necessária |
 | sem queda (E2) | a E2 cobre uma execução sem queda: WAL, retomada e recuperação ficam fora, como o ciclo de vida das concessões (`s.authorizes`) |
@@ -267,6 +268,39 @@ Registrados em 28/11/2026, durante a etapa E3:
       `bench/m1/aletheia/ciclo2/agent.ath`; os originais estão intactos. O CI passa a conferir
       `bench/fluxo/e2/padrao.json` (713 programas) e que, restrito aos 711 programas da E3, ele é
       exatamente `bench/fluxo/e3/depois.json` (`bench/fluxo/e2/confere_padrao.py`).
+21. **Endurecimento das chaves (30/11, autorizado pelo Antonio; seção 26).** Atrás de
+    `--key-ids hmac`, desligado por padrão. Nenhuma mudança no modelo, no `chk`, nos teoremas ou
+    nas hipóteses não criptográficas. Mudanças fora do Lean, inertes no padrão legado:
+    - `Host::compensate` (ARX) e `keyid.compensate` (Python): o compensador chega ao host com o
+      papel de compensação. O padrão do método é a chamada comum; num host sem identidade externa
+      e na derivação legada, nada muda.
+    - **A âncora da RC4 não muda, e a derivação nova não vale com ela (`K0008`).** A âncora
+      confere o recibo assinado do provedor contra `{run}:{key}`, que ela calcula sozinha. Com a
+      identidade derivada ela não tem como calcular (não conhece o segredo). Tentei a regra
+      substituta "o executor compromete a identidade na reserva": duas rodadas de revisão
+      independente mostraram um recibo de outra execução ancorado como desfecho (seção 27), e
+      cada conserto deixava outro resíduo, porque a âncora deixa de prender o recibo à execução
+      por cálculo próprio. **Isso é mudança de garantia operacional do Ciclo 1; parei e desfiz:**
+      `crates/arx/src/lifecycle.rs` é byte a byte o de `8092990`, e `--key-ids hmac` num programa
+      com autoridade temporal é recusado antes de qualquer efeito. As duas saídas que vejo ficam
+      para decisão (seção 27).
+    - **O provedor de teste (`ath-world`).** O estorno achava o pagamento pela própria chave.
+      Passa a aceitar a operação citada à parte (`compensates` no protocolo de linha,
+      `Aletheia-Compensates` por HTTP); sem ela, usa a chave, como antes.
+    - Com a opção, o cabeçalho do WAL tem o tipo `run-keyids1` e traz `keyids` (versão e
+      segredo); o arquivo é criado exclusivamente, 0600. Sem a opção, o cabeçalho é o `run` de
+      antes, byte a byte. O tipo diferente existe para que um `athc` anterior ao endurecimento
+      recuse o WAL (`W0004`) em vez de retomá-lo com as identidades legadas.
+    - `Host::set_key_ids` devolve se o host adotou a derivação; o padrão é não. O executor recusa
+      `--key-ids hmac` com um host que não a adota (`K0006`).
+    - `Wal::open`: o `.torn` passa a herdar as permissões do WAL, também no modo legado (inócuo).
+    - Dependências diretas novas do `arx`: `sha2` e `getrandom`, as duas já presentes no
+      `Cargo.lock` (por `ed25519-dalek` e `ureq`); as versões resolvidas são as mesmas.
+    - O journal não muda em nenhum dos modos: a chave continua `k{n}`. **Desvio da proposta
+      apresentada:** eu tinha proposto pôr a identidade derivada nos registros `tool` e
+      `compensate` do journal; não pus, porque o journal é comparado byte a byte entre ARX e
+      Python e o Python não tem identidade externa. A rastreabilidade fica no WAL: quem tem o
+      cabeçalho recalcula as duas identidades de cada `k{n}`.
 
 ## 10. Estado em 28/11/2026
 
@@ -1166,7 +1200,7 @@ achado ALTA.**
 | documentação desatualizada; `gerados.json` e `mutacoes.json` fora do controle de versão | BAIXA | corrigidos (seção 24, desvio 20, `bench/fluxo/e2/README.md`) |
 | comentário do gerador "fora de `for`: E1104" falso; lacunas de cobertura (`for`, quantificador, `on compensation_failed`, `else` do `refine`, sonda falsa) | BAIXA | o gerador passa a pôr chamadas com chave em `for`; seis casos hostis novos |
 | a falha era comparada só pelo tipo | BAIXA | o código da falha passa a ser comparado entre ARX e Python (o modelo não tem códigos) |
-| `St.blame` não exercitado pelo mundo de teste | BAIXA | declarado: continua sem cobertura diferencial |
+| `St.blame` não exercitado pelo mundo de teste | BAIXA | declarado na época; **coberto depois, Lean × ARX** (seção 27) |
 | reenvio que não sai (`Unreachable`) é desconhecido sem contato, e o modelo emite o evento | BAIXA | declarado na seção 4: o evento do modelo é a tentativa |
 | no fio, o valor da chave é um contador (`{run}:k{n}`) | BAIXA | declarado na seção 4 como canal fora do teorema; HMAC fica como proposta |
 | alvo `Audit` desatualizado | BAIXA | `lake build --wfail` refeito com a auditoria |
@@ -1206,7 +1240,187 @@ nova do caso nomeado, e os textos novos da seção 4 no código. **Nenhum achado
 | a frase da Decisão 1 sobre a chamada com chave nos tratadores de um `atomic` estava incompleta | BAIXA | **corrigido**: vale se esse `atomic` não estiver no corpo de outro |
 | `e2c_tratador_unit_fica_fora_de_f` confere só o motivo genérico | BAIXA | aceito: o revisor confirmou pelo parser que o ramo `Lit::Unit` é código morto e que ficar fora de F é conservador |
 
-**Continuam abertos, declarados:** a necessidade da exclusão em `atomicNoRet` (M2); `St.blame` sem
+**Continuam abertos, declarados** (situação em `8092990`; `St.blame`, o contador da chave e o compensador foram tratados depois, seções 26 e 27)**:** a necessidade da exclusão em `atomicNoRet` (M2); `St.blame` sem
 cobertura diferencial; o contador da chave no fio como canal fora do teorema (proposta: HMAC); o
 compensador com a mesma chave (cabeçalho e marcador do RC6). Nenhum deles muda garantia: são
 hipóteses ou limites do enunciado escritos na seção 4.
+
+## 26. Endurecimento das chaves (30/11)
+
+**Decisão do Antonio (30/11/2026):** aceita a conclusão da E2c e da E2d (commit `8092990`); a
+hipótese estrita permanece. Autorizada uma etapa de endurecimento das chaves: (1) trocar o
+contador `{run}:k{n}` no fio por uma identidade opaca derivada por HMAC; (2) separar a identidade
+de idempotência da operação da identidade da sua compensação, com rastreabilidade. Condições:
+atrás de opção desligada por padrão; segredo de 32 bytes por execução, de CSPRNG, no cabeçalho do
+WAL antes de qualquer efeito, com o WAL tratado como material sensível; execuções sem versão
+registrada continuam legadas até o fim; HMAC-SHA-256 com codificação canônica e separação de
+domínios; hipótese operacional na seção 4, fora da prova em Lean; cobertura de `St.blame` se
+viável; nenhum merge, nenhuma ativação por padrão. Gasto com API: **US$ 0,00**. As mudanças estão
+no desvio 21 (seção 9).
+
+### Definição
+
+A identidade lógica de uma chave continua `k{n}`, o contador da cunhagem: é o que o journal, o WAL
+e a fita registram, nos dois modos. Só muda o que sai para o provedor (`arx::keyid`,
+`aletheia_runtime.keyid`):
+
+```text
+id(papel, n) = hex( HMAC-SHA-256( s, "aletheia/keyid/v1" 0x00 papel 0x00 len(run):u32be run n:u64be ) )
+papel = "op" | "comp"
+```
+
+| ação | legado (padrão) | `--key-ids hmac` |
+| --- | --- | --- |
+| `mint` | `Value::Key(n)`, journal `mint k{n}` | igual |
+| envio da operação | `{run}:k{n}` | `id(op, n)` |
+| reenvio (`reconcile`, recuperação, retomada) | a mesma chave | `id(op, n)`, recalculada do segredo do WAL: a mesma |
+| consulta (`status`, `.find` pelo marcador) | `{run}:k{n}` | `id(op, n)` |
+| `transfer` | journal e WAL, com `k{n}` | igual; não vai ao provedor |
+| compensação | a chave da operação | `id(comp, n)`, e a operação citada: `compensates` (protocolo de linha), `Aletheia-Compensates` (HTTP) |
+| journal | `k{n}` | igual, byte a byte |
+| WAL | cabeçalho `run` sem `keyids` | cabeçalho `run-keyids1` com `keyids: {v: 1, secret}`; arquivo 0600 |
+| recibo assinado e âncora (RC4) | conferido pela âncora contra `{run}:k{n}` | **não disponível:** programa com autoridade temporal é recusado (`K0008`) |
+
+- **Segredo.** 32 bytes de `getrandom` (o gerador do sistema). Se o gerador falha, a execução
+  não começa (`K0001`). O segredo vai ao cabeçalho do WAL, sincronizado no disco, antes de
+  qualquer efeito; o arquivo é criado exclusivamente (`O_EXCL`), com permissão
+  0600, e um arquivo vazio que já existisse é removido e recriado (`K0004` se não for possível).
+  Um link simbólico no caminho do WAL é recusado (`K0004`), em vez de seguido ou trocado. O
+  `append` não recria um WAL com segredo que tenha sumido. O rabo rasgado de um WAL (`.torn`)
+  herda as permissões dele: se o cabeçalho for a linha rasgada, um fragmento do segredo fica ali. Na retomada e na recuperação, um
+  WAL com segredo acessível a grupo ou a outros é recusado (`K0005`). Sem
+  `--wal`, o segredo vive só na memória do processo (não há retomada a preservar). O segredo não
+  aparece na saída, no journal, na fita, no relatório, no banco do provedor nem no da âncora
+  (conferido em teste), nem em `{:?}` de `KeyIds`.
+- **Retomada e recuperação.** `athc resume`, `athc recover` e `athc supervise` usam a derivação do
+  cabeçalho do WAL, qualquer que seja a opção da linha de comando (a opção divergente é
+  ignorada, com aviso; um valor inválido é recusado). WAL sem `keyids`: legado até o fim. Versão
+  desconhecida (`K0002`), segredo malformado ou cabeçalho que não combina com o tipo (`K0003`): a
+  retomada para antes de qualquer envio. Um `athc` anterior ao endurecimento não reconhece o
+  cabeçalho `run-keyids1` e recusa o WAL (`W0004`, por leitura do código de `8092990`; o binário
+  antigo não foi executado).
+- **Papel da compensação.** O runtime chama o compensador por `Host::compensate` (ARX) e
+  `keyid.compensate` (Python), com os argumentos da operação. O host deriva a identidade. No
+  modelo de F₂ nada muda: a compensação já era um evento próprio, e nada depende do valor da chave.
+- **Rastreabilidade.** Operação e compensação compartilham `k{n}` no journal e no WAL. Quem tem o
+  cabeçalho do WAL recalcula `id(op, n)` e `id(comp, n)`; no fio, a compensação cita a operação.
+
+### Compatibilidade com os contratos dos provedores
+
+| provedor | o que muda com a opção | situação |
+| --- | --- | --- |
+| `ath-world`, protocolo de linha | a chave é opaca; `refund` achava o pagamento pela chave do próprio estorno | o estorno passa a citar a operação em `compensates`, e o provedor de teste a usa; sem o campo, comportamento anterior. Testado |
+| HTTP por `bind` (`Idempotency-Key`) | 64 caracteres hexadecimais no cabeçalho; no estorno, a identidade da compensação e `Aletheia-Compensates` com a da operação | testado contra a face HTTP do `ath-world`. **Limite declarado:** um provedor real cujo compensador localiza a operação só pela chave de idempotência dela precisa ler esse cabeçalho; se não lê, use o modo legado |
+| marcador no texto (RC6, `.key` e `.find`) | o marcador é `<!-- aletheia:id(op, n) -->`; o do compensador é `id(comp, n)` | testado (queda em todo ponto e supervisor). A listagem da operação não acha mais o recurso do compensador (segunda revisão da E2d, BAIXA 7) |
+| MCP (RC9) | o marcador segue a mesma regra; não há cabeçalho, então a compensação não cita a operação | **não há teste próprio com a opção** (`call_mcp`, `find_mcp`) |
+| recibos assinados e âncora (RC4) | nada: a combinação é recusada (`K0008`) e a âncora fica como está | testado (`com_a_ancora_da_rc4_a_derivacao_nova_e_recusada`). Ver o desvio 21 e a seção 27 |
+
+### Validação
+
+`crates/athc/tests/ciclo2_chaves.rs` (14 testes, processos `athc` reais contra o `ath-world`, com
+`SIGKILL`; o programa é a tesouraria da RC1, sem âncora), `arx::keyid` (5 testes de unidade, com os
+vetores da RFC 4231), `arx::wal` (1 teste novo), `ciclo2_e2c.rs` (`um_host_que_nao_adota_a_derivacao_e_recusado`) e
+`runtimes/python/tests/test_keyid.py` (4 testes; vetores fixos iguais aos do ARX).
+
+| o que | teste |
+| --- | --- |
+| identidade opaca; a execução e o contador fora do provedor; compensação com identidade própria que acha a operação; segredo só no WAL (0600); journal inalterado | `hmac_o_provedor_ve_identidades_opacas_e_a_compensacao_tem_a_sua` |
+| sem a opção, tudo como antes | `sem_a_opcao_nada_muda` (e a suíte inteira do Ciclo 1, intacta) |
+| queda em cada ponto de cada operação e retomada: uma identidade, um lançamento; o reenvio bate no recibo guardado; nenhuma identidade fora do segredo do WAL | `hmac_queda_e_retomada_em_todos_os_pontos` |
+| duas quedas seguidas, o mesmo segredo | `hmac_duas_quedas_e_o_mesmo_segredo` |
+| a recuperação compensa com a identidade da compensação; recuperar de novo não envia | `hmac_a_recuperacao_compensa_com_a_identidade_da_compensacao` |
+| WAL legado retomado com `--key-ids hmac` continua legado | `um_wal_legado_e_retomado_no_formato_legado` |
+| versão desconhecida, segredo malformado ou ausente: para antes de qualquer envio | `versao_desconhecida_ou_segredo_malformado_param_antes_de_qualquer_envio` |
+| HTTP por `bind`, com queda e retomada | `hmac_pela_ligacao_http` |
+| marcador (RC6), queda em todo ponto | `hmac_a_chave_como_marcador_sobrevive_a_queda` |
+| supervisor, três quedas | `hmac_o_supervisor_atravessa_tres_quedas` |
+| WAL com segredo: criado 0600 mesmo se já existia 0644; permissões abertas param a retomada | `o_wal_com_o_segredo_e_so_do_dono` |
+| programa meio ligado (`bind` + `--host`): a derivação e o papel atravessam a camada | `hmac_atravessa_um_host_em_camadas` |
+| no Python, o compensador chega pelo papel, na saga e na recuperação | `no_python_o_compensador_chega_pelo_papel` |
+| com a âncora da RC4, a opção é recusada antes de qualquer efeito | `com_a_ancora_da_rc4_a_derivacao_nova_e_recusada` |
+| o WAL com segredo: nasce 0600, não segue link, não é recriado pelo `append` | `wal::tests::a_wal_with_the_secret_is_born_private_and_is_never_recreated` |
+
+**Correspondência Lean × ARX × Python.** O modelo não tem valor de chave, então o que há para
+corresponder é o papel: nos mundos de teste da E2c, o compensador (`krefund`, `release`) só é
+aceito se chegar por `compensate`, e as demais ferramentas só por `call`, no ARX e no Python. Os
+resultados estão na seção 27.
+
+## 27. Endurecimento das chaves: resultados e revisão (30/11)
+
+### Correspondência e `St.blame`
+
+| conjunto | lados | programas | execuções | divergências |
+| --- | --- | --- | --- | --- |
+| casos hostis da E2c, com o papel da compensação conferido no host | Lean × ARX × Python | 27 | 216 | **0** |
+| gerados da E2c (`gerados.json`), idem | Lean × ARX × Python | 1500 (1428 compilam) | 11424 | **0** |
+| `St.blame` (`blame.json`): hostis e gerados nas entradas em que a reconciliação devolve um valor fora do tipo | Lean × ARX | 1527 (1455 compilam) | 4365 | **0** |
+
+- **Papel.** Nos mundos de teste da E2c, `krefund` e `release` só são aceitos por `compensate`, e
+  as outras ferramentas só por `call`, no ARX e no Python. O `gerados.json` saiu idêntico ao de
+  `8092990`: conferir o papel não mudou nenhum traço.
+- **`St.blame`.** 736 das 4365 execuções terminam no R0640 do ARX (o monitor de tipo sobre a
+  resposta crua do host), com o mesmo traço do ramo `.blame` do modelo, inclusive a compensação da
+  operação que fica registrada. **Só Lean × ARX:** o runtime Python não tem monitor de tipo na
+  fronteira (não tem host de resposta crua), como na E4. Cobrir o Python exigiria acrescentar o
+  monitor ao runtime, o que ampliaria a etapa; não fiz. `Unit` não carrega valor a conferir, então
+  o mundo de teste só culpa as ferramentas que devolvem valor.
+
+### Mutações
+
+| conjunto | detectadas |
+| --- | --- |
+| endurecimento (`bench/fluxo/e2/mutacoes_chaves.json`) | 26 de 26 |
+| F₂ (`bench/fluxo/e2/mutacoes.json`), de novo | 20 de 20 |
+| E4 (`bench/fluxo/e2/mutacoes_e4_30-11.json`), de novo | 28 de 28 |
+
+As do endurecimento desfazem: o papel da compensação (ARX na saga e na recuperação, Python na saga
+e na recuperação, host em camadas); a separação de domínios, o contador e a codificação da
+mensagem; a versão desconhecida; a citação da operação (linha e HTTP) e o provedor de teste que a
+usa; a identidade na consulta por chave; a releitura do segredo na retomada; o WAL legado que
+continua legado; o tipo do cabeçalho; as permissões, o link e a recriação do WAL; o host que não
+adota a derivação; e a recusa com a âncora.
+
+### Revisão independente: duas rodadas
+
+**Primeira rodada** (sobre a primeira versão). Reproduziu os testes, conferiu a derivação (vetores
+da RFC 4231 e os fixos recalculados à parte), procurou vazamento do segredo e troca de identidade
+em operação pendente (não achou), e demonstrou mutações sobreviventes.
+
+| achado | severidade | tratamento |
+| --- | --- | --- |
+| a regra nova da âncora aceitava um recibo de outra execução como desfecho (demonstrado), também em escopo legado | **ALTA** | ver "A âncora" abaixo: a regra foi desfeita |
+| a âncora guardaria (execução, `k{n}`, identidade) em claro | MÉDIA | deixou de existir: nenhuma identidade derivada chega à âncora |
+| um `athc` antigo retomaria um WAL `hmac` como legado | MÉDIA | **corrigido**: o cabeçalho com segredo tem o tipo `run-keyids1`, que o executor antigo recusa (`W0004`, por leitura do código antigo) |
+| seis mutações sobreviviam (WAL que já existia, host em camadas ×2, consulta HTTP, cabeçalho no ramo GET, recuperação no Python) | MÉDIA | **corrigido**: quatro testes novos e o cabeçalho montado num lugar só; as seis são detectadas |
+| o segredo podia ir para um arquivo 0644 | MÉDIA | **corrigido**: criação exclusiva 0600, sem recriação pelo `append`, `K0005` na retomada |
+| `redact` morto; `set_key_ids` degradava em silêncio; `--key-ids` inválido na retomada; `run` de 4 GiB; textos | BAIXA | corrigidos (`K0006`, `K0007`) |
+
+**Segunda rodada** (sobre o conserto da âncora). Confirmou fechadas as MÉDIAS e BAIXAS, e **reabriu
+a ALTA**: a conferência entre escopos comparava a chave do provedor como texto, e a mesma chave em
+maiúsculas a contornava (recibo de outra execução ancorado, demonstrado). Apontou ainda que a
+regra não barrava identidades que nenhuma reserva compromete na âncora (a da compensação, as de
+outros clientes do provedor) e que o cliente, ao reler a cadeia, não tinha como conferir a
+unicidade entre escopos. Achados menores, corrigidos: o `append` sem teste, o link trocado em
+silêncio, a ordem em `require_private` e em `BoundHost::set_key_ids`.
+
+### A âncora: onde parei
+
+A regra "o executor compromete a identidade na reserva" não é um conserto local: troca *quem
+calcula* a identidade esperada do recibo, e com isso a garantia da RC4 de que um recibo só serve à
+operação daquela execução. Duas rodadas acharam, cada uma, um jeito de ancorar o recibo de outra
+execução. Pela condição da decisão ("se houver mudança nas garantias, interromper"), **desfiz a
+regra**: `lifecycle.rs` é o de `8092990`, sem diferença, e a derivação nova é recusada com
+autoridade temporal (`K0008`). O endurecimento vale hoje para as execuções sem âncora: protocolo de
+linha, `bind` HTTP, marcador da RC6, com WAL, retomada, recuperação e supervisor.
+
+Para valer também com a âncora, vejo dois caminhos, nenhum adotado:
+
+1. **A âncora recebe o segredo na abertura do escopo** e calcula a identidade como calcula hoje
+   `{run}:{key}`. A regra da RC4 fica exatamente a de antes. O custo: o segredo deixa de morar só
+   no WAL (contraria a decisão de 30/11) e passa a depender de a âncora guardá-lo bem.
+2. **O recibo passa a citar a execução** (o provedor assina também uma marca do escopo). A âncora
+   não precisa do segredo, mas muda o contrato do recibo com o provedor (RC4) e dá ao provedor uma
+   marca comum às operações da mesma execução.
+
+Não houve terceira rodada de revisão depois de desfeita a regra: o que restou da âncora é o código
+de `8092990`, e o `K0008` tem teste e mutação.
