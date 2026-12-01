@@ -63,6 +63,8 @@ type Log = Rc<RefCell<Vec<String>>>;
 struct H {
     window: Option<u64>,
     jump: i64,
+    /// o quanto o relógio salta durante cada reenvio
+    slow: i64,
     resend: Result<&'static str, bool>,
     log: Log,
 }
@@ -75,6 +77,7 @@ impl Host for H {
     }
     fn resend(&mut self, tool: &str, _args: &[Value]) -> Result<(Value, f64), HostError> {
         self.log.borrow_mut().push(format!("resend {tool}"));
+        NOW.fetch_add(self.slow, Ordering::SeqCst);
         match self.resend {
             Ok(v) => Ok((Value::Text(v.into()), 0.1)),
             Err(true) => Err(HostError::Failed("recusada".into())),
@@ -136,7 +139,7 @@ fn kinds(j: &[Json]) -> Vec<&str> {
 fn sem_janela_declarada_nada_muda() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     for (tag, now, jump) in [("sem-a", -1, 0), ("sem-b", 1_000, 365 * 86_400), ("sem-c", 1_000_000, -999_999)] {
-        let r = run(tag, now, |log| H { window: None, jump, resend: Err(false), log });
+        let r = run(tag, now, |log| H { window: None, jump, slow: 0, resend: Err(false), log });
         assert_eq!(r.result.as_deref(), Ok("\"transferida\""), "{tag}");
         assert_eq!(r.log, vec!["call pay", "resend pay", "resend pay", "resend pay"], "{tag}");
         assert!(intent(&r)["detail"].get("at").is_none(), "{tag}: {}", intent(&r));
@@ -152,7 +155,7 @@ fn sem_janela_declarada_nada_muda() {
 #[test]
 fn a_intencao_grava_o_instante_anterior_ao_envio() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let r = run("at", 5_000, |log| H { window: Some(DAY), jump: 600, resend: Ok("pago"), log });
+    let r = run("at", 5_000, |log| H { window: Some(DAY), jump: 600, slow: 0, resend: Ok("pago"), log });
     assert_eq!(r.result.as_deref(), Ok("\"feito\""));
     assert_eq!(intent(&r)["detail"]["at"], 5_000);
     assert_eq!(r.log, vec!["call pay", "resend pay"]);
@@ -165,10 +168,10 @@ fn a_intencao_grava_o_instante_anterior_ao_envio() {
 #[test]
 fn o_limite_exato_do_reenvio() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let r = run("limite-ok", 5_000, |log| H { window: Some(DAY), jump: LIMIT, resend: Ok("pago"), log });
+    let r = run("limite-ok", 5_000, |log| H { window: Some(DAY), jump: LIMIT, slow: 0, resend: Ok("pago"), log });
     assert_eq!((r.result.as_deref(), r.log.len()), (Ok("\"feito\""), 2));
 
-    let r = run("limite-fora", 5_000, |log| H { window: Some(DAY), jump: LIMIT + 1, resend: Ok("pago"), log });
+    let r = run("limite-fora", 5_000, |log| H { window: Some(DAY), jump: LIMIT + 1, slow: 0, resend: Ok("pago"), log });
     assert_eq!(r.result.as_deref(), Ok("\"transferida\""));
     assert_eq!(r.log, vec!["call pay"], "um reenvio saiu fora da janela");
     let b = r.journal.iter().find(|e| e["kind"] == "window_blocked").expect("journal sem `window_blocked`");
@@ -181,7 +184,7 @@ fn o_limite_exato_do_reenvio() {
     assert_eq!(r.wal.iter().filter(|e| e["kind"] == "escalate" && e["detail"]["reason"] == "transferred").count(), 1);
 
     // uma retenção de até uma hora não admite reenvio nenhum
-    let r = run("curta", 5_000, |log| H { window: Some(3_600), jump: 0, resend: Ok("pago"), log });
+    let r = run("curta", 5_000, |log| H { window: Some(3_600), jump: 0, slow: 0, resend: Ok("pago"), log });
     assert_eq!((r.result.as_deref(), r.log.len()), (Ok("\"transferida\""), 1));
 }
 
@@ -190,7 +193,7 @@ fn o_limite_exato_do_reenvio() {
 #[test]
 fn incerteza_temporal_bloqueia_o_reenvio() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let r = run("tras", 50_000, |log| H { window: Some(DAY), jump: -1, resend: Ok("pago"), log });
+    let r = run("tras", 50_000, |log| H { window: Some(DAY), jump: -1, slow: 0, resend: Ok("pago"), log });
     assert_eq!((r.result.as_deref(), r.log.len()), (Ok("\"transferida\""), 1));
     let why = r.journal.iter().find(|e| e["kind"] == "window_blocked").unwrap()["detail"]["reason"]
         .as_str()
@@ -198,7 +201,7 @@ fn incerteza_temporal_bloqueia_o_reenvio() {
         .to_string();
     assert!(why.contains("anterior a um instante já registrado"), "{why}");
 
-    let r = run("sem-relogio", -1, |log| H { window: Some(DAY), jump: 0, resend: Ok("pago"), log });
+    let r = run("sem-relogio", -1, |log| H { window: Some(DAY), jump: 0, slow: 0, resend: Ok("pago"), log });
     assert_eq!((r.result.as_deref(), r.log.len()), (Ok("\"transferida\""), 1));
     assert!(intent(&r)["detail"].get("at").is_none());
     let why = r.journal.iter().find(|e| e["kind"] == "window_blocked").unwrap()["detail"]["reason"]
@@ -208,7 +211,7 @@ fn incerteza_temporal_bloqueia_o_reenvio() {
     assert!(why.contains("não está registrado"), "{why}");
 
     // o relógio some depois do envio: de 5 000 para "indisponível"
-    let r = run("some", 5_000, |log| H { window: Some(DAY), jump: -5_001, resend: Ok("pago"), log });
+    let r = run("some", 5_000, |log| H { window: Some(DAY), jump: -5_001, slow: 0, resend: Ok("pago"), log });
     assert_eq!((r.result.as_deref(), r.log.len()), (Ok("\"transferida\""), 1));
     let why = r.journal.iter().find(|e| e["kind"] == "window_blocked").unwrap()["detail"]["reason"]
         .as_str()
@@ -238,8 +241,11 @@ fn recover(
     }
     let log: Log = Rc::new(RefCell::new(Vec::new()));
     NOW.store(now, Ordering::SeqCst);
-    let mut arx =
-        Arx::new(&c.module, Box::new(H { window, jump: 0, resend: Ok("pago"), log: log.clone() }), Box::new(M));
+    let mut arx = Arx::new(
+        &c.module,
+        Box::new(H { window, jump: 0, slow: 0, resend: Ok("pago"), log: log.clone() }),
+        Box::new(M),
+    );
     arx.wall = clock;
     arx.wal = Some(arx::wal::Wal::open(p).unwrap());
     let new = arx.recover_with(3, retry);
@@ -255,7 +261,7 @@ fn recover(
 #[test]
 fn a_recuperacao_passa_pela_mesma_guarda() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let r = run("origem", 5_000, |log| H { window: Some(DAY), jump: 0, resend: Err(false), log });
+    let r = run("origem", 5_000, |log| H { window: Some(DAY), jump: 0, slow: 0, resend: Err(false), log });
     let det = intent(&r)["detail"].clone();
     assert_eq!(det["at"], 5_000);
     let mut sem_at = det.clone();
@@ -297,12 +303,60 @@ fn a_recuperacao_passa_pela_mesma_guarda() {
     assert!(seen.is_empty() && new.is_empty());
 }
 
+/// **A guarda é conferida antes de CADA reenvio** (revisão independente, segunda rodada, N2). Cada
+/// reenvio sem resposta demora uma hora. No tratador e na recuperação, o primeiro sai (a 30 s do
+/// limite) e o segundo já não: uma passagem longa não atravessa a janela.
+#[test]
+fn a_guarda_e_conferida_antes_de_cada_reenvio() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    // no tratador: a chamada consome o tempo até 30 s antes do limite
+    let r = run("cada-tratador", 5_000, |log| H {
+        window: Some(DAY),
+        jump: LIMIT - 30,
+        slow: 3_600,
+        resend: Err(false),
+        log,
+    });
+    assert_eq!(r.result.as_deref(), Ok("\"transferida\""));
+    assert_eq!(r.log, vec!["call pay", "resend pay"], "o tratador reenviou fora da janela");
+    assert!(kinds(&r.journal).contains(&"window_blocked"));
+    // na recuperação, de uma intenção em aberto e de uma escalada
+    let det =
+        intent(&run("cada-origem", 5_000, |log| H { window: Some(DAY), jump: 0, slow: 0, resend: Err(false), log }))
+            ["detail"]
+            .clone();
+    for escalated in [false, true] {
+        let c = athc::compile(SRC).unwrap();
+        let p = wal_path(&format!("cada-rec-{escalated}"));
+        {
+            let mut w = arx::wal::Wal::open(p.clone()).unwrap();
+            w.append(1.0, "intent", det.clone());
+            if escalated {
+                w.append(2.0, "escalate", serde_json::json!({ "key": "k1", "reason": "transferred" }));
+            }
+        }
+        let log: Log = Rc::new(RefCell::new(Vec::new()));
+        NOW.store(5_000 + LIMIT - 30, Ordering::SeqCst);
+        let h = H { window: Some(DAY), jump: 0, slow: 3_600, resend: Err(false), log: log.clone() };
+        let mut arx = Arx::new(&c.module, Box::new(h), Box::new(M));
+        arx.wall = clock;
+        arx.wal = Some(arx::wal::Wal::open(p).unwrap());
+        let new = arx.recover_with(3, escalated);
+        assert_eq!(*log.borrow(), vec!["resend pay"], "{escalated}: a recuperação reenviou fora da janela");
+        assert_eq!(
+            (new.len(), new[0]["kind"].as_str(), new[0]["detail"]["attempts"].as_u64()),
+            (1, Some("escalate"), Some(1))
+        );
+        assert!(new[0]["detail"]["reason"].as_str().unwrap().starts_with("window: "), "{new:?}");
+    }
+}
+
 /// Outra operação da mesma execução registrou um instante MAIOR que o relógio de agora: o relógio
 /// andou para trás em relação ao WAL, mesmo estando depois do envio desta operação. Bloqueia.
 #[test]
 fn o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
-    let r = run("origem2", 5_000, |log| H { window: Some(DAY), jump: 0, resend: Err(false), log });
+    let r = run("origem2", 5_000, |log| H { window: Some(DAY), jump: 0, slow: 0, resend: Err(false), log });
     let det = intent(&r)["detail"].clone();
     let mut later = det.clone();
     later["key"] = serde_json::json!("k2");
@@ -319,7 +373,7 @@ fn o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal() {
     NOW.store(8_000, Ordering::SeqCst);
     let mut arx = Arx::new(
         &c.module,
-        Box::new(H { window: Some(DAY), jump: 0, resend: Ok("pago"), log: log.clone() }),
+        Box::new(H { window: Some(DAY), jump: 0, slow: 0, resend: Ok("pago"), log: log.clone() }),
         Box::new(M),
     );
     arx.wall = clock;

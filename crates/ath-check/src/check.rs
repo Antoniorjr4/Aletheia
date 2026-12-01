@@ -1017,55 +1017,63 @@ impl<'m> Ctx<'m> {
                         }
                     }
                 }
-                for (what, declared) in [
+                let declared: Vec<&str> = [
                     ("expect", b.expects.iter().any(|(n, _)| named(n))),
                     ("replay", b.replays.iter().any(|(n, _)| named(n))),
                     ("window", b.windows.iter().any(|(n, _)| named(n))),
-                ] {
-                    // (as três descrevem a deduplicação: sem saber qual é a resposta guardada, a
-                    // leitura de uma recusa num reenvio é a antiga, e a janela e o estado ficariam
-                    // sem a proteção que anunciam)
-                    if declared && what != "replay" && !b.replays.iter().any(|(n, _)| named(n)) {
+                ]
+                .into_iter()
+                .filter_map(|(what, on)| on.then_some(what))
+                .collect();
+                let short = b
+                    .windows
+                    .iter()
+                    .find(|(n, _)| named(n))
+                    .is_some_and(|(_, w)| ath_syntax::ast::resend_limit(*w) == 0);
+                // Uma recusa por ferramenta, a que decide: primeiro onde o contrato não vale de
+                // jeito nenhum; só depois o que falta para ele estar completo.
+                if let Some(&first) = declared.first() {
+                    if decl.class == EffClass::Compensable || in_saga(&t.name) {
+                        // A compensação de uma saga (`compensable by`) é reenviada pela recuperação
+                        // por outro caminho, que não passa pela leitura de reenvio nem pela guarda
+                        // da janela. Até esse caminho ser coberto, o contrato não vale para
+                        // operações de saga: nem a compensável, nem o compensador.
                         a2(
-                            what,
-                            format!("exige `{}.replay`", t.name),
-                            "declare o cabeçalho que marca a resposta guardada do provedor",
-                        );
-                    }
-                    // A compensação de uma saga (`compensable by`) é reenviada pela recuperação por
-                    // outro caminho, que não passa pela leitura de reenvio nem pela guarda da
-                    // janela. Até esse caminho ser coberto, o contrato não vale para operações de
-                    // saga: nem a compensável, nem o compensador.
-                    if declared && (decl.class == EffClass::Compensable || in_saga(&t.name)) {
-                        a2(
-                            what,
+                            first,
                             "a ferramenta é compensável ou é o compensador de outra; o contrato de deduplicação não cobre operações de saga".into(),
                             "use a operação fora de `atomic`, como `irrevocable` via `commit`, com a compensação explícita no programa",
                         );
-                    }
-                    // O ciclo de vida ancorado (autoridade temporal) reenvia na recuperação por
-                    // `lifecycle`, fora da guarda da janela.
-                    if declared && temporal {
+                    } else if temporal {
+                        // O ciclo de vida ancorado (autoridade temporal) reenvia na recuperação por
+                        // `lifecycle`, fora da guarda da janela.
                         a2(
-                            what,
+                            first,
                             "o módulo declara uma autoridade temporal; o contrato de deduplicação não cobre o ciclo de vida ancorado".into(),
                             "a recuperação ancorada reenvia por outro caminho, sem a guarda da janela",
                         );
-                    }
-                    let short = b
-                        .windows
-                        .iter()
-                        .find(|(n, _)| named(n))
-                        .is_some_and(|(_, w)| ath_syntax::ast::resend_limit(*w) == 0);
-                    if what == "window" && short {
-                        a2(what, "a retenção tem de passar de 3600 segundos".into(), "o reenvio só sai até uma hora antes do fim da retenção; com até uma hora, nenhum reenvio sairia");
-                    }
-                    if declared && !dedup {
+                    } else if !dedup {
                         a2(
-                            what,
+                            first,
                             "exige uma ferramenta com `own IdemKey`, `provider idempotent` e sem `.key`".into(),
                             "estas opções descrevem a deduplicação pela chave no cabeçalho `Idempotency-Key`",
                         );
+                    } else {
+                        // (sem saber qual é a resposta guardada, a leitura de uma recusa num reenvio
+                        // é a antiga, e a janela e o estado ficariam sem a proteção que anunciam)
+                        if !declared.contains(&"replay") {
+                            a2(
+                                first,
+                                format!("exige `{}.replay`", t.name),
+                                "declare o cabeçalho que marca a resposta guardada do provedor",
+                            );
+                        }
+                        if short {
+                            a2(
+                                "window",
+                                "a retenção tem de passar de 3600 segundos".into(),
+                                "o reenvio só sai até uma hora antes do fim da retenção; com até uma hora, nenhum reenvio sairia",
+                            );
+                        }
                     }
                 }
                 if route.method == "GET" && (keyed || decl.class != EffClass::Reversible) {

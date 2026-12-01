@@ -9,6 +9,10 @@ mesma raiz em todo programa registrado.
     python3 bench/agent01/confere_codex.py --athc target/release/athc            # confere
     python3 bench/agent01/confere_codex.py --athc <athc de f088ce5> --grava      # (uma vez)
 
+(A raiz de `examples/agent01/cobranca.ath` no arquivo é a do programa da A1, `#075e5cf9e85b`,
+posta à mão: o `athc` de f088ce5 não compila o programa de agora. `agent01_legado.rs` confere que
+o programa sem as opções novas ainda tem essa raiz.)
+
 Um programa registrado que some é erro. Programas novos, ou alterados de propósito, ficam em
 `ALTERADOS`, com o motivo, e não são conferidos.
 """

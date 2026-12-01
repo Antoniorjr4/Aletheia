@@ -2007,15 +2007,17 @@ impl<'m> Arx<'m> {
             let mut value: Option<Value> = None;
             let mut tries = 0;
             // Λgent-01, A2: fora da janela de retenção da chave, a recuperação não reenvia; a
-            // obrigação fica escalada, com o motivo
-            if decl.provider == ProviderClass::Idempotent {
-                if let Some(why) = self.resend_blocked(&tool, d["at"].as_u64()) {
-                    self.wlog("escalate", json!({ "key": key, "reason": format!("window: {why}"), "attempts": 0 }));
-                    continue;
-                }
-            }
+            // obrigação fica escalada, com o motivo. A guarda é conferida antes de CADA reenvio:
+            // uma passagem longa (prazo grande, processo suspenso) pode sair da janela no meio.
+            let mut window: Option<String> = None;
             if decl.provider != ProviderClass::Opaque {
                 for _ in 0..fuel {
+                    if decl.provider == ProviderClass::Idempotent {
+                        window = self.resend_blocked(&tool, d["at"].as_u64());
+                        if window.is_some() {
+                            break;
+                        }
+                    }
                     tries += 1;
                     let r = match decl.provider {
                         ProviderClass::Idempotent => match args.as_ref().map(|a| self.host.resend(&tool, a)) {
@@ -2046,11 +2048,7 @@ impl<'m> Arx<'m> {
             let via = if decl.provider == ProviderClass::Idempotent { "recovery:resend" } else { "recovery:status" };
             match outcome {
                 Some(b) => {
-                    let mut d = json!({ "key": key, "status": if b { "done" } else { "failed" }, "evidence": via, "attempts": tries });
-                    // (só um host com contrato declarado observa algo: sem ele, o registro é o de sempre)
-                    if let Some(seen) = self.host.observed() {
-                        d["observed"] = seen;
-                    }
+                    let d = json!({ "key": key, "status": if b { "done" } else { "failed" }, "evidence": via, "attempts": tries });
                     // RC5: o valor que o provedor devolveu, para a retomada (na fita)
                     if let Some(v) = value.as_ref().and_then(resume::enc) {
                         self.tlog("value", json!({ "key": key, "value": v }));
@@ -2058,10 +2056,11 @@ impl<'m> Arx<'m> {
                     self.wlog("close", d)
                 }
                 None => {
-                    let reason = if decl.provider == ProviderClass::Opaque {
-                        "opaque: sem protocolo"
-                    } else {
-                        "sem resposta conclusiva"
+                    let blocked = window.map(|why| format!("window: {why}"));
+                    let reason = match &blocked {
+                        Some(w) => w.as_str(),
+                        None if decl.provider == ProviderClass::Opaque => "opaque: sem protocolo",
+                        None => "sem resposta conclusiva",
                     };
                     let mut d = json!({ "key": key, "reason": reason, "attempts": tries });
                     // Λgent-01, A2: o que a última resposta trouxe (código, estado, identificador)

@@ -306,7 +306,8 @@ impl Replay {
         let mut refused = Vec::new();
         for w in list.split_whitespace() {
             let n: u16 = w.parse().ok()?;
-            if !(400..=499).contains(&n) || refused.contains(&n) {
+            // (408 é resultado desconhecido em toda leitura: declará-lo não teria efeito)
+            if !(400..=499).contains(&n) || n == 408 || refused.contains(&n) {
                 return None;
             }
             refused.push(n);

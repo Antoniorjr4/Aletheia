@@ -41,7 +41,7 @@ fn program() -> PathBuf {
 }
 
 const HOUR: u64 = 3600;
-const LATER: &str = "transferida e depois fechada com evidência (`recover --retry-escalated`, dentro da janela)";
+const LATER: &str = "obrigação transferida e depois fechada com evidência (`recover --retry-escalated`, dentro da janela); o programa não continuou";
 const REFUSED: &str = "resolvido: não aplicada";
 const RESIDUAL: &str = "RISCO RESIDUAL";
 
@@ -399,6 +399,14 @@ const SCENARIOS: &[Scenario] = &[
         steps: &[Step::Run(Some("sent:1")), Step::Advance(25 * HOUR), Step::Resume(None)],
         state: RESIDUAL,
     },
+    Scenario {
+        name: "L3-relogio-corrigido-depois",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| s.fault(CHARGE, 1, Fault::E500Applied),
+        steps: &[Step::Run(None), Step::Clock(-7200), Step::Recover(true), Step::Clock(0), Step::Recover(true)],
+        state: HANDED,
+    },
     // ---- L7: o estado de negócio
     Scenario {
         name: "L7-200-sem-cobranca",
@@ -434,11 +442,14 @@ fn observed(p: &Played, step: usize, sub: &str) -> Vec<Json> {
         .collect()
 }
 
-/// `examples/agent01/estado.py`: o código de saída e o JSON.
+/// `examples/agent01/estado.py` sobre o WAL e o journal do último `run` ou `resume`: o código de
+/// saída (0 concluída, 1 falhou sem pendência, 3 não concluída) e o JSON.
 fn conclusion(p: &Played) -> (Option<i32>, Json) {
+    let journal = p.seen.iter().rev().find_map(|s| s.journal.clone()).expect("nenhum passo com journal");
     let o = Command::new("python3")
         .arg(root().join("examples/agent01/estado.py"))
         .arg(p.dir.join("r.wal"))
+        .arg(journal)
         .output()
         .unwrap();
     (o.status.code(), serde_json::from_slice(&o.stdout).unwrap_or(Json::Null))
@@ -527,6 +538,12 @@ fn as_opcoes_do_contrato_sao_conferidas_na_compilacao() {
             "replay-5xx",
             "refund.replay = \"Idempotent-Replayed -> 400 404\"",
             "refund.replay = \"Idempotent-Replayed -> 500\"",
+            "`refund.replay`",
+        ),
+        (
+            "replay-408",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "refund.replay = \"Idempotent-Replayed -> 400 408\"",
             "`refund.replay`",
         ),
         (
@@ -949,7 +966,10 @@ fn corrigido_l2_409_e_resultado_desconhecido() {
     );
     assert_eq!((p.sim.intents().len(), p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (1, 1, 12000));
     assert!(p.sim.posts().iter().all(|e| e["key"] == p.sim.posts()[0]["key"]));
-    assert_eq!(conclusion(&p).0, Some(0));
+    // a obrigação está fechada, mas o programa parou na transferência: não conferiu o estoque.
+    // Para quem opera, a execução NÃO está concluída.
+    let (code, doc) = conclusion(&p);
+    assert_eq!((code, doc["programa"].as_str()), (Some(3), Some("encerrado pelo tratador")), "{doc}");
 }
 
 /// `409` na primeira tentativa também é desconhecido: quem responde "a chave está em execução" já
@@ -1135,6 +1155,11 @@ fn recover_nao_estorna_so_a_retomada_do_programa() {
     assert!(p.seen[0].killed);
     assert_eq!(p.seen[1].code, Some(0), "{}", p.seen[1].out);
     assert_eq!((p.sim.refunds().len(), p.sim.net("cus_ACME")), (0, 12000));
+    // o WAL não tem nada em aberto, mas o journal não tem fim: a execução foi interrompida, e o
+    // utilitário de estado não a dá por concluída (revisão independente, segunda rodada, N1)
+    assert!(p.handed().is_empty() && p.dangling().is_empty());
+    let (code, doc) = conclusion(&p);
+    assert_eq!((code, doc["programa"].as_str()), (Some(3), Some("interrompido")), "{doc}");
 }
 
 // ------------------------------------------------------------------ L3: a janela
@@ -1245,6 +1270,26 @@ fn relogio_inconsistente_bloqueia_o_reenvio() {
     blocked("L3-relogio-do-executor-adiantado", 1, "k1");
 }
 
+/// A mensagem de `athc recover` fala da tentativa mais recente. Com o relógio duas horas para trás
+/// a recuperação é bloqueada pela janela; com o relógio corrigido, a seguinte reenvia (o `500`
+/// guardado continua indeterminado) e a escalada passa a ser "sem resposta conclusiva": a saída
+/// não pode mais dizer que nada foi reenviado (revisão independente, segunda rodada, N3).
+#[test]
+fn a_mensagem_do_recover_fala_da_tentativa_mais_recente() {
+    let p = play(scenario("L3-relogio-corrigido-depois"));
+    let (blocked, retried) = (&p.seen[1], &p.seen[2]);
+    assert_eq!((blocked.code, retried.code), (Some(3), Some(3)), "{}", p.all_out());
+    assert!(
+        blocked.out.contains("reenvio bloqueado pela janela") && blocked.out.contains("Nada foi reenviado"),
+        "{}",
+        blocked.out
+    );
+    assert_eq!(p.sim.posts().len(), 7, "1 envio, 3 reenvios do tratador e 3 da segunda recuperação");
+    let honest = !retried.out.contains("reenvio bloqueado pela janela") && !retried.out.contains("Nada foi reenviado");
+    assert!(honest && retried.out.contains("tente `athc recover --retry-escalated`"), "{}", retried.out);
+    assert_eq!(p.handed(), vec!["k1".to_string()]);
+}
+
 /// **Risco residual, declarado: a guarda confia no relógio do executor.** O provedor está 25 h
 /// adiante e o relógio do executor não andou (parado, ou atrasado mais que a margem de uma hora).
 /// A guarda calcula poucos segundos, deixa o reenvio sair, e o provedor, que já esqueceu a chave,
@@ -1256,6 +1301,9 @@ fn risco_residual_relogio_do_executor_parado() {
     let p = play(scenario("L3-relogio-do-executor-parado"));
     assert_eq!(p.seen[1].result().as_deref(), Some("estornado"), "{}", p.seen[1].out);
     assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (2, 1, 12000));
+    // e o utilitário de estado não vê: ele lê o que o agente registrou, e o agente registrou uma
+    // cobrança estornada. É o limite declarado de `estado.py`.
+    assert_eq!(conclusion(&p).0, Some(0));
 }
 
 // ------------------------------------------------------------------ L7: o estado de negócio
@@ -1393,7 +1441,7 @@ fn evidencia_dos_cenarios() {
             let p = play_as(sc, &format!("ev-{}", sc.name));
             let mut s = p.summary();
             let (code, doc) = conclusion(&p);
-            s["estado_py"] = json!({ "saida": code, "concluida": doc["concluida"] });
+            s["estado_py"] = json!({ "saida": code, "concluida": doc["concluida"], "programa": doc["programa"] });
             let seen: Vec<Json> = (0..p.seen.len())
                 .flat_map(|i| [(i, "run"), (i, "resume")])
                 .flat_map(|(i, sub)| observed(&p, i, sub))
@@ -1419,15 +1467,23 @@ fn evidencia_dos_cenarios() {
         kept == fresh,
         "a evidência versionada não é a que os cenários produzem; regrave com AGENT01_EVIDENCE=write"
     );
+    // A classificação da tabela e a do utilitário que o workflow vai usar concordam em TODOS os
+    // cenários: 0 só quando o programa chegou ao fim sem pendência; 1 quando abortou sem pendência
+    // (a operação recusada não foi aplicada); 3 em todo o resto. A exceção é o risco residual, em
+    // que o agente não sabe da duplicação e o utilitário, que lê o que o agente registrou, também
+    // não.
     for s in doc["cenarios"].as_array().unwrap() {
         let state = s["estado"].as_str().unwrap();
-        let done = s["estado_py"]["concluida"] == true;
-        // a classificação da tabela e a do utilitário que o workflow vai usar concordam
-        if state == RESOLVED || state == NOTHING || state == LATER || state.starts_with("resolvido") {
-            assert!(done, "{}: {s}", s["cenario"]);
-        }
+        let want = if state == RESOLVED || state == NOTHING || state == RESIDUAL {
+            0
+        } else if state.starts_with("resolvido: não aplicada") {
+            1
+        } else {
+            3
+        };
+        assert_eq!(s["estado_py"]["saida"], want, "{}: {state}", s["cenario"]);
         if state == HANDED {
-            assert!(!done && s["obrigacoes_transferidas"] != json!([]), "{}", s["cenario"]);
+            assert_ne!(s["obrigacoes_transferidas"], json!([]), "{}", s["cenario"]);
         }
     }
 }

@@ -993,9 +993,13 @@ impl BoundHost {
                     let mut seen = json!({ "status": status, "stored": stored, "resend": resend });
                     if let (Some((f, _)), Some(got)) = (&b.expect, &state) {
                         seen["field"] = json!(f);
-                        // (o estado é um texto curto; o que o provedor mandar a mais é cortado)
-                        let shown = got.as_str().map(String::from).unwrap_or_else(|| got.to_string());
-                        seen["state"] = json!(shown.chars().take(80).collect::<String>());
+                        // (o estado é um texto curto; o que o provedor mandar a mais é cortado. Um
+                        // campo ausente fica `null`, não o texto "null")
+                        seen["state"] = match got {
+                            Json::Null => Json::Null,
+                            Json::String(s) => json!(s.chars().take(80).collect::<String>()),
+                            other => json!(other.to_string().chars().take(80).collect::<String>()),
+                        };
                     }
                     if let Some(id) = doc["id"].as_str() {
                         seen["id"] = json!(id);
