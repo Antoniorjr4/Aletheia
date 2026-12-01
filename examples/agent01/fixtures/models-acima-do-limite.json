@@ -1,0 +1,4 @@
+{ "planner": [
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 60000, "description": "pedido-1003" },
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 60000, "description": "pedido-1003" },
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 60000, "description": "pedido-1003" } ] }

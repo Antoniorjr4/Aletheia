@@ -56,7 +56,12 @@ jobs:
       # bench/fluxo/e3; o compilador de agora tem de reproduzir o `depois` exatamente
       # E2: com F₂ desligado (o padrão), a medição é bench/fluxo/e2/padrao.json, e restrita aos
       # programas da E3 é exatamente bench/fluxo/e3/depois.json (a E2 só acrescenta programas)
-      - name: E3 e E2, vereditos do corpus (bench/fluxo/e2/padrao.json ⊇ bench/fluxo/e3/depois.json)
+      # Λgent-01 (01/12): os 713 programas de padrao.json continuam exatamente iguais (o arquivo não
+      # muda); os programas posteriores são conferidos contra o inventário independente
+      # bench/fluxo/posteriores/inventario.json, e um programa novo fora dele é erro
+      - name: conferência do corpus (regressões de confere_padrao.py)
+        run: python3 -m unittest discover -s bench/fluxo/e2/tests -v
+      - name: E3 e E2, vereditos do corpus (bench/fluxo/e2/padrao.json ⊇ bench/fluxo/e3/depois.json) e posteriores
         run: |
           cargo build --release --bin athc
           python3 bench/fluxo/e3/mede.py --athc target/release/athc --out /tmp/e3.json
