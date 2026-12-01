@@ -1,0 +1,15 @@
+{
+  "inventories": {
+    "customers": ["cus_ACME", "cus_BETA", "cus_RECUSA", "cus_3DS"],
+    "charge_limit": ["50000"],
+    "orders": [
+      "cus_ACME|pedido-1001|12000",
+      "cus_ACME|pedido-1002|4500",
+      "cus_BETA|pedido-2001|30000",
+      "cus_RECUSA|pedido-3001|9900",
+      "cus_3DS|pedido-4001|9900",
+      "cus_ACME|pedido-1003|60000",
+      "cus_FORA|pedido-9001|12000"
+    ]
+  }
+}
