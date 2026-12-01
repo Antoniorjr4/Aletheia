@@ -330,6 +330,44 @@ fn nao_ha_consulta_por_chave() {
     assert_eq!(get(&s, q).body["data"].as_array().unwrap().len(), 1);
 }
 
+/// Recusas que não são execução (`401`, `403`, `409` roteirizados) não são guardadas e não trazem
+/// o cabeçalho de repetição; a resposta guardada sempre o traz. É a evidência que o `bind` lê em
+/// `.replay`.
+#[test]
+fn so_a_resposta_guardada_traz_o_cabecalho_de_repeticao() {
+    let s = sim();
+    for (n, code) in [(1, 401), (2, 403), (3, 409)] {
+        s.fault(CHARGE, n, Fault::Refuse(code));
+        let r = charge(&s, "k1");
+        assert_eq!((r.status, r.replayed), (code, false));
+    }
+    assert!(s.intents().is_empty());
+    let first = charge(&s, "k1");
+    assert_eq!((first.status, first.replayed), (200, false));
+    s.fault(CHARGE, 5, Fault::Refuse(403));
+    assert!(!charge(&s, "k1").replayed, "uma recusa nova não é a resposta guardada");
+    let again = charge(&s, "k1");
+    assert_eq!((again.status, again.replayed, &again.body["id"]), (200, true, &first.body["id"]));
+    // a recusa de execução guardada também o traz
+    let body = BODY.replace("cus_ACME", "cus_RECUSA");
+    assert!(!post(&s, "/v1/payment_intents", Some("k2"), &body).unwrap().replayed);
+    let stored = post(&s, "/v1/payment_intents", Some("k2"), &body).unwrap();
+    assert_eq!((stored.status, stored.replayed), (402, true));
+}
+
+/// O provedor local não valida versão nenhuma da API: uma requisição com `Stripe-Version` é
+/// recusada antes de qualquer execução.
+#[test]
+fn uma_versao_fixada_e_recusada() {
+    let s = sim();
+    let auth = format!("Bearer {TOKEN}");
+    let h = [("Authorization", auth.as_str()), FORM, ("Stripe-Version", "2099-01-01"), ("Idempotency-Key", "k1")];
+    let r = send(&s.addr, "POST", "/v1/payment_intents", &h, BODY).unwrap();
+    assert_eq!((r.status, r.body["error"]["code"].as_str()), (400, Some("version_not_validated")));
+    assert!(s.intents().is_empty());
+    assert_eq!(stripe_sim::ASSUMED.1, None);
+}
+
 /// O modo de ligação (o padrão dos testes do agente) só difere do estrito no que a lacuna L1
 /// descreve: aceita JSON e completa `currency`, `confirm` e `payment_method`. A idempotência é a
 /// mesma, e um corpo JSON e um formulário com os mesmos parâmetros são a mesma requisição.

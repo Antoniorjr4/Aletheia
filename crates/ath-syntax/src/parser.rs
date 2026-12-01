@@ -436,8 +436,14 @@ impl Parser {
             args: Vec::new(),
             calls: Vec::new(),
             call_finds: Vec::new(),
+            form: false,
+            sends: Vec::new(),
+            expects: Vec::new(),
+            replays: Vec::new(),
+            windows: Vec::new(),
         };
         let mut has_url = false;
+        let mut has_body = false;
         while *self.peek() != Tok::RBrace {
             let field = self.ident()?;
             // v1.0-RC6: `ferramenta.key = "parâmetro"` e `ferramenta.find = "GET /rota -> campo"`
@@ -487,9 +493,61 @@ impl Parser {
                         Ok(n) if n <= 300 => d.settles.push((field, n)),
                         _ => return Err(self.err(format!("`{}.settle` são segundos, de \"0\" a \"300\"", field.name))),
                     },
+                    // Λgent-01, A2: o contrato de um provedor que deduplica pela chave
+                    "send" | "expect" | "replay" | "window" => {
+                        let twice = match what.name.as_str() {
+                            "send" => d.sends.iter().any(|(t, _)| t.name == field.name),
+                            "expect" => d.expects.iter().any(|(t, _)| t.name == field.name),
+                            "replay" => d.replays.iter().any(|(t, _)| t.name == field.name),
+                            _ => d.windows.iter().any(|(t, _)| t.name == field.name),
+                        };
+                        if twice {
+                            return Err(self.err(format!("`{}.{}` declarado duas vezes", field.name, what.name)));
+                        }
+                        match what.name.as_str() {
+                            "send" => match const_fields(&v) {
+                                Some(f) => d.sends.push((field, f)),
+                                None => {
+                                    return Err(self.err(format!(
+                                        "`{}.send` são campos constantes, \"nome=valor&outro=valor\", sem nome repetido",
+                                        field.name
+                                    )))
+                                }
+                            },
+                            "expect" => match const_fields(&v).filter(|f| f.len() == 1 && !f[0].0.contains(['[', ']'])) {
+                                Some(mut f) => d.expects.push((field, f.remove(0))),
+                                None => {
+                                    return Err(self.err(format!(
+                                        "`{}.expect` é um campo da resposta e o valor que significa concluído: \"campo=valor\"",
+                                        field.name
+                                    )))
+                                }
+                            },
+                            "replay" => match Replay::parse(&v) {
+                                Some(r) => d.replays.push((field, r)),
+                                None => {
+                                    return Err(self.err(format!(
+                                        "`{}.replay` é o cabeçalho que marca a resposta guardada e, opcionalmente, os códigos 4xx que nela provam que a operação não executou: \"Cabeçalho -> 400 402\"",
+                                        field.name
+                                    )))
+                                }
+                            },
+                            _ => match v.parse::<u64>() {
+                                Ok(n) if (1..=31_536_000).contains(&n) && v.bytes().all(|c| c.is_ascii_digit()) => {
+                                    d.windows.push((field, n))
+                                }
+                                _ => {
+                                    return Err(self.err(format!(
+                                        "`{}.window` são os segundos de retenção da chave no provedor, de \"1\" a \"31536000\"",
+                                        field.name
+                                    )))
+                                }
+                            },
+                        }
+                    }
                     other => {
                         return Err(self.err(format!(
-                            "`{}.{other}`: esperado `.key` (o parâmetro que carrega a chave), `.find` (a consulta por chave) ou `.settle` (segundos até a listagem refletir uma escrita)",
+                            "`{}.{other}`: esperado `.key` (o parâmetro que carrega a chave), `.find` (a consulta por chave), `.settle` (segundos até a listagem refletir uma escrita) ou o contrato de deduplicação: `.send`, `.expect`, `.replay`, `.window`",
                             field.name
                         )))
                     }
@@ -573,6 +631,22 @@ impl Parser {
                     let Tok::Str(r) = self.peek().clone() else {
                         return Err(self.err(format!("a rota de `{f}` é um texto: \"MÉTODO /caminho -> campo\"")));
                     };
+                    // Λgent-01, A2: `body = "form" | "json"`, a codificação do corpo. Um texto que é
+                    // rota ou chamada continua sendo a ligação de uma ferramenta chamada `body`.
+                    if f == "body" && Route::parse(&r).is_none() && McpCall::parse(&r).is_none() {
+                        if has_body {
+                            return Err(self.err("`body` declarado duas vezes".to_string()));
+                        }
+                        has_body = true;
+                        match r.as_str() {
+                            "form" => d.form = true,
+                            "json" => d.form = false,
+                            _ => return Err(self.err("`body` é \"json\" (o padrão) ou \"form\"".to_string())),
+                        }
+                        self.bump();
+                        self.eat(&Tok::Comma);
+                        continue;
+                    }
                     // v1.0-RC9: uma chamada MCP, `nome(k: v, …) -> caminho`
                     if let (None, Some(c)) = (Route::parse(&r), McpCall::parse(&r)) {
                         if f == "status" {

@@ -53,6 +53,65 @@ struct Bound {
     find: Option<Route>,
     /// segundos que a listagem do provedor pode levar para refletir uma escrita
     settle: u32,
+    /// Λgent-01, A2: o corpo das escritas é `application/x-www-form-urlencoded`
+    form: bool,
+    /// campos constantes do corpo
+    send: Vec<(String, String)>,
+    /// o campo da resposta e o valor que significam que o efeito aconteceu
+    expect: Option<(String, String)>,
+    /// o cabeçalho da resposta guardada e os códigos que, nela, provam a não execução
+    replay: Option<ath_syntax::ast::Replay>,
+    /// a retenção da chave no provedor, em segundos
+    window: Option<u64>,
+}
+
+/// O campo de estado da resposta tem o valor esperado? Só um texto, um número ou um booleano
+/// casam; campo ausente, `null`, lista ou registro nunca são o estado esperado.
+fn state_is(want: &str, got: &Json) -> bool {
+    match got {
+        Json::String(s) => s == want,
+        Json::Number(_) | Json::Bool(_) => serde_json::from_str::<Json>(want).is_ok_and(|w| w == *got),
+        _ => false,
+    }
+}
+
+/// **A leitura da resposta de uma operação com chave** (Λgent-01, A2), pelo histórico da operação
+/// e pela evidência que a resposta traz. `Ok(())`: o efeito aconteceu. `Err(true)`: não aconteceu
+/// (`Failed`). `Err(false)`: resultado desconhecido (`Timeout`).
+///
+/// * `expect_ok`: o estado de negócio declarado em `.expect` foi observado (ou não há `.expect`);
+/// * `replay`: o contrato de repetição da ferramenta, se declarado;
+/// * `resend`: a requisição é o reenvio de uma operação de resultado desconhecido;
+/// * `stored`: a resposta trouxe o cabeçalho que marca a resposta guardada da primeira requisição.
+///
+/// Sem `.replay`, a leitura é a de sempre (a de `call` antes da A2), na primeira tentativa e no
+/// reenvio. Com `.replay`:
+///
+/// | resposta | primeira tentativa | reenvio, ou resposta guardada |
+/// |---|---|---|
+/// | 200, 201, 204 com o estado esperado | aconteceu | aconteceu |
+/// | 200, 201, 204 com outro estado | desconhecido | desconhecido |
+/// | outro 2xx, 408, 5xx | desconhecido | desconhecido |
+/// | 409 | desconhecido (a chave está em execução) | desconhecido |
+/// | outra recusa, guardada, com o código em `.replay` | — | não aconteceu |
+/// | outra recusa | não aconteceu (nada foi enviado antes) | **desconhecido** |
+fn classify(
+    status: u16,
+    expect_ok: bool,
+    replay: Option<&ath_syntax::ast::Replay>,
+    resend: bool,
+    stored: bool,
+) -> Result<(), bool> {
+    match status {
+        200 | 201 | 204 if expect_ok => Ok(()),
+        200 | 201 | 204 => Err(false),
+        202..=299 | 408 | 500..=599 => Err(false),
+        s => match replay {
+            None => Err(true),
+            Some(_) if !resend && !stored => Err(s != 409),
+            Some(r) => Err(stored && r.refused.contains(&s)),
+        },
+    }
 }
 
 /// O marcador da chave no texto que o provedor guarda: um comentário HTML com a identidade da
@@ -162,6 +221,10 @@ pub struct BoundHost {
     agent: ureq::Agent,
     last_raw: Option<Json>,
     receipts: BTreeMap<String, Json>,
+    /// Λgent-01, A2: a última resposta trouxe o cabeçalho de repetição da ferramenta
+    stored: std::cell::Cell<bool>,
+    /// o que foi observado na última resposta lida como resultado desconhecido
+    seen: Option<Json>,
 }
 
 /// Só o próprio host (`ath_syntax::ast::loopback_url`): na dúvida, é outro host.
@@ -257,6 +320,16 @@ impl BoundHost {
                         marker: b.keys.iter().find(|(k, _)| k.name == tool.name).map(|(_, p)| p.clone()),
                         find: b.finds.iter().find(|(k, _)| k.name == tool.name).map(|(_, r)| r.clone()),
                         settle: b.settles.iter().find(|(k, _)| k.name == tool.name).map_or(0, |(_, n)| *n),
+                        form: b.form,
+                        send: b
+                            .sends
+                            .iter()
+                            .find(|(k, _)| k.name == tool.name)
+                            .map(|(_, f)| f.clone())
+                            .unwrap_or_default(),
+                        expect: b.expects.iter().find(|(k, _)| k.name == tool.name).map(|(_, e)| e.clone()),
+                        replay: b.replays.iter().find(|(k, _)| k.name == tool.name).map(|(_, r)| r.clone()),
+                        window: b.windows.iter().find(|(k, _)| k.name == tool.name).map(|(_, n)| *n),
                     },
                 );
             }
@@ -302,6 +375,8 @@ impl BoundHost {
             agent: cfg.build().into(),
             last_raw: None,
             receipts: BTreeMap::new(),
+            stored: std::cell::Cell::new(false),
+            seen: None,
         };
         // v1.0-RC9: cada servidor MCP é iniciado e conferido agora, antes de qualquer efeito
         for i in 0..h.servers.len() {
@@ -563,6 +638,9 @@ impl BoundHost {
         route: &Route,
         fields: &Map<String, Json>,
         key: Option<&str>,
+        // a requisição é a da própria ferramenta: só ela leva o corpo em formulário e as constantes
+        // do contrato. A consulta por chave (`status`, `.find`) é outra rota, com o corpo de sempre.
+        own: bool,
     ) -> Result<(u16, String, f64, bool), HostError> {
         // v1.0-RC6: `{parâmetro}` no caminho recebe o argumento, codificado como UM segmento
         // (uma `/` no valor não cria caminho); o host é sempre o da `url`. O que vai no
@@ -621,16 +699,39 @@ impl BoundHost {
                 "PATCH" => self.agent.patch(&url),
                 _ => self.agent.post(&url),
             }
-            .header("Content-Type", "application/json");
+            .header(
+                "Content-Type",
+                if own && b.form { "application/x-www-form-urlencoded" } else { "application/json" },
+            );
             for (n, v) in &headers {
                 c = c.header(*n, *v);
             }
-            c.send(Json::Object(fields.clone()).to_string())
+            // Λgent-01, A2: os campos constantes do contrato (`.send`) e o corpo em formulário
+            // (`body = "form"`). Sem eles, o corpo é o de sempre.
+            let text = |v: &Json| v.as_str().map(String::from).unwrap_or_else(|| v.to_string());
+            if own && b.form {
+                let pairs = fields
+                    .iter()
+                    .map(|(k, v)| (k.clone(), text(v)))
+                    .chain(b.send.iter().cloned())
+                    .map(|(k, v)| format!("{}={}", urlencode(&k), urlencode(&v)))
+                    .collect::<Vec<_>>();
+                c.send(pairs.join("&"))
+            } else {
+                // (as constantes só existem com `body = "form"`: a conferência exige, `E0441`)
+                c.send(Json::Object(fields.clone()).to_string())
+            }
         };
         let elapsed = t0.elapsed().as_secs_f64();
+        self.stored.set(false);
         match sent {
             Ok(mut resp) => {
                 let status = resp.status().as_u16();
+                // a resposta é a guardada da primeira requisição com esta chave?
+                if let Some(r) = &b.replay {
+                    let marked = resp.headers().get(r.header.as_str()).and_then(|v| v.to_str().ok());
+                    self.stored.set(marked.is_some_and(|v| v.eq_ignore_ascii_case("true")));
+                }
                 // há mais páginas? (`Link: …; rel="next"`): quem não achou não pode concluir
                 let more = resp
                     .headers()
@@ -830,6 +931,87 @@ impl BoundHost {
     }
 }
 
+impl BoundHost {
+    /// A chamada a uma ferramenta: a primeira tentativa (`Host::call`) ou o reenvio de uma
+    /// operação de resultado desconhecido (`Host::resend`). A requisição é a mesma nos dois; a
+    /// leitura da resposta é a de `classify`.
+    fn send_tool(&mut self, tool: &str, args: &[Value], resend: bool) -> Result<(Value, f64), HostError> {
+        if self.mcp_tools.contains_key(tool) {
+            return self.call_mcp(tool, args);
+        }
+        let Some(b) = self.tools.get(tool) else {
+            return match (self.comp, resend) {
+                (true, _) => self.inner.compensate(tool, args),
+                (false, true) => self.inner.resend(tool, args),
+                (false, false) => self.inner.call(tool, args),
+            };
+        };
+        let key = args.iter().find_map(|v| if let Value::Key(k) = v { Some(self.wire(*k)) } else { None });
+        let mut fields = Map::new();
+        for (name, v) in b.params.iter().zip(args) {
+            if let Some(n) = name {
+                fields.insert(n.clone(), v.to_json());
+            }
+        }
+        // v1.0-RC6: num provedor que ignora `Idempotency-Key`, a chave viaja como marcador no
+        // fim de um parâmetro de texto (só no fio: o valor do programa não muda)
+        if let (Some(p), Some(k)) = (&b.marker, &key) {
+            let text = fields.get(p).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+            fields.insert(p.clone(), json!(format!("{text}\n\n{}", marker(k))));
+        }
+        let route = b.route.clone();
+        self.seen = None;
+        let (status, body, lat, _) = self.http(b, &route, &fields, key.as_deref(), true)?;
+        let stored = self.stored.get();
+        let doc: Json = serde_json::from_str(&body).unwrap_or(Json::String(body.clone()));
+        let doc = self.scrub(&doc);
+        let state = b.expect.as_ref().map(|(f, _)| doc[f.as_str()].clone());
+        // o estado esperado foi observado? Só um texto, um número ou um booleano da resposta
+        // casam: campo ausente, `null`, lista ou registro nunca são o estado esperado
+        let expect_ok = match (&b.expect, &state) {
+            (Some((_, want)), Some(got)) => state_is(want, got),
+            (Some(_), None) => false,
+            (None, _) => true,
+        };
+        match classify(status, expect_ok, b.replay.as_ref(), resend, stored) {
+            // O efeito concluído: 200, 201, 204. Um `202 Accepted` (ou qualquer outro 2xx) diz
+            // que o pedido foi recebido, não que o efeito que a ferramenta promete aconteceu:
+            // é resultado desconhecido, e a consulta por chave (`status`) é quem o decide.
+            Ok(()) => {
+                if let (Some(k), true) = (&key, doc["receipt"].is_object()) {
+                    self.receipts.insert(k.clone(), doc["receipt"].clone());
+                }
+                let v = extract(&route.field, &doc);
+                self.last_raw = Some(v.clone());
+                Ok((BoundHost::value(&v), lat))
+            }
+            Err(true) => Err(HostError::Failed(format!("HTTP {status}: {}", self.excerpt(&body)))),
+            Err(false) => {
+                // (só as ferramentas com contrato declarado deixam o que observaram: sem
+                // `.expect` e `.replay`, o journal é o de sempre)
+                if b.expect.is_some() || b.replay.is_some() {
+                    let mut seen = json!({ "status": status, "stored": stored, "resend": resend });
+                    if let (Some((f, _)), Some(got)) = (&b.expect, &state) {
+                        seen["field"] = json!(f);
+                        // (o estado é um texto curto; o que o provedor mandar a mais é cortado. Um
+                        // campo ausente fica `null`, não o texto "null")
+                        seen["state"] = match got {
+                            Json::Null => Json::Null,
+                            Json::String(s) => json!(s.chars().take(80).collect::<String>()),
+                            other => json!(other.to_string().chars().take(80).collect::<String>()),
+                        };
+                    }
+                    if let Some(id) = doc["id"].as_str() {
+                        seen["id"] = json!(id);
+                    }
+                    self.seen = Some(seen);
+                }
+                Err(HostError::Timeout { elapsed: lat })
+            }
+        }
+    }
+}
+
 impl Host for BoundHost {
     /// A compensação: a mesma chamada, com a identidade da compensação no lugar da da operação
     /// (cabeçalho ou marcador) e, por HTTP, a operação compensada em `Aletheia-Compensates`. Na
@@ -853,44 +1035,22 @@ impl Host for BoundHost {
     }
 
     fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
-        if self.mcp_tools.contains_key(tool) {
-            return self.call_mcp(tool, args);
+        self.send_tool(tool, args, false)
+    }
+
+    fn resend(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.send_tool(tool, args, true)
+    }
+
+    fn window(&self, tool: &str) -> Option<u64> {
+        match self.tools.get(tool) {
+            Some(b) => b.window,
+            None => self.inner.window(tool),
         }
-        let Some(b) = self.tools.get(tool) else {
-            return if self.comp { self.inner.compensate(tool, args) } else { self.inner.call(tool, args) };
-        };
-        let key = args.iter().find_map(|v| if let Value::Key(k) = v { Some(self.wire(*k)) } else { None });
-        let mut fields = Map::new();
-        for (name, v) in b.params.iter().zip(args) {
-            if let Some(n) = name {
-                fields.insert(n.clone(), v.to_json());
-            }
-        }
-        // v1.0-RC6: num provedor que ignora `Idempotency-Key`, a chave viaja como marcador no
-        // fim de um parâmetro de texto (só no fio: o valor do programa não muda)
-        if let (Some(p), Some(k)) = (&b.marker, &key) {
-            let text = fields.get(p).and_then(|v| v.as_str()).unwrap_or_default().to_string();
-            fields.insert(p.clone(), json!(format!("{text}\n\n{}", marker(k))));
-        }
-        let route = b.route.clone();
-        let (status, body, lat, _) = self.http(b, &route, &fields, key.as_deref())?;
-        match status {
-            // O efeito concluído: 200, 201, 204. Um `202 Accepted` (ou qualquer outro 2xx) diz
-            // que o pedido foi recebido, não que o efeito que a ferramenta promete aconteceu:
-            // é resultado desconhecido, e a consulta por chave (`status`) é quem o decide.
-            200 | 201 | 204 => {
-                let doc: Json = serde_json::from_str(&body).unwrap_or(Json::String(body));
-                let doc = self.scrub(&doc);
-                if let (Some(k), true) = (&key, doc["receipt"].is_object()) {
-                    self.receipts.insert(k.clone(), doc["receipt"].clone());
-                }
-                let v = extract(&route.field, &doc);
-                self.last_raw = Some(v.clone());
-                Ok((BoundHost::value(&v), lat))
-            }
-            202..=299 | 408 | 500..=599 => Err(HostError::Timeout { elapsed: lat }),
-            s => Err(HostError::Failed(format!("HTTP {s}: {}", self.excerpt(&body)))),
-        }
+    }
+
+    fn observed(&mut self) -> Option<Json> {
+        self.seen.take().or_else(|| self.inner.observed())
     }
 
     fn status(&mut self, tool: &str, key: u64) -> (Status, f64) {
@@ -900,7 +1060,7 @@ impl Host for BoundHost {
         let mut fields = Map::new();
         fields.insert("tool".into(), json!(tool));
         fields.insert("key".into(), json!(wire));
-        match self.http(b, &route, &fields, None) {
+        match self.http(b, &route, &fields, None, false) {
             Ok((200..=299, body, lat, _)) => {
                 let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
                 if doc["receipt"].is_object() {
@@ -951,7 +1111,7 @@ impl Host for BoundHost {
         let settle = b.settle;
         let mut total = 0.0;
         for attempt in 0..2 {
-            match self.http(b, &find, &fields, None) {
+            match self.http(b, &find, &fields, None, false) {
                 Ok((200, body, lat, more)) => {
                     total += lat;
                     let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
@@ -1156,6 +1316,87 @@ mod tests {
 
     /// **Achado 3 da revisão da RC5.** Só o próprio host é local. Um literal IPv6 qualquer,
     /// um endereço mapeado, ou `localhost` na parte de credenciais de outra URL não são.
+    /// **A leitura da resposta sem contrato declarado é a de antes da A2**, na primeira tentativa
+    /// e no reenvio, com ou sem o cabeçalho: 200/201/204 feito; outro 2xx, 408 e 5xx desconhecido;
+    /// todo o resto, falha.
+    #[test]
+    fn classify_without_a_contract_is_the_legacy_reading() {
+        for status in 100u16..=599 {
+            let legacy = match status {
+                200 | 201 | 204 => Ok(()),
+                202..=299 | 408 | 500..=599 => Err(false),
+                _ => Err(true),
+            };
+            for (resend, stored) in [(false, false), (false, true), (true, false), (true, true)] {
+                assert_eq!(classify(status, true, None, resend, stored), legacy, "{status} {resend} {stored}");
+            }
+        }
+    }
+
+    /// O estado esperado: ausente, `null`, lista e registro nunca casam, nem com o texto deles.
+    #[test]
+    fn the_expected_state_is_a_scalar_that_is_there() {
+        assert!(state_is("succeeded", &json!("succeeded")));
+        assert!(state_is("true", &json!(true)) && state_is("3", &json!(3)));
+        for (want, got) in [
+            ("null", Json::Null),
+            ("succeeded", Json::Null),
+            ("succeeded", json!("pending")),
+            ("succeeded", json!("Succeeded")),
+            ("[]", json!([])),
+            ("{}", json!({})),
+            ("[\"succeeded\"]", json!(["succeeded"])),
+            ("true", json!("verdadeiro")),
+        ] {
+            assert!(!state_is(want, &got), "{want} × {got}");
+        }
+        assert!(!state_is("null", &json!({ "a": 1 })["status"]), "campo ausente");
+    }
+
+    /// **A leitura com o contrato declarado**, a tabela inteira de `classify`.
+    #[test]
+    fn classify_with_a_contract_reads_the_history() {
+        let r = ath_syntax::ast::Replay::parse("Idempotent-Replayed -> 400 402").unwrap();
+        let bare = ath_syntax::ast::Replay::parse("Idempotent-Replayed").unwrap();
+        for status in 100u16..=599 {
+            let success = matches!(status, 200 | 201 | 204);
+            let transport = matches!(status, 202..=299 | 408 | 500..=599);
+            for (resend, stored) in [(false, false), (false, true), (true, false), (true, true)] {
+                let got = classify(status, true, Some(&r), resend, stored);
+                let want = if success {
+                    Ok(())
+                } else if transport {
+                    Err(false)
+                } else if !resend && !stored {
+                    // primeira tentativa: uma recusa é um resultado conhecido, menos o 409
+                    Err(status != 409)
+                } else {
+                    // reenvio (ou resposta guardada): só a recusa guardada, com código declarado
+                    Err(stored && matches!(status, 400 | 402))
+                };
+                assert_eq!(got, want, "{status} resend={resend} stored={stored}");
+                // o estado de negócio não observado nunca é sucesso, e não muda o resto
+                let unmet = classify(status, false, Some(&r), resend, stored);
+                assert_eq!(unmet, if success { Err(false) } else { want }, "{status} sem o estado");
+                // sem códigos declarados, o cabeçalho sozinho não prova a não execução
+                if resend || stored {
+                    let b = classify(status, true, Some(&bare), resend, stored);
+                    assert_ne!(b, Err(true), "{status}: o cabeçalho sozinho fechou a obrigação");
+                }
+            }
+        }
+        // os casos que a A1 errava
+        assert_eq!(classify(409, true, Some(&r), true, false), Err(false));
+        assert_eq!(classify(429, true, Some(&r), true, false), Err(false));
+        assert_eq!(classify(401, true, Some(&r), true, false), Err(false));
+        assert_eq!(classify(403, true, Some(&r), true, false), Err(false));
+        // um resultado de negócio conhecido não vira falha de transporte
+        assert_eq!(classify(402, true, Some(&r), false, false), Err(true));
+        assert_eq!(classify(402, true, Some(&r), true, true), Err(true));
+        // uma recusa guardada fora da lista do contrato continua desconhecida
+        assert_eq!(classify(404, true, Some(&r), true, true), Err(false));
+    }
+
     #[test]
     fn only_the_own_host_is_loopback() {
         for u in ["http://127.0.0.1:8080/v1", "http://localhost", "http://[::1]:9000/x", "http://127.9.9.9"] {

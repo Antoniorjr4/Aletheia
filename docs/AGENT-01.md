@@ -7,12 +7,16 @@ entregou, o que ficou em aberto e o que **não** é afirmado.
 | fase | conteúdo | estado |
 | --- | --- | --- |
 | A0 | levantamento documental, viabilidade, contratos | entregue em 01/12/2026 |
-| A1 | programa certificado, provedor local, testes offline | **entregue em 01/12/2026 (este documento)** |
-| A2 | extensões da ligação (`bind`) e guarda de janela | **não autorizada** |
+| A1 | programa certificado, provedor local, testes offline | entregue em 01/12/2026 (seções 1 a 8) |
+| A2 | contrato do provedor no `bind` e guarda de janela | **implementada em 01/12/2026 (seção 9); aguarda decisão de merge** |
 | A3 | quedas e retomadas com a ligação nova | não autorizada |
 | A4 | sandbox real, workflow manual, modelo roteirizado | não autorizada |
 | A5 | modelo da Groq, teto proposto de US$ 3,00 | não autorizada |
 | A6 | relatório e revisão final | não autorizada |
+
+**Como ler.** As seções 1 a 8 são o relatório da A1, como foi entregue: descrevem a ligação
+**sem** o contrato declarado, e continuam verdadeiras para ela (`agent01_legado.rs`). A seção 9 é
+a A2: o que mudou, os sete contraexemplos corrigidos e o que continua em aberto.
 
 Regras em vigor na A1 (decisão do Antonio de 01/12): tudo offline, sem credenciais, sem
 pagamentos, sem chamada à Stripe, sem inferência paga; nenhuma mudança no runtime, no `chk`, no
@@ -301,3 +305,295 @@ expectativa a confirmar na análise de impacto da A2, não uma conclusão desta 
 - Refunds: https://docs.stripe.com/api/refunds/create , https://docs.stripe.com/api/refunds/list , https://docs.stripe.com/refunds
 - Rate limits: https://docs.stripe.com/rate-limits
 - Restricted API keys: https://docs.stripe.com/keys/restricted-api-keys
+
+## 9. A2: o contrato do provedor declarado no `bind`
+
+Autorizada pelo Antonio em 01/12/2026, com a análise de impacto registrada antes
+(`claude/agent-01-a2-impacto.md`, no projeto). Offline, sem credencial, sem a Stripe, sem
+inferência paga. **Nenhuma mudança em `chk`, no Lean, em teoremas, axiomas, hipóteses formais ou
+na semântica das ações.** F₂ e HMAC continuam desligados por padrão; `K0008` e `K0009` intocados.
+
+### 9.1 O que mudou
+
+Cinco opções novas no `bind`, todas opcionais e independentes de fornecedor:
+
+| opção | o que declara | lacuna |
+| --- | --- | --- |
+| `body = "form"` | o corpo das escritas é `application/x-www-form-urlencoded` | L1 |
+| `ferramenta.send = "k=v&…"` | campos constantes que o contrato fixa e o programa não decide | L1 |
+| `ferramenta.expect = "campo=valor"` | o estado de negócio que significa "feito" | L7 |
+| `ferramenta.replay = "Cabeçalho -> 400 402"` | o cabeçalho que marca a resposta guardada e os códigos que, **nela**, provam que a operação original não executou | L2 |
+| `ferramenta.window = "segundos"` | a retenção da chave no provedor | L3 |
+
+Restrições, todas conferidas na compilação (`E0441`):
+
+- `.expect`, `.replay` e `.window` só valem em ferramenta com `own IdemKey`, `provider idempotent`
+  e sem `.key`; `.expect` e `.window` exigem `.replay` (sem saber qual é a resposta guardada, a
+  leitura de uma recusa num reenvio seria a antiga);
+- **as três são recusadas em ferramenta compensável, em compensador de saga e em qualquer módulo
+  com autoridade temporal.** A compensação de uma saga e a recuperação ancorada reenviam por
+  caminhos que não passam pela leitura de reenvio nem pela guarda da janela (achados A1 e A2 da
+  revisão independente, seção 9.11). O contrato não cobre esses caminhos, e o compilador não
+  deixa anunciá-lo ali;
+- `.send` exige `body = "form"` e uma rota de escrita, e uma constante não pode ter o nome de um
+  parâmetro da ferramenta;
+- com `body = "form"`, todo parâmetro de uma ferramenta de escrita é `Text`, `Int` ou `Bool`;
+- `.window` tem de passar de 3600 segundos.
+
+O formulário e as constantes valem só para a rota da própria ferramenta: a consulta por chave
+(`status`, `.find`) continua com o corpo de sempre.
+
+No runtime:
+
+- `Host::resend` (padrão: `call`): o reenvio de uma operação de resultado desconhecido. O tratador
+  (`reconcile`), a retomada e a recuperação (`recover_with`, com e sem `--retry-escalated`) passam
+  por ele. **Era a causa raiz de L2:** os três reenvios usavam a chamada da primeira tentativa, e
+  o host não sabia que era um reenvio.
+- `Host::window` (padrão: nenhuma) e `Arx::resend_blocked`: a guarda da janela, antes de todo
+  reenvio **de operação** (tratador, retomada, recuperação). A compensação de saga e o ciclo de
+  vida ancorado ficam fora, e por isso o contrato é recusado neles.
+- A intenção no WAL ganha `at`, o relógio de parede **anterior** ao primeiro envio, só para
+  ferramenta com janela declarada.
+
+### 9.2 L2: a leitura da resposta pelo histórico
+
+`classify` (`crates/arx/src/bind.rs`). Sem `.replay`, a leitura é a de antes, na primeira
+tentativa e no reenvio (teste exaustivo de 100 a 599). Com `.replay`:
+
+| resposta | primeira tentativa | reenvio, ou resposta guardada |
+| --- | --- | --- |
+| 200, 201, 204 com o estado esperado | aconteceu | aconteceu |
+| 200, 201, 204 com outro estado | desconhecido | desconhecido |
+| outro 2xx, 408, 5xx | desconhecido | desconhecido |
+| 409 | desconhecido | desconhecido |
+| recusa **guardada**, com o código declarado em `.replay` | — | não aconteceu |
+| qualquer outra recusa | não aconteceu | **desconhecido** |
+
+- O cabeçalho de repetição só identifica a resposta guardada. Sozinho não prova nada: sem a lista
+  de códigos, uma recusa guardada é desconhecida.
+- Na primeira tentativa, nada foi enviado antes: `402`, `429` e `401` continuam sendo "não
+  aplicada", com a obrigação fechada pela resposta (`R0600`). Um resultado de negócio conhecido não
+  vira falha de transporte.
+- Num reenvio, `409`, `429`, `401`, `403` e qualquer recusa que não seja a guardada não fecham a
+  obrigação. Esgotado o combustível, ela é transferida.
+- Um `402` novo num reenvio (a primeira requisição não chegou ao provedor) é desconhecido naquela
+  tentativa e "não aplicada" na seguinte, quando volta como a resposta guardada.
+- O reenvio usa a mesma chave e os mesmos parâmetros, inclusive as constantes.
+
+### 9.3 L3: a janela
+
+Com `window = "86400"`, o reenvio só sai até **23 h** depois do instante gravado
+(`resend_limit`: a retenção menos uma hora, ou menos 1/24 dela, o que for maior; com retenção de
+até uma hora, nenhum reenvio sai). Bloqueiam o envio, nas três vias de reenvio de uma operação (o tratador, a retomada e a
+recuperação, com e sem `--retry-escalated`):
+
+| situação | motivo registrado |
+| --- | --- |
+| a intenção não tem `at` (WAL de antes da A2, ou relógio indisponível no envio) | o instante do primeiro envio não está registrado |
+| o relógio do executor está indisponível | idem, indisponível |
+| o relógio de agora é anterior a algum instante já gravado no WAL | o relógio andou para trás |
+| passaram mais de 23 h | o limite de reenvio |
+
+A guarda é conferida antes de **cada** reenvio, no tratador e na recuperação: uma passagem longa
+(prazo grande, processo suspenso) não atravessa a janela.
+
+Bloqueado: nada é enviado; no tratador, a obrigação volta ao `else` e é transferida
+(`window_blocked` no journal); na retomada e na recuperação, é escalada com o motivo `window: …`,
+`athc recover` devolve 3 e diz que o reenvio foi bloqueado pela janela.
+
+**Compatibilidade do WAL.** O `athc` de antes da A2 não compila um programa com as opções novas
+(erro de sintaxe), e a retomada exige o mesmo programa: ele não consegue retomar um WAL novo sem a
+guarda. Por isso não foi preciso um tipo novo de cabeçalho, ao contrário do que a análise de
+impacto previa. Um WAL antigo retomado por um programa que passou a declarar a janela é barrado
+duas vezes: o hash do programa mudou, e a intenção não tem `at`.
+
+### 9.4 L7: o estado de negócio
+
+Com `.expect`, um `200` cujo campo não tem o valor esperado é resultado desconhecido. O reenvio
+devolve a mesma resposta guardada; a obrigação é transferida. O programa não declara "cobrado"
+nem "estornado". O código, o campo, o estado observado e o identificador (`observed`) ficam no
+journal da tentativa e, na recuperação, no registro `escalate` do WAL, para quem recebe a
+obrigação. Só um texto, um número ou um booleano casam com o estado esperado: campo
+ausente, `null`, lista e registro nunca casam.
+
+### 9.5 Os sete contraexemplos da A1, corrigidos
+
+Em `crates/athc/tests/agent01.rs` (testes `corrigido_…`), contra o provedor local em **modo
+estrito**. Os mesmos cenários, com a ligação sem o contrato, continuam com o desfecho antigo em
+`agent01_legado.rs`.
+
+| | cenário | A1 | A2 |
+| --- | --- | --- | --- |
+| L1 | provedor em modo estrito | `400`, nada executado | cobrado; formulário, com as constantes |
+| L2a | `409` com a chave em execução | fechada como "não aplicada"; cliente cobrado | transferida; `recover --retry-escalated` a fecha como aplicada, com o identificador; uma cobrança |
+| L2b | `429` no reenvio | fechada como "não aplicada"; cliente cobrado | o reenvio seguinte recebe a resposta guardada: cobrado, registrado |
+| L3a | retomada 25 h depois | segunda cobrança; "estornado"; cliente pagou | nada é enviado; obrigação escalada; uma cobrança, registrada como pendência |
+| L3b | `recover --retry-escalated` 25 h depois | segunda cobrança, registrada como a única | nada é enviado; continua escalada |
+| L7a | `200` com `requires_action` | "cobrado", sem dinheiro movido | transferida; estado e identificador no journal |
+| L7b | estorno `pending` | "estornado" | transferida; "estornado" não é declarado |
+
+Cenários novos: `401` e `403` no reenvio; `402` novo no reenvio; `409` na primeira tentativa;
+retomada 22 h depois (reenvia); 23 h 30 depois (bloqueia, com a chave ainda guardada); `athc
+recover` com intenção em aberto 25 h depois; relógio duas horas para trás; relógio do executor
+30 h adiantado.
+
+### 9.6 Estados finais dos 43 cenários
+
+| estado | cenários | `estado.py` |
+| --- | --- | --- |
+| resolvido | 13 | 0 |
+| nada executado (proposta do modelo recusada) | 7 | 0 |
+| resolvido: não aplicada (recusa na primeira tentativa, ou recusa guardada) | 4 | 1 |
+| obrigação transferida e depois fechada com evidência, dentro da janela; o programa não continuou | 3 | 3 |
+| não resolvido: obrigação transferida a um humano | 13 | 3 |
+| não resolvido por desenho (`recover` não estorna, L4) | 1 | 3 |
+| não resolvido: cobrado; o estorno foi recusado e o programa abortou | 1 | 3 |
+| risco residual (relógio do executor parado) | 1 | 0 |
+
+Resumo determinístico em `examples/agent01/evidence/a2-cenarios.json`, conferido por teste. A
+evidência da A1 (`a1-cenarios.json`) não foi alterada e continua sendo reproduzida, byte a byte,
+pelo programa sem as opções novas.
+
+**Código de saída e execução não concluída.** `athc run` não mudou: sai com 0 quando o tratador
+transfere. O Λgent-01 classifica a execução por
+`examples/agent01/estado.py <wal> <journal do último run ou resume>`:
+
+- **0**, concluída: o programa chegou ao fim (`end` é a última entrada do journal, sem desvio do
+  tratador) e nada ficou pendente;
+- **1**, falhou sem efeito: o programa abortou, nada ficou pendente e **nenhuma** operação com
+  chave foi aplicada;
+- **3**, não concluída: há obrigação transferida ou intenção sem desfecho; o journal não termina
+  em `end` ou `abort` (a execução foi interrompida); o tratador encerrou a execução; o programa
+  abortou **depois** de uma operação aplicada (cobrou, e o estorno foi recusado); ou o WAL tem
+  saga aberta, pendente ou com resíduo;
+- **2**, erro: arquivo ilegível, ou o journal não é desta execução (agente, evento ou argumentos
+  diferentes dos do cabeçalho do WAL).
+
+O journal é exigido porque o WAL registra as operações com chave, não o fim do programa: uma
+execução morta entre a cobrança e o estorno deixa um WAL sem nada em aberto (achado N1 da
+revisão). Uma obrigação transferida que `athc recover` fecha depois não conclui a execução: o
+programa parou na transferência, não conferiu o estoque e não estornou. O teste da evidência
+exige o código da tabela acima em todos os 43 cenários, e `bench/agent01/tests/test_estado.py`
+cobre os casos que um cenário não fabrica.
+
+Dois limites do utilitário: o journal não traz o identificador da execução, e a conferência com o
+WAL é pelo agente, pelo evento e pelos argumentos (dois pedidos idênticos não são distinguidos:
+use um journal por execução); e ele lê só o que o agente registrou.
+
+O utilitário lê o que o agente registrou. No cenário de risco residual ele devolve 0: o agente não
+sabe da duplicação, e ele também não.
+
+### 9.7 Compatibilidade
+
+| o que | como foi conferido |
+| --- | --- |
+| 713 vereditos históricos | `confere_padrao.py`: idênticos; `padrao.json` e `depois.json` intocados |
+| raízes do Codex | `bench/agent01/confere_codex.py`: os 713 programas de antes têm a mesma raiz com o `athc` de `f088ce5` e com o de agora (372 têm raiz; os demais não compilam, antes e agora). No CI |
+| programa sem as opções | `agent01_legado.rs`: a raiz da A1 (`075e5cf9e85b`), os 24 testes da A1 com as mesmas asserções, e a evidência da A1, sem alteração |
+| host sem janela | `agent01_janela.rs`: nenhum `at` no WAL, os mesmos reenvios com o relógio indisponível ou saltando um ano, nenhuma entrada nova no journal. (Que o relógio não é lido é verdade pela leitura de `stamp` e `resend_blocked`; nenhum teste conta as leituras) |
+| leitura sem `.replay` | `classify_without_a_contract_is_the_legacy_reading`, exaustivo |
+| testes históricos | nenhum teste do Ciclo 1 ou 2 alterado. Os da A1 foram movidos de `agent01.rs` para `agent01_legado.rs` e para o arnês comum, com as mesmas asserções; `mutacoes_a1.py` passou a rodar também essa suíte |
+| `K0008`, `K0009`, F₂, HMAC | intocados; desligados por padrão |
+
+### 9.8 Versão da API
+
+Nenhuma versão está fixada nem validada. Os testes pressupõem a documentação pública lida em
+01/12/2026 (`stripe_sim::ASSUMED`), sem identificador de versão. O programa não envia
+`Stripe-Version` (a configuração efetiva é da A4). Para que isso não seja lido como validação:
+o provedor local recusa qualquer requisição com `Stripe-Version` (`400 version_not_validated`); a
+evidência versionada traz `"stripe_version": null, "validado_no_sandbox": false`; e o teste
+`nenhuma_versao_da_api_esta_validada` falha se os testes passarem a pressupor uma versão ou se o
+programa fixar uma.
+
+### 9.9 Riscos residuais
+
+1. **O relógio do executor.** A guarda confia nele. Parado ou atrasado mais que a margem de uma
+   hora em relação ao provedor, o reenvio sai fora da janela real e duplica
+   (`risco_residual_relogio_do_executor_parado`). É a hipótese operacional autorizada; a RC4 daria
+   tempo atestado, mas está bloqueada com HMAC (`K0008`).
+2. **A resposta guardada é uma fotografia.** Um estorno `pending` que depois é concluído continua
+   transferido: o reenvio devolve o estado antigo. A resolução seria uma consulta pelo
+   identificador, que é outro mecanismo e não foi feita.
+3. **A lista de `.replay` é uma afirmação sobre o provedor.** Declarar `402` como prova de não
+   execução é a leitura da documentação. Um provedor que guardasse `402` com efeito a
+   contrariaria. A conferir na A4.
+4. **"Pelo menos 24 h".** A documentação não promete mais que isso; o limite de 23 h supõe que ela
+   é cumprida.
+5. **L4, L5 e L6 não mudaram:** `recover` não chega ao estorno explícito; não há consulta por
+   chave; a cobrança recusada deixa um objeto no provedor.
+6. **`s.binds` não é consumida** (seção 4): duas execuções com o mesmo pedido cobram duas vezes.
+7. **Nada foi observado na Stripe.** O provedor local é a documentação escrita como código.
+8. **Saga e ciclo de vida ancorado estão fora do contrato.** O compilador recusa as opções ali
+   (seção 9.1). Quem precisa de janela ou de leitura de reenvio numa operação compensável não tem
+   hoje como declará-las: cobrir a compensação e a recuperação ancorada mexe na recuperação de
+   sagas e em `lifecycle`, e não foi feito.
+9. **Operação nunca enviada fica conservadora.** Se a execução cai entre gravar a intenção e
+   enviar, a retomada trata a operação como reenvio. Uma recusa de validação (não guardada pelo
+   provedor) fica desconhecida até o combustível acabar, e a mesma queda retomada depois de 23 h é
+   bloqueada com "o efeito pode ter acontecido", embora nada tenha saído. O erro é para o lado
+   seguro: transferência a um humano.
+10. **Intermitência herdada:** `retomada_com_dt_us_invalido_e_recusada` (Ciclo 2) falhou uma vez no
+   CI com `Busy` na trava do WAL. Não é da A1 nem da A2; o teste não foi alterado.
+
+### 9.10 Validação
+
+| | resultado |
+| --- | --- |
+| `agent01.rs` (contrato declarado, 43 cenários) | 33 testes |
+| `agent01_legado.rs` (sem o contrato, 31 cenários da A1) | 25 testes (os 24 da A1 e o da raiz do Codex) |
+| `agent01_janela.rs` (a guarda, por dentro) | 8 testes |
+| `bench/agent01/tests/test_estado.py` (o utilitário de estado) | 7 testes |
+| `agent01_provedor.rs` | 14 testes |
+| `classify` e o estado esperado (`crates/arx`) | 3 testes; os de `classify` são exaustivos de 100 a 599 |
+| mutações da A2 (`bench/agent01/mutacoes_a2.py`): runtime, analisador, conferência, Codex | 51 de 51 detectadas (`mutacoes_a2.json`). Na primeira passada duas sobreviveram (opção de deduplicação em ferramenta sem chave; a janela fora da raiz do Codex): eram lacunas de teste, fechadas por `cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex` |
+| revisão independente | três rodadas, seção 9.11 |
+
+### 9.11 Revisão independente
+
+Feita por um revisor separado, que não participou da implementação, com instrução de procurar
+defeitos e reproduzi-los, sem alterar o repositório.
+
+**Primeira rodada (sobre `7736131`).** 2 achados de severidade alta, 3 médios, 9 baixos.
+
+| | achado | o que foi feito |
+| --- | --- | --- |
+| A1, alta | a compensação de saga é reenviada pela recuperação sem a guarda da janela e sem a leitura de reenvio (reproduzido) | o contrato passou a ser **recusado na compilação** em ferramenta compensável e em compensador. O caminho da saga não foi alterado |
+| A2, alta | a recuperação ancorada (`lifecycle`) reenvia por `host.call`, sem guarda (por leitura) | o contrato passou a ser recusado em módulo com autoridade temporal |
+| M1 | o formulário e as constantes vazavam para a consulta `status` em `POST` (reproduzido) | só a rota da própria ferramenta os leva |
+| M2 | constantes em corpo JSON iam como texto | `.send` exige `body = "form"` |
+| M3 | a recuperação descartava o `observed` | gravado no `escalate` |
+| B1 a B9 | `null` casava com o estado esperado; `body` repetido; janela de até uma hora; janela e estado sem `.replay`; mensagem do `recover`; parâmetro não escalar em formulário; tamanho do `observed`; afirmações do relatório | corrigidos |
+
+A1 e A2 não foram resolvidos cobrindo os caminhos: cobrir a compensação e o ciclo de vida
+ancorado mexe na recuperação de sagas e em `lifecycle`, o que exigiria parar e apresentar o
+impacto. A saída adotada foi não deixar o contrato ser declarado onde ele não vale.
+
+**Segunda rodada (sobre `5cc8dd8`).** Confirmou A1 e A2 fechados por exclusão (tentou oito formas
+de furar a recusa) e M1 a B7 fechados, com B5 parcial. Achados novos:
+
+| | achado | o que foi feito |
+| --- | --- | --- |
+| N1, alta | `estado.py` dizia "concluída" para uma execução interrompida com o cliente cobrado e sem estorno, e o teste não cobria esse estado (reproduzido) | o utilitário passou a exigir o journal; o teste exige o código de saída em todos os cenários |
+| N2, média | a recuperação conferia a janela uma vez e fazia até `fuel` reenvios (reproduzido com reenvios de uma hora) | conferida antes de cada reenvio |
+| N3 | a correção do B5 fazia `recover` dizer "nada foi reenviado" depois de reenviar | a mensagem fala da última recuperação registrada e não afirma mais que nada foi reenviado (ver a terceira rodada) |
+| N4 a N6 | afirmações do relatório; diagnósticos `E0441` repetidos e em ordem enganosa; `408` aceito em `.replay`; estado ausente gravado como o texto "null" | corrigidos |
+
+**Terceira rodada (sobre `37cf09f`), curta.** N2 e N5 fechados (nenhuma recusa se perdeu na
+reordenação dos diagnósticos); N1 e N3 parciais:
+
+| | achado | o que foi feito |
+| --- | --- | --- |
+| R3-1, alta | `estado.py` devolvia 1 ("falhou") com o cliente cobrado e o estorno recusado (reproduzido) | 1 só quando nenhuma operação foi aplicada; abortar depois de uma operação aplicada é 3. Cenário novo e teste |
+| R3-2, média | `estado.py` não ligava o journal ao WAL, aceitava um `end` que não era a última entrada e ignorava sagas | confere agente, evento e argumentos; o fim tem de ser a última entrada; saga aberta ou com resíduo é 3. O journal não traz o identificador da execução: limite declarado |
+| R3-3, média | `recover` ainda dizia "nada foi reenviado" quando o tratador tinha reenviado depois do bloqueio | a frase foi retirada; a mensagem diz que a última recuperação foi bloqueada pela janela e que `--retry-escalated` só reenvia dentro dela |
+| R3-4, R3-5 | com `--fuel 0` o motivo da janela se perdia; o bloqueio podia anexar um `observed` alheio | corrigidos, com teste |
+
+**As correções da terceira rodada não passaram por uma quarta.** São pequenas e têm regressões
+próprias, mas a revisão independente não as viu.
+
+Limite que fica: os reenvios do tratador vão para o journal, não para o WAL. `athc recover` lê o
+WAL: a mensagem dele descreve a última recuperação, não tudo o que foi enviado. Quem recebe a
+obrigação lê o journal.
+
+O que a revisão não cobriu, por declaração dela: as quedas com concessões executadas de fato (só
+por leitura); o ramo temporal em execução; a fidelidade do provedor local à Stripe; o CI.
