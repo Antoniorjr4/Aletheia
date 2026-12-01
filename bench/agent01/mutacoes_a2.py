@@ -17,6 +17,7 @@ AST = "crates/ath-syntax/src/ast.rs"
 PARSER = "crates/ath-syntax/src/parser.rs"
 CHECK = "crates/ath-check/src/check.rs"
 CODEX = "crates/ath-codex/src/lib.rs"
+MAIN = "crates/athc/src/main.rs"
 
 MUTATIONS = [
     # ---- L2: a leitura da resposta pelo histórico (`classify`)
@@ -66,7 +67,7 @@ MUTATIONS = [
      "        if limit == 0 || age > limit {", "        if age > limit {"),
     # ---- L1: o corpo
     ("L1-1 o corpo em formulário volta a ser JSON", BIND,
-     "            if b.form {\n                let pairs", "            if b.form && false {\n                let pairs"),
+     "            if own && b.form {\n                let pairs", "            if own && b.form && false {\n                let pairs"),
     ("L1-2 as constantes não são enviadas", BIND,
      "                    .chain(b.send.iter().cloned())\n", ""),
     # ---- a sintaxe, a conferência e o Codex
@@ -80,6 +81,36 @@ MUTATIONS = [
      "                if !b.routes.iter().any(|(t, _)| t.name == n.name) {", "                if !b.routes.iter().any(|(t, _)| t.name == n.name) && false {"),
     ("S-5 `.replay` aceita código fora de 4xx", AST,
      "            if !(400..=499).contains(&n) || refused.contains(&n) {", "            if refused.contains(&n) {"),
+    # ---- as correções da revisão independente
+    ("R-A1 o contrato é aceito em operação de saga", CHECK,
+     "                    if declared && (decl.class == EffClass::Compensable || in_saga(&t.name)) {",
+     "                    if declared && (decl.class == EffClass::Compensable || in_saga(&t.name)) && false {"),
+    ("R-A1b o compensador não conta como operação de saga", CHECK,
+     "                    if declared && (decl.class == EffClass::Compensable || in_saga(&t.name)) {",
+     "                    if declared && decl.class == EffClass::Compensable {"),
+    ("R-A2 o contrato é aceito com autoridade temporal", CHECK,
+     "                    if declared && temporal {", "                    if declared && temporal && false {"),
+    ("R-B4 a janela e o estado são aceitos sem `.replay`", CHECK,
+     '                    if declared && what != "replay" && !b.replays.iter().any(|(n, _)| named(n)) {',
+     '                    if declared && what != "replay" && !b.replays.iter().any(|(n, _)| named(n)) && false {'),
+    ("R-M1 a consulta por chave leva o formulário e as constantes", BIND,
+     "            if own && b.form {\n                let pairs", "            if b.form {\n                let pairs"),
+    ("R-M2 as constantes são aceitas em corpo JSON", CHECK,
+     "                    if !b.form {", "                    if !b.form && false {"),
+    ("R-M3 a recuperação não grava o que observou na escalada", LIB,
+     "                    // fica com a obrigação, para quem a recebe\n                    if let Some(seen) = self.host.observed() {",
+     "                    // fica com a obrigação, para quem a recebe\n                    if let Some(seen) = None::<serde_json::Value> {"),
+    ("R-B1 `null` e campo ausente casam com o estado esperado", BIND,
+     "        Json::Number(_) | Json::Bool(_) => serde_json::from_str::<Json>(want).is_ok_and(|w| w == *got),",
+     "        Json::Number(_) | Json::Bool(_) | Json::Null => serde_json::from_str::<Json>(want).is_ok_and(|w| w == *got),"),
+    ("R-B2 `body` duas vezes é aceito", PARSER,
+     "                        if has_body {", "                        if has_body && false {"),
+    ("R-B3 retenção de até uma hora é aceita", CHECK,
+     '                    if what == "window" && short {', '                    if what == "window" && short && false {'),
+    ("R-B5 `recover` lê só a última escalada", MAIN,
+     '        .find_map(|r| r.strip_prefix("window: "))', '        .next()\n        .and_then(|r| r.strip_prefix("window: "))'),
+    ("R-B7 formulário aceita parâmetro que não é escalar", CHECK,
+     '                if b.form && route.method != "GET" && !odd.is_empty() {', '                if b.form && route.method != "GET" && !odd.is_empty() && false {'),
     ("C-1 o Codex passa a endereçar `body` em todo programa", CODEX,
      "                if d.form {", "                if d.form || true {"),
     ("C-2 o Codex não endereça a janela", CODEX,
@@ -90,10 +121,10 @@ SUITES = ["agent01", "agent01_legado", "agent01_janela", "agent01_provedor"]
 
 
 def suites():
-    """As suítes do Λgent-01 e os testes de `classify`; devolve os testes que falharam."""
+    """As suítes do Λgent-01 e os testes de unidade do `arx`; devolve os testes que falharam."""
     env = {**os.environ, "RUST_BACKTRACE": "0"}
     failed = []
-    cmds = [["cargo", "test", "-p", "arx", "--lib", "classify"]] + [["cargo", "test", "-p", "athc", "--test", t] for t in SUITES]
+    cmds = [["cargo", "test", "-p", "arx", "--lib"]] + [["cargo", "test", "-p", "athc", "--test", t] for t in SUITES]
     for cmd in cmds:
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
         out = r.stdout + r.stderr

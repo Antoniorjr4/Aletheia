@@ -952,6 +952,36 @@ impl<'m> Ctx<'m> {
                 // que ignora `Idempotency-Key`).
                 let named = |n: &Ident| n.name == t.name;
                 let dedup = keyed && decl.provider == ProviderClass::Idempotent && marker.is_none();
+                let compensators: Vec<String> =
+                    self.tools.values().filter_map(|d| d.compensator.as_ref().map(|c| c.name.clone())).collect();
+                let in_saga = |n: &str| compensators.iter().any(|c| c == n);
+                let temporal =
+                    self.m.items.iter().any(
+                        |i| matches!(i, Item::Authority(d) if d.guarantee() == ath_syntax::ast::Guarantee::Temporal),
+                    );
+                // num formulário todo valor é texto: lista e registro não têm forma canônica
+                let odd: Vec<String> = decl
+                    .params
+                    .iter()
+                    .filter(|p| !matches!(p.ty.unlabeled(), TypeExpr::Cap(..)))
+                    .filter(|p| !matches!(p.ty.unlabeled().base_name(), "Text" | "Int" | "Bool" | "IdemKey"))
+                    .map(|p| p.name.name.clone())
+                    .collect();
+                if b.form && route.method != "GET" && !odd.is_empty() {
+                    self.push(
+                        Diag::new(
+                            E0,
+                            "E0441",
+                            format!(
+                                "`body = \"form\"`: o parâmetro `{}` de `{}` não é `Text`, `Int` nem `Bool`",
+                                odd[0], t.name
+                            ),
+                            t.span,
+                            "parâmetro sem forma num formulário",
+                        )
+                        .help("um formulário só leva textos; listas e registros não têm codificação única"),
+                    );
+                }
                 let mut a2 = |what: &str, why: String, help: &str| {
                     self.push(
                         Diag::new(
@@ -972,6 +1002,15 @@ impl<'m> Ctx<'m> {
                             "ligue a operação a `POST`, `PUT` ou `PATCH`",
                         );
                     }
+                    // num corpo JSON uma constante teria de ter tipo (texto, número, booleano), e a
+                    // opção só carrega texto: fica restrita ao formulário, onde tudo é texto
+                    if !b.form {
+                        a2(
+                            "send",
+                            "campos constantes exigem `body = \"form\"`".into(),
+                            "num corpo JSON o valor teria de ter tipo; num formulário todo valor é texto",
+                        );
+                    }
                     for (k, _) in fields {
                         if decl.params.iter().any(|p| p.name.name == *k) {
                             a2("send", format!("`{k}` é um parâmetro da ferramenta; uma constante não o substitui"), "o que o programa decide vem dos argumentos; `.send` só acrescenta o que o contrato do provedor fixa");
@@ -983,6 +1022,44 @@ impl<'m> Ctx<'m> {
                     ("replay", b.replays.iter().any(|(n, _)| named(n))),
                     ("window", b.windows.iter().any(|(n, _)| named(n))),
                 ] {
+                    // (as três descrevem a deduplicação: sem saber qual é a resposta guardada, a
+                    // leitura de uma recusa num reenvio é a antiga, e a janela e o estado ficariam
+                    // sem a proteção que anunciam)
+                    if declared && what != "replay" && !b.replays.iter().any(|(n, _)| named(n)) {
+                        a2(
+                            what,
+                            format!("exige `{}.replay`", t.name),
+                            "declare o cabeçalho que marca a resposta guardada do provedor",
+                        );
+                    }
+                    // A compensação de uma saga (`compensable by`) é reenviada pela recuperação por
+                    // outro caminho, que não passa pela leitura de reenvio nem pela guarda da
+                    // janela. Até esse caminho ser coberto, o contrato não vale para operações de
+                    // saga: nem a compensável, nem o compensador.
+                    if declared && (decl.class == EffClass::Compensable || in_saga(&t.name)) {
+                        a2(
+                            what,
+                            "a ferramenta é compensável ou é o compensador de outra; o contrato de deduplicação não cobre operações de saga".into(),
+                            "use a operação fora de `atomic`, como `irrevocable` via `commit`, com a compensação explícita no programa",
+                        );
+                    }
+                    // O ciclo de vida ancorado (autoridade temporal) reenvia na recuperação por
+                    // `lifecycle`, fora da guarda da janela.
+                    if declared && temporal {
+                        a2(
+                            what,
+                            "o módulo declara uma autoridade temporal; o contrato de deduplicação não cobre o ciclo de vida ancorado".into(),
+                            "a recuperação ancorada reenvia por outro caminho, sem a guarda da janela",
+                        );
+                    }
+                    let short = b
+                        .windows
+                        .iter()
+                        .find(|(n, _)| named(n))
+                        .is_some_and(|(_, w)| ath_syntax::ast::resend_limit(*w) == 0);
+                    if what == "window" && short {
+                        a2(what, "a retenção tem de passar de 3600 segundos".into(), "o reenvio só sai até uma hora antes do fim da retenção; com até uma hora, nenhum reenvio sairia");
+                    }
                     if declared && !dedup {
                         a2(
                             what,

@@ -355,6 +355,7 @@ const SCENARIOS: &[Scenario] = &[
             Step::Advance(23 * HOUR + 1800),
             Step::Clock(23 * 3600 + 1800),
             Step::Resume(None),
+            Step::Recover(false),
         ],
         state: HANDED,
     },
@@ -566,9 +567,212 @@ fn as_opcoes_do_contrato_sao_conferidas_na_compilacao() {
         let (ok, out) = check(name, from, to);
         assert!(!ok && out.contains(want), "{name}: {out}");
     }
-    // `body = "json"` é o padrão escrito por extenso: compila
-    let (ok, out) = check("json", "body          = \"form\"", "body          = \"json\"");
+    for (name, from, to, want) in [
+        // as constantes só existem num formulário
+        ("send-em-json", "body          = \"form\"", "body          = \"json\"", "exigem `body = \"form\"`"),
+        // a janela e o estado exigem saber qual é a resposta guardada
+        ("sem-replay", "  refund.replay = \"Idempotent-Replayed -> 400 404\"\n", "", "exige `refund.replay`"),
+        // uma retenção de até uma hora não admite reenvio
+        ("window-curta", "refund.window = \"86400\"", "refund.window = \"3600\"", "passar de 3600"),
+        ("window-sinal", "refund.window = \"86400\"", "refund.window = \"+86400\"", "`refund.window`"),
+        (
+            "body-duas-vezes",
+            "body          = \"form\"",
+            "body          = \"form\"\n  body          = \"json\"",
+            "declarado duas vezes",
+        ),
+    ] {
+        let (ok, out) = check(name, from, to);
+        assert!(!ok && out.contains(want), "{name}: {out}");
+    }
+    // `body = "json"` é o padrão escrito por extenso: compila (na ligação que não tem constantes)
+    let (ok, out) = check(
+        "json",
+        "  url         = env(\"SHOP_URL\")",
+        "  url         = env(\"SHOP_URL\")\n  body        = \"json\"",
+    );
     assert!(ok, "{out}");
+}
+
+/// **O contrato de deduplicação não cobre operações de saga nem o ciclo de vida ancorado.** A
+/// compensação de uma saga e a recuperação ancorada reenviam por caminhos que não passam pela
+/// leitura de reenvio nem pela guarda da janela (revisão independente da A2, achados A1 e A2).
+/// Em vez de anunciar uma proteção que não existe ali, o compilador recusa as três opções numa
+/// ferramenta compensável, num compensador, e em qualquer módulo com autoridade temporal.
+#[test]
+fn o_contrato_nao_e_aceito_em_saga_nem_com_autoridade_temporal() {
+    let rc5 = std::fs::read_to_string(root().join("examples/rc5/treasury.ath")).unwrap();
+    let rc1 = std::fs::read_to_string(root().join("examples/rc1/treasury.ath")).unwrap();
+    let dir = std::env::temp_dir().join(format!("agent01-{}-saga", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let check = |name: &str, src: &str| {
+        let p = dir.join(format!("{name}.ath"));
+        std::fs::write(&p, src).unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_athc")).env("NO_COLOR", "1").arg("check").arg(&p).output().unwrap();
+        (o.status.success(), text(&o))
+    };
+    // a tesouraria da RC1 (concessões, sem autoridade temporal) com o `bind` da RC5
+    let from = rc5.find("bind bank_api {").unwrap();
+    let bind = &rc5[from..from + rc5[from..].find("\n}\n").unwrap() + 3];
+    let at = rc1.find("\npolicy ").unwrap();
+    let plain = format!("{}\n{bind}{}", &rc1[..at], &rc1[at..]);
+    assert!(check("base", &plain).0, "{}", check("base", &plain).1);
+    let line = "  receipt   = \"POST /v1/receipts -> id\"\n";
+    assert_eq!(plain.matches(line).count(), 1);
+    let with = |opts: &str| plain.replace(line, &format!("{line}{opts}"));
+    let replay = "replay = \"Idempotent-Replayed -> 400\"";
+    // `receipt` é irrevogável e idempotente, fora de saga: o contrato é aceito
+    let ok = with(&format!("  receipt.{replay}\n  receipt.window = \"86400\"\n  receipt.expect = \"status=posted\"\n"));
+    assert!(check("receipt", &ok).0, "{}", check("receipt", &ok).1);
+    // `pay` é compensável; `refund` é o compensador dele
+    for tool in ["pay", "refund"] {
+        for extra in ["", "window = \"86400\"", "expect = \"status=posted\""] {
+            let more = if extra.is_empty() { String::new() } else { format!("  {tool}.{extra}\n") };
+            let (ok, out) = check(&format!("{tool}-saga"), &with(&format!("  {tool}.{replay}\n{more}")));
+            assert!(!ok && out.contains("E0441") && out.contains("operações de saga"), "{tool} {extra}: {out}");
+        }
+    }
+    // com autoridade temporal (o programa da RC5 inteiro), nem `receipt`
+    let (ok, out) = check("temporal", &rc5.replace(line, &format!("{line}  receipt.{replay}\n")));
+    assert!(!ok && out.contains("E0441") && out.contains("autoridade temporal"), "{out}");
+    assert!(check("rc5", &rc5).0, "o programa da RC5, sem as opções, deixou de compilar");
+}
+
+/// Num formulário todo valor é texto: um parâmetro que é lista não tem codificação única, e o
+/// compilador recusa (`E0441`) em vez de enviar o literal JSON (revisão independente, B7).
+#[test]
+fn formulario_com_parametro_que_nao_e_escalar_e_recusado() {
+    let src = |body: &str| {
+        format!(
+            r#"module forma
+tool tag(c: Cap[Bank.Pay], names: List[Text[..8], 0..3], k: own IdemKey) -> Text
+  ! {{ Bank.Pay }} irrevocable provider idempotent latency 1.0
+bind api {{
+  url = env("API_URL")
+{body}  tag = "POST /tags -> id"
+}}
+agent A(c: Cap[Bank.Pay], keys: Cap[IdemKey.Mint]) budget [tok <= 1000, usd <= 1.0, wall <= 1000.0] {{
+  on go(x: Text[..8] ^ Trusted) -> Text ! {{ Bank.Pay, TimeoutUnknown }} {{
+    let r = commit tag(c, [x], keys.mint())
+    "feito"
+  }}
+  handle timeout_unknown(p: own Pending[_]) -> Text {{
+    reconcile p fuel 2 else {{
+      transfer p
+      "transferida"
+    }}
+  }}
+}}
+"#
+        )
+    };
+    let dir = std::env::temp_dir().join(format!("agent01-{}-forma", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let check = |name: &str, body: &str| {
+        let p = dir.join(format!("{name}.ath"));
+        std::fs::write(&p, src(body)).unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_athc")).env("NO_COLOR", "1").arg("check").arg(&p).output().unwrap();
+        (o.status.success(), text(&o))
+    };
+    let (ok, out) = check("json", "");
+    assert!(ok, "{out}");
+    let (ok, out) = check("form", "  body = \"form\"\n");
+    assert!(!ok && out.contains("E0441") && out.contains("`names`"), "{out}");
+}
+
+/// **A consulta por chave não leva o contrato da escrita** (revisão independente, M1). Num `bind`
+/// com `body = "form"` e `.send`, a rota `status` (aqui um `POST`) continua com o corpo de sempre:
+/// JSON, com `tool` e `key`, sem as constantes.
+#[test]
+fn a_consulta_por_chave_nao_leva_o_formulario_nem_as_constantes() {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap().to_string();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::<(String, String, String)>::new()));
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        for stream in l.incoming().flatten() {
+            let mut rd = BufReader::new(stream.try_clone().unwrap());
+            let mut first = String::new();
+            rd.read_line(&mut first).unwrap();
+            let (mut len, mut ctype) = (0usize, String::new());
+            loop {
+                let mut h = String::new();
+                if rd.read_line(&mut h).is_err() || h.trim().is_empty() {
+                    break;
+                }
+                let low = h.to_ascii_lowercase();
+                if let Some(v) = low.strip_prefix("content-length:") {
+                    len = v.trim().parse().unwrap_or(0);
+                }
+                if let Some(v) = low.strip_prefix("content-type:") {
+                    ctype = v.trim().to_string();
+                }
+            }
+            let mut body = vec![0u8; len];
+            rd.read_exact(&mut body).unwrap();
+            let path = first.split_whitespace().nth(1).unwrap_or_default().to_string();
+            log.lock().unwrap().push((path.clone(), ctype, String::from_utf8_lossy(&body).into_owned()));
+            // a escrita fica sem desfecho (500); a consulta diz que não sabe
+            let (code, b) = if path == "/pay" { (500, "{}") } else { (200, "{\"status\":\"unknown\"}") };
+            let mut s = stream;
+            let head =
+                format!("HTTP/1.1 {code} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\n", b.len());
+            let _ = s.write_all(format!("{head}Connection: close\r\n\r\n{b}").as_bytes());
+        }
+    });
+    let src = r#"module consulta
+tool pay(c: Cap[Bank.Pay], x: Text[..16] ^ Endorsed, k: own IdemKey) -> Text
+  ! { Bank.Pay } irrevocable provider queryable latency 1.0
+bind api {
+  url      = env("API_URL")
+  body     = "form"
+  status   = "POST /status"
+  pay      = "POST /pay -> id"
+  pay.send = "confirm=true&mode=live"
+}
+agent A(c: Cap[Bank.Pay], keys: Cap[IdemKey.Mint]) budget [tok <= 1000, usd <= 1.0, wall <= 1000.0] {
+  on go(x: Text[..16] ^ Trusted) -> Text ! { Bank.Pay, TimeoutUnknown } {
+    let r = commit pay(c, x, keys.mint())
+    "feito"
+  }
+  handle timeout_unknown(p: own Pending[_]) -> Text {
+    reconcile p fuel 2 else {
+      transfer p
+      "transferida"
+    }
+  }
+}
+"#;
+    let dir = std::env::temp_dir().join(format!("agent01-{}-consulta", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("p.ath"), src).unwrap();
+    std::fs::write(dir.join("t.json"), "{ \"inventories\": {} }").unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_athc"))
+        .env("NO_COLOR", "1")
+        .env("API_URL", format!("http://{addr}"))
+        .current_dir(&dir)
+        .arg("run")
+        .arg(dir.join("p.ath"))
+        .arg("--trusted")
+        .arg(dir.join("t.json"))
+        .args(["--timeout", "2", "--arg", "\"x\""])
+        .output()
+        .unwrap();
+    assert!(text(&o).contains("transferida"), "{}", text(&o));
+    let seen = seen.lock().unwrap().clone();
+    let pays: Vec<_> = seen.iter().filter(|r| r.0 == "/pay").collect();
+    let status: Vec<_> = seen.iter().filter(|r| r.0 == "/status").collect();
+    assert_eq!((pays.len(), status.len()), (1, 2), "{seen:?}");
+    assert!(pays[0].1.contains("x-www-form-urlencoded") && pays[0].2 == "x=x&confirm=true&mode=live", "{:?}", pays[0]);
+    for s in status {
+        assert!(s.1.contains("application/json"), "{s:?}");
+        let doc: Json = serde_json::from_str(&s.2).unwrap_or_else(|_| panic!("a consulta não é JSON: {s:?}"));
+        assert_eq!(doc.as_object().unwrap().keys().collect::<Vec<_>>(), vec!["key", "tool"], "{s:?}");
+    }
 }
 
 // ------------------------------------------------------------------ L1: o contrato da v1
@@ -997,6 +1201,13 @@ fn corrigido_l3_a_retomada_fora_da_janela_nao_reenvia() {
 fn o_limite_de_reenvio_e_23_horas() {
     let p = blocked("L3-retomada-23h30-depois", 1, "k1");
     assert_eq!(p.sim.net("cus_ACME"), 12000);
+    // depois de o tratador registrar a transferência, `athc recover` continua dizendo que foi a
+    // janela, e não manda tentar `--retry-escalated` (revisão, B5)
+    let rec = &p.seen[2];
+    assert_eq!(rec.code, Some(3), "{}", rec.out);
+    let (window, retry) =
+        (rec.out.contains("reenvio bloqueado pela janela"), rec.out.contains("tente `athc recover --retry-escalated`"));
+    assert!(window && !retry, "{}", rec.out);
     assert_eq!(ath_syntax::ast::resend_limit(86_400), 82_800);
     assert_eq!(ath_syntax::ast::resend_limit(3_600), 0);
     assert_eq!(ath_syntax::ast::resend_limit(30 * 86_400), 30 * 86_400 - 30 * 3_600);
@@ -1100,6 +1311,13 @@ fn corrigido_l7_estorno_pendente_nao_e_estornado() {
     assert_eq!(closes[0]["detail"]["key"], "k1");
     assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
     assert_eq!(p.sim.refunds()[0]["status"], "pending");
+    // a recuperação grava, na escalada, o que a última resposta trouxe (revisão, M3)
+    let wal = p.wal();
+    let last = wal.iter().rev().find(|e| e["kind"] == "escalate").unwrap();
+    assert_eq!(last["detail"]["reason"], "sem resposta conclusiva", "{last}");
+    let o = &last["detail"]["observed"];
+    let got = (o["state"].as_str(), o["id"].as_str(), o["stored"].as_bool(), o["resend"].as_bool());
+    assert_eq!(got, (Some("pending"), Some("re_sim_000003"), Some(true), Some(true)), "{last}");
 }
 
 // ------------------------------------------------------------------ segredos e versão
