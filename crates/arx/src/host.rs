@@ -204,6 +204,28 @@ pub enum Status {
 pub trait Host {
     /// Executa a ferramenta; devolve o valor e a latência observada em segundos.
     fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError>;
+    /// **O reenvio de uma operação com chave cujo resultado é desconhecido** (Λgent-01, A2): na
+    /// reconciliação, na retomada e na recuperação. A requisição é a mesma (mesma chave, mesmos
+    /// argumentos); o que muda é a leitura da resposta. Numa primeira tentativa, uma recusa do
+    /// provedor diz que a operação não aconteceu. Num reenvio, ela só diz isso se for evidência
+    /// sobre a requisição ORIGINAL; uma recusa que só fala desta requisição (chave em execução,
+    /// limite de taxa, credencial) deixa o resultado desconhecido. O padrão é a chamada comum:
+    /// um host que não distingue os dois casos se comporta como sempre.
+    fn resend(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.call(tool, args)
+    }
+    /// A retenção, em segundos, que o contrato do provedor declara para a chave de idempotência
+    /// de `tool` (Λgent-01, A2). `None`: o host não declara janela, e nenhum reenvio é limitado
+    /// por tempo, como sempre.
+    fn window(&self, _tool: &str) -> Option<u64> {
+        None
+    }
+    /// O que o host observou na última resposta que classificou como resultado desconhecido
+    /// (o código, o estado de negócio), para o journal de quem recebe a obrigação. Consumido na
+    /// leitura.
+    fn observed(&mut self) -> Option<serde_json::Value> {
+        None
+    }
     /// **A chamada ao compensador de uma operação** (Ciclo 2, endurecimento da E2). Os argumentos
     /// são os da operação, com a chave dela; o papel é o que distingue esta chamada. Um host que
     /// fala com um provedor deriva daqui a identidade própria da compensação

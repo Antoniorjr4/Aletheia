@@ -1745,6 +1745,17 @@ fn stw_provider(log: &Journal, key: &str) -> String {
         .to_string()
 }
 
+/// O motivo da última escalada de `key`, se foi a guarda da janela (`window: …`).
+fn window_reason(log: &arx::journal::Journal, key: &str) -> Option<String> {
+    log.entries
+        .iter()
+        .rev()
+        .find(|e| e["kind"] == "escalate" && e["detail"]["key"] == key)
+        .and_then(|e| e["detail"]["reason"].as_str())
+        .and_then(|r| r.strip_prefix("window: "))
+        .map(String::from)
+}
+
 /// O tipo do cabeçalho de um WAL cuja execução usa a derivação `hmac` (versão 1).
 const RUN_KEYIDS: &str = "run-keyids1";
 
@@ -2002,6 +2013,9 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             let opaque = stw_provider(&wal.log, k) == "opaque";
             if opaque {
                 println!("    {k}: resultado desconhecido — o provedor é opaco: não há como saber pelo sistema se o efeito aconteceu; confira fora dele");
+            } else if let Some(why) = window_reason(&wal.log, k) {
+                // Λgent-01, A2: a guarda da janela bloqueou o reenvio; reenviar de novo não é a saída
+                println!("    {k}: reenvio bloqueado pela janela de idempotência ({why}) — o efeito pode ter acontecido; confira no provedor. Nada foi reenviado");
             } else {
                 println!("    {k}: escalada sem resposta conclusiva — tente `athc recover --retry-escalated` com o provedor no ar");
             }

@@ -105,6 +105,12 @@ pub struct RtError {
     pub msg: String,
 }
 
+/// O relógio de parede do executor, em segundos Unix (Λgent-01, A2). Um relógio anterior a 1970
+/// não é um relógio: `None`.
+fn wall_clock() -> Option<u64> {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
 fn rt(code: &str, msg: impl Into<String>) -> RtError {
     RtError { code: code.to_string(), msg: msg.into() }
 }
@@ -275,6 +281,11 @@ pub struct Arx<'m> {
     pub diverged: Option<String>,
     /// na retomada, a recuperação fecha as intenções e deixa as sagas para a re-execução
     pub skip_sagas: bool,
+    /// Λgent-01, A2: o relógio de parede do executor, em segundos Unix (`None`: indisponível).
+    /// Só é lido para ferramentas cujo contrato declara a janela de retenção da chave.
+    pub wall: fn() -> Option<u64>,
+    /// o instante anterior ao primeiro envio de cada operação com janela declarada, por chave
+    sent_at: std::collections::BTreeMap<String, u64>,
     /// v1.0-RC8: o que o último `refine` com `keeping` deixou de fora (para `as nome`)
     last_dropped: Option<Vec<Value>>,
     /// o módulo declara `bind`, e o host desta execução é a ligação (`bind::BoundHost`)
@@ -442,6 +453,8 @@ impl<'m> Arx<'m> {
             resume: None,
             diverged: None,
             skip_sagas: false,
+            wall: wall_clock,
+            sent_at: Default::default(),
             last_dropped: None,
             binds: false,
             bound: false,
@@ -1559,6 +1572,64 @@ impl<'m> Arx<'m> {
         }
     }
 
+    /// **O instante anterior ao primeiro envio** (Λgent-01, A2) de uma operação cuja ferramenta
+    /// declara a janela de retenção da chave: lido uma vez, antes de a intenção ir ao WAL.
+    fn stamp(&mut self, tool: &str, key: u64) -> Option<u64> {
+        self.host.window(tool)?;
+        let k = format!("k{key}");
+        if let Some(at) = self.sent_at.get(&k) {
+            return Some(*at);
+        }
+        let at = (self.wall)()?;
+        self.sent_at.insert(k, at);
+        Some(at)
+    }
+
+    /// O instante anterior ao primeiro envio da operação de chave `key`: o desta vida do
+    /// processo ou, numa retomada, o que a intenção gravou no WAL.
+    fn first_sent(&self, key: &str) -> Option<u64> {
+        self.sent_at.get(key).copied().or_else(|| {
+            self.wal
+                .iter()
+                .flat_map(|w| w.log.entries.iter())
+                .find(|e| e["kind"] == "intent" && e["detail"]["key"] == key)
+                .and_then(|e| e["detail"]["at"].as_u64())
+        })
+    }
+
+    /// **A guarda da janela de idempotência** (Λgent-01, A2). Um reenvio de `tool`, cujo primeiro
+    /// envio foi precedido do instante `at`, pode sair? `None`: pode (ou a ferramenta não declara
+    /// janela, e nada muda). `Some(motivo)`: não pode; o resultado continua desconhecido e a
+    /// obrigação vai para um humano.
+    ///
+    /// O reenvio só sai se tudo isto vale: o instante do primeiro envio está registrado; o
+    /// relógio de agora existe, não é anterior a ele nem a nenhum instante já registrado nesta
+    /// execução (um relógio que andou para trás não mede nada); e o tempo decorrido não passa
+    /// do limite operacional (`ath_syntax::ast::resend_limit`: a retenção menos a margem). Fora
+    /// da janela o provedor pode já ter esquecido a chave, e o "reenvio" executaria de novo.
+    pub fn resend_blocked(&self, tool: &str, at: Option<u64>) -> Option<String> {
+        let window = self.host.window(tool)?;
+        let Some(at) = at else {
+            return Some("o instante do primeiro envio não está registrado".into());
+        };
+        let Some(now) = (self.wall)() else {
+            return Some("o relógio do executor está indisponível".into());
+        };
+        let recorded = self.wal.iter().flat_map(|w| w.log.entries.iter()).filter_map(|e| e["detail"]["at"].as_u64());
+        let latest = recorded.chain(self.sent_at.values().copied()).max().unwrap_or(at).max(at);
+        if now < latest {
+            return Some(format!("o relógio do executor ({now}) é anterior a um instante já registrado ({latest})"));
+        }
+        let (age, limit) = (now - at, ath_syntax::ast::resend_limit(window));
+        // (com retenção de até uma hora o limite é zero: não há margem, e nenhum reenvio sai)
+        if limit == 0 || age > limit {
+            return Some(format!(
+                "{age} s desde o primeiro envio; o limite de reenvio é {limit} s (retenção de {window} s)"
+            ));
+        }
+        None
+    }
+
     /// Protocolo de reconciliação, conforme a classe do provedor da operação em aberto:
     /// `idempotent` reenvia com a mesma chave; `queryable` consulta o status pela chave;
     /// `opaque` não tem protocolo. Termina em Done (retoma a chamada), Failed (a chamada falha)
@@ -1570,7 +1641,22 @@ impl<'m> Arx<'m> {
         let decl = *self.tools.get(tool.as_str()).ok_or_else(|| rt("R0941", "ferramenta da obrigação ausente"))?;
         let prev = std::mem::replace(&mut self.obligation, true);
         let mut outcome: Option<Result<Value, String>> = None;
+        let mut blocked = false;
         for attempt in 1..=fuel {
+            // Λgent-01, A2: fora da janela de retenção da chave, o reenvio não sai
+            if decl.provider == ProviderClass::Idempotent {
+                let at = self.first_sent(&format!("k{key}"));
+                if let Some(why) = self.resend_blocked(&tool, at) {
+                    self.journal.push(
+                        self.clock,
+                        "window_blocked",
+                        json!({ "key": format!("k{key}"), "tool": tool, "reason": why, "reconcile": true }),
+                    );
+                    self.line(format!("reconcile Pending[k{key}]"), format!("reenvio bloqueado: {why}"), 0.0, None);
+                    blocked = true;
+                    break;
+                }
+            }
             let (status, lat) = match decl.provider {
                 ProviderClass::Opaque => {
                     self.journal.push(
@@ -1590,7 +1676,7 @@ impl<'m> Arx<'m> {
                     );
                     (Status::Unknown, 0.0)
                 }
-                ProviderClass::Idempotent => match self.host.call(&tool, &args) {
+                ProviderClass::Idempotent => match self.host.resend(&tool, &args) {
                     Ok((v, lat)) => (Status::Done(v), lat),
                     Err(HostError::Failed(m)) => {
                         outcome = Some(Err(m));
@@ -1609,11 +1695,12 @@ impl<'m> Arx<'m> {
                 Status::NotApplied => "not_applied",
                 Status::Unknown => "unknown",
             };
-            self.journal.push(
-                self.clock,
-                "reconcile",
-                json!({ "key": format!("k{key}"), "attempt": attempt, "provider": decl.provider.name(), "status": label }),
-            );
+            let mut entry = json!({ "key": format!("k{key}"), "attempt": attempt, "provider": decl.provider.name(), "status": label });
+            // (só um host com contrato declarado observa algo: sem ele, a entrada é a de sempre)
+            if let Some(seen) = self.host.observed() {
+                entry["observed"] = seen;
+            }
+            self.journal.push(self.clock, "reconcile", entry);
             let how = if decl.provider == ProviderClass::Idempotent { "reenvio" } else { "consulta" };
             self.line(format!("reconcile Pending[k{key}] · {how} {attempt}/{fuel}"), label, lat, None);
             match status {
@@ -1668,6 +1755,17 @@ impl<'m> Arx<'m> {
                 );
                 self.line(format!("Pending[k{key}] resolvida"), m.clone(), 0.0, Some((false, "Failed".into())));
                 Err(rt("R0611", format!("`{tool}` não aplicada (reconciliado): {m}")).into())
+            }
+            // Λgent-01, A2: a guarda da janela impediu o reenvio. O `else` recebe a obrigação de
+            // volta, como quando o combustível acaba; o journal diz que foi a janela.
+            None if blocked => {
+                self.journal.push(
+                    self.clock,
+                    "reconcile_exhausted",
+                    json!({ "key": format!("k{key}"), "fuel": fuel, "blocked": "window" }),
+                );
+                self.line(format!("Pending[k{key}]"), "sem reenvio possível: a obrigação volta ao tratador", 0.0, None);
+                self.block(els)
             }
             None => {
                 self.journal.push(self.clock, "reconcile_exhausted", json!({ "key": format!("k{key}"), "fuel": fuel }));
@@ -1908,11 +2006,19 @@ impl<'m> Arx<'m> {
             let mut outcome: Option<bool> = None;
             let mut value: Option<Value> = None;
             let mut tries = 0;
+            // Λgent-01, A2: fora da janela de retenção da chave, a recuperação não reenvia; a
+            // obrigação fica escalada, com o motivo
+            if decl.provider == ProviderClass::Idempotent {
+                if let Some(why) = self.resend_blocked(&tool, d["at"].as_u64()) {
+                    self.wlog("escalate", json!({ "key": key, "reason": format!("window: {why}"), "attempts": 0 }));
+                    continue;
+                }
+            }
             if decl.provider != ProviderClass::Opaque {
                 for _ in 0..fuel {
                     tries += 1;
                     let r = match decl.provider {
-                        ProviderClass::Idempotent => match args.as_ref().map(|a| self.host.call(&tool, a)) {
+                        ProviderClass::Idempotent => match args.as_ref().map(|a| self.host.resend(&tool, a)) {
                             Some(Ok((v, _))) => {
                                 value = Some(v);
                                 Some(true)
@@ -2783,6 +2889,11 @@ impl<'m> Arx<'m> {
                 let mut d = json!({ "key": format!("k{k}"), "tool": name, "provider": t.provider.name(),
                                     "obligation": "reconcile", "saga": sid,
                                     "args": args.iter().map(|v| v.to_json()).collect::<Vec<_>>() });
+                // Λgent-01, A2: o instante anterior ao primeiro envio, só para a ferramenta cujo
+                // contrato declara a janela de retenção da chave
+                if let Some(at) = self.stamp(name, k) {
+                    d["at"] = json!(at);
+                }
                 if !ids.is_empty() {
                     d["grants"] = json!(ids);
                 }
@@ -2827,6 +2938,10 @@ impl<'m> Arx<'m> {
             self.lc_final(k)?;
         }
         let t0 = self.clock;
+        if let Some(k) = key_n {
+            // (sem WAL, a intenção não foi gravada: o instante fica só na memória desta execução)
+            self.stamp(name, k);
+        }
         let hr = self.host.call(name, &args);
         if let Some(k) = key_n {
             self.wcrash(wal::CrashPoint::Sent, k);
@@ -2868,11 +2983,12 @@ impl<'m> Arx<'m> {
                 if t.class == EffClass::Compensable {
                     self.push_op(t, &args, held);
                 }
-                self.journal.push(
-                    self.clock,
-                    "timeout_unknown",
-                    json!({ "tool": name, "key": format!("k{k}"), "provider": t.provider.name(), "elapsed": elapsed }),
-                );
+                let mut entry =
+                    json!({ "tool": name, "key": format!("k{k}"), "provider": t.provider.name(), "elapsed": elapsed });
+                if let Some(seen) = self.host.observed() {
+                    entry["observed"] = seen;
+                }
+                self.journal.push(self.clock, "timeout_unknown", entry);
                 self.events.push(Event {
                     t: t0,
                     dt: elapsed,

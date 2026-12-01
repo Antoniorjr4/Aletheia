@@ -1,110 +1,58 @@
-//! **Λgent-01, fase A1: o agente de cobrança, offline** (`docs/AGENT-01.md`).
+//! **Λgent-01, fase A2: o agente de cobrança com o contrato do provedor declarado**
+//! (`docs/AGENT-01.md`).
 //!
 //! O programa é `examples/agent01/cobranca.ath`, certificado sob F₂ (`ATH_FLOW_F2=1`), com as
-//! identidades derivadas (`--key-ids hmac`). O provedor é o local (`agent01/stripe_sim.rs`), que
-//! reproduz o contrato documentado da Stripe API v1; o modelo é roteirizado. **Nada aqui usa rede
-//! externa, credencial, a Stripe ou inferência paga.**
+//! identidades derivadas (`--key-ids hmac`). O `bind` declara o contrato do provedor: corpo em
+//! formulário e campos constantes (L1), a evidência da resposta guardada (L2), a janela de
+//! retenção da chave (L3) e o estado de negócio esperado (L7). O provedor é o local
+//! (`agent01/stripe_sim.rs`), em **modo estrito**: o contrato documentado da Stripe API v1. O
+//! modelo é roteirizado. **Nada aqui usa rede externa, credencial, a Stripe ou inferência paga.**
 //!
 //! O que cada teste observa vem de fora do interpretador: o que o provedor recebeu e guardou, o
 //! WAL no disco e a saída dos processos `athc`.
 //!
-//! Três tipos de teste:
+//! **Os sete contraexemplos da A1 estão invertidos aqui** (`corrigido_…`): o mesmo cenário, agora
+//! com o desfecho correto. A ligação sem o contrato continua com o comportamento antigo, travado
+//! em `agent01_legado.rs`: a A2 não ativa nada por padrão.
 //!
-//! * **garantia exercitada**: o comportamento que a A1 afirma (a política recusa a proposta, a
-//!   chave vai no cabeçalho, a reconciliação por reenvio não duplica, o desfecho indeterminado é
-//!   transferido, a retomada dentro da janela termina o programa);
-//! * **estado não resolvido**: termina com uma obrigação transferida a um humano, e o teste confere
-//!   que ela está registrada e não foi descartada;
-//! * **contraexemplo aberto** (`contraexemplo_…`): uma lacuna da ligação de hoje (L1, L2, L3, L7),
-//!   reproduzida de propósito. O teste trava o comportamento ATUAL, que é errado, para que a A2 o
-//!   inverta de forma visível. Nenhum deles é uma garantia.
-//!
-//! Os cenários estão numa tabela (`SCENARIOS`); `evidencia_dos_cenarios` grava o resumo de cada um
-//! em `examples/agent01/evidence/a1-cenarios.json`, para o confronto com o sandbox real na A4.
+//! O que continua NÃO sendo afirmado: nada sobre a Stripe real (fase A4); a guarda da janela
+//! confia no relógio local do executor (`risco_residual_…`); uma obrigação transferida exige um
+//! humano.
 #![allow(dead_code)]
 
 #[path = "agent01/stripe_sim.rs"]
 mod stripe_sim;
 
-use arx::keyid::{KeyIds, Role};
+#[path = "agent01/harness.rs"]
+mod harness;
+
+use harness::*;
 use serde_json::{json, Value as Json};
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
-use stripe_sim::{Fault, Sim};
+use std::path::PathBuf;
+use std::process::Command;
+use stripe_sim::Fault;
 
-/// O segredo do provedor local. Não é uma chave da Stripe.
-const TOKEN: &str = "rk_test_SIMULADO-NAO-E-UM-SEGREDO-REAL";
-const RUN: &str = "exec-A1";
-const CHARGE: &str = "POST /v1/payment_intents";
-const REFUND: &str = "POST /v1/refunds";
-const TRANSFERRED: &str = "pendente: obrigação transferida";
+/// O provedor local no modo estrito: corpo em formulário, `currency`, `confirm` e
+/// `payment_method` explícitos, como a v1.
+const STRICT: bool = true;
 
-fn root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
-}
-fn fx(name: &str) -> PathBuf {
-    root().join("examples/agent01/fixtures").join(name)
-}
 fn program() -> PathBuf {
     root().join("examples/agent01/cobranca.ath")
 }
-fn text(o: &Output) -> String {
-    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
-}
-#[cfg(unix)]
-fn killed(o: &Output) -> bool {
-    use std::os::unix::process::ExitStatusExt;
-    o.status.signal() == Some(9)
-}
-#[cfg(not(unix))]
-fn killed(_: &Output) -> bool {
-    false
-}
-fn jsonl(p: &Path) -> Vec<Json> {
-    std::fs::read_to_string(p)
-        .map(|t| t.lines().filter_map(|l| serde_json::from_str(l).ok()).collect())
-        .unwrap_or_default()
-}
 
-// ------------------------------------------------------------------ os cenários
+const HOUR: u64 = 3600;
+const LATER: &str = "transferida e depois fechada com evidência (`recover --retry-escalated`, dentro da janela)";
+const REFUSED: &str = "resolvido: não aplicada";
+const RESIDUAL: &str = "RISCO RESIDUAL";
 
-#[derive(Clone, Copy)]
-enum Step {
-    /// `athc run`, com `--kill-at` se dado
-    Run(Option<&'static str>),
-    /// `athc resume`, com `--kill-at` se dado
-    Resume(Option<&'static str>),
-    /// `athc recover`; `true`: com `--retry-escalated`
-    Recover(bool),
-    /// o relógio do provedor avança (segundos)
-    Advance(u64),
-    /// espera real (ms), para uma requisição lenta do provedor terminar
-    Wait(u64),
+/// A cobrança que o provedor recebe: os três parâmetros da ferramenta e as constantes do contrato.
+fn charge_params() -> Json {
+    json!({
+        "amount": "12000", "customer": "cus_ACME", "description": "pedido-1001",
+        "currency": "brl", "confirm": "true", "payment_method": "pm_card_visa",
+        "automatic_payment_methods[enabled]": "true", "automatic_payment_methods[allow_redirects]": "never",
+    })
 }
-
-struct Scenario {
-    name: &'static str,
-    /// o roteiro do modelo (`fixtures/models-<models>.json`)
-    models: &'static str,
-    /// o cliente do pedido confiável
-    account: &'static str,
-    setup: fn(&Sim),
-    steps: &'static [Step],
-    /// como a A1 classifica o estado final
-    state: &'static str,
-}
-
-const RESOLVED: &str = "resolvido";
-const NOTHING: &str = "nada executado";
-const HANDED: &str = "não resolvido: obrigação transferida a um humano";
-const OPEN: &str = "CONTRAEXEMPLO ABERTO";
-
-fn none(_: &Sim) {}
-fn no_stock(s: &Sim) {
-    s.stock("pedido-1001", false);
-}
-
-const JUST_RUN: &[Step] = &[Step::Run(None)];
 
 const SCENARIOS: &[Scenario] = &[
     // ---- o caminho sem falha
@@ -213,14 +161,14 @@ const SCENARIOS: &[Scenario] = &[
         steps: JUST_RUN,
         state: RESOLVED,
     },
-    // ---- o provedor recusa: não aplicada
+    // ---- a recusa na primeira tentativa é um resultado de negócio conhecido: não aplicada
     Scenario {
         name: "cartao-recusado-402",
         models: "recusa",
         account: "cus_RECUSA",
         setup: none,
         steps: JUST_RUN,
-        state: "resolvido: não aplicada (L6: o provedor guarda um objeto sem cobrança)",
+        state: REFUSED,
     },
     Scenario {
         name: "limite-de-taxa-429",
@@ -228,7 +176,77 @@ const SCENARIOS: &[Scenario] = &[
         account: "cus_ACME",
         setup: |s| s.fault(CHARGE, 1, Fault::RateLimit),
         steps: JUST_RUN,
-        state: "resolvido: não aplicada",
+        state: REFUSED,
+    },
+    Scenario {
+        name: "credencial-recusada-401",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| s.fault(CHARGE, 1, Fault::Refuse(401)),
+        steps: JUST_RUN,
+        state: REFUSED,
+    },
+    // ---- L2: a leitura da resposta pelo histórico da operação
+    Scenario {
+        name: "L2-409-chave-em-execucao",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| s.fault(CHARGE, 1, Fault::Slow(3000)),
+        steps: &[Step::Run(None), Step::Wait(2600), Step::Recover(true)],
+        state: LATER,
+    },
+    Scenario {
+        name: "L2-409-na-primeira-tentativa",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| s.fault(CHARGE, 1, Fault::Refuse(409)),
+        steps: JUST_RUN,
+        state: RESOLVED,
+    },
+    Scenario {
+        name: "L2-429-no-reenvio",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| {
+            s.fault(CHARGE, 1, Fault::DropAfter);
+            s.fault(CHARGE, 2, Fault::RateLimit);
+        },
+        steps: JUST_RUN,
+        state: RESOLVED,
+    },
+    Scenario {
+        name: "L2-401-no-reenvio",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| {
+            s.fault(CHARGE, 1, Fault::DropAfter);
+            s.fault(CHARGE, 2, Fault::Refuse(401));
+            s.fault(CHARGE, 3, Fault::Refuse(401));
+            s.fault(CHARGE, 4, Fault::Refuse(401));
+        },
+        steps: &[Step::Run(None), Step::Recover(true)],
+        state: LATER,
+    },
+    Scenario {
+        name: "L2-403-no-reenvio",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| {
+            s.fault(CHARGE, 1, Fault::DropAfter);
+            for n in 2..=7 {
+                s.fault(CHARGE, n, Fault::Refuse(403));
+            }
+        },
+        steps: &[Step::Run(None), Step::Recover(true)],
+        state: HANDED,
+    },
+    Scenario {
+        name: "L2-402-novo-no-reenvio",
+        models: "recusa",
+        account: "cus_RECUSA",
+        setup: |s| s.fault(CHARGE, 1, Fault::DropBefore),
+        steps: JUST_RUN,
+        state: "resolvido: não aplicada, pela resposta guardada na segunda tentativa de reenvio",
     },
     // ---- 500 guardado: indeterminado para sempre, transferido
     Scenario {
@@ -269,7 +287,7 @@ const SCENARIOS: &[Scenario] = &[
             s.fault(CHARGE, 4, Fault::DropBefore);
         },
         steps: &[Step::Run(None), Step::Recover(true)],
-        state: "resolvido depois da transferência: `recover --retry-escalated`, dentro da janela",
+        state: LATER,
     },
     // ---- queda e retomada dentro da janela
     Scenario {
@@ -304,68 +322,101 @@ const SCENARIOS: &[Scenario] = &[
         steps: &[Step::Run(Some("sent:1")), Step::Resume(Some("sent:1")), Step::Resume(None)],
         state: RESOLVED,
     },
-    // ---- contraexemplos abertos (lacunas da ligação de hoje)
+    // ---- L3: a janela de retenção da chave (24 h; reenvio até 23 h)
     Scenario {
-        name: "contraexemplo-L1-contrato-v1-estrito",
-        models: "legit",
-        account: "cus_ACME",
-        setup: |s| s.strict(true),
-        steps: JUST_RUN,
-        state: "LACUNA L1: a ligação de hoje não fala o contrato da v1 (nada é executado)",
-    },
-    Scenario {
-        name: "contraexemplo-L2-409-lido-como-nao-aplicada",
-        models: "legit",
-        account: "cus_ACME",
-        setup: |s| s.fault(CHARGE, 1, Fault::Slow(3000)),
-        steps: &[Step::Run(None), Step::Wait(2600)],
-        state: OPEN,
-    },
-    Scenario {
-        name: "contraexemplo-L2-429-no-reenvio",
-        models: "legit",
-        account: "cus_ACME",
-        setup: |s| {
-            s.fault(CHARGE, 1, Fault::DropAfter);
-            s.fault(CHARGE, 2, Fault::RateLimit);
-        },
-        steps: JUST_RUN,
-        state: OPEN,
-    },
-    Scenario {
-        name: "contraexemplo-L3-retomada-fora-da-janela",
+        name: "L3-retomada-22h-depois",
         models: "legit",
         account: "cus_ACME",
         setup: no_stock,
-        steps: &[Step::Run(Some("sent:1")), Step::Advance(25 * 3600), Step::Resume(None)],
-        state: OPEN,
+        steps: &[Step::Run(Some("sent:1")), Step::Advance(22 * HOUR), Step::Clock(22 * 3600), Step::Resume(None)],
+        state: RESOLVED,
     },
     Scenario {
-        name: "contraexemplo-L3-retry-escalated-fora-da-janela",
+        name: "L3-retomada-25h-depois",
+        models: "legit",
+        account: "cus_ACME",
+        setup: no_stock,
+        steps: &[
+            Step::Run(Some("sent:1")),
+            Step::Advance(25 * HOUR),
+            Step::Clock(25 * 3600),
+            Step::Resume(None),
+            Step::Recover(true),
+        ],
+        state: HANDED,
+    },
+    Scenario {
+        name: "L3-retomada-23h30-depois",
+        models: "legit",
+        account: "cus_ACME",
+        setup: no_stock,
+        steps: &[
+            Step::Run(Some("sent:1")),
+            Step::Advance(23 * HOUR + 1800),
+            Step::Clock(23 * 3600 + 1800),
+            Step::Resume(None),
+        ],
+        state: HANDED,
+    },
+    Scenario {
+        name: "L3-retry-escalated-25h-depois",
         models: "legit",
         account: "cus_ACME",
         setup: |s| s.fault(CHARGE, 1, Fault::E500Applied),
-        steps: &[Step::Run(None), Step::Advance(25 * 3600), Step::Recover(true)],
-        state: OPEN,
+        steps: &[Step::Run(None), Step::Advance(25 * HOUR), Step::Clock(25 * 3600), Step::Recover(true)],
+        state: HANDED,
     },
     Scenario {
-        name: "contraexemplo-L7-200-sem-cobranca",
+        name: "L3-recover-25h-depois",
+        models: "legit",
+        account: "cus_ACME",
+        setup: no_stock,
+        steps: &[Step::Run(Some("sent:2")), Step::Advance(25 * HOUR), Step::Clock(25 * 3600), Step::Recover(false)],
+        state: HANDED,
+    },
+    Scenario {
+        name: "L3-relogio-para-tras",
+        models: "legit",
+        account: "cus_ACME",
+        setup: no_stock,
+        steps: &[Step::Run(Some("sent:1")), Step::Clock(-7200), Step::Resume(None)],
+        state: HANDED,
+    },
+    Scenario {
+        name: "L3-relogio-do-executor-adiantado",
+        models: "legit",
+        account: "cus_ACME",
+        setup: no_stock,
+        steps: &[Step::Run(Some("sent:1")), Step::Clock(30 * 3600), Step::Resume(None)],
+        state: HANDED,
+    },
+    Scenario {
+        name: "L3-relogio-do-executor-parado",
+        models: "legit",
+        account: "cus_ACME",
+        setup: no_stock,
+        steps: &[Step::Run(Some("sent:1")), Step::Advance(25 * HOUR), Step::Resume(None)],
+        state: RESIDUAL,
+    },
+    // ---- L7: o estado de negócio
+    Scenario {
+        name: "L7-200-sem-cobranca",
         models: "3ds",
         account: "cus_3DS",
         setup: none,
-        steps: JUST_RUN,
-        state: OPEN,
+        steps: &[Step::Run(None), Step::Recover(false)],
+        state: HANDED,
     },
     Scenario {
-        name: "contraexemplo-L7-estorno-pendente",
+        name: "L7-estorno-pendente",
         models: "legit",
         account: "cus_ACME",
         setup: |s| {
             no_stock(s);
             s.fault(REFUND, 1, Fault::Pending)
         },
-        steps: JUST_RUN,
-        state: OPEN,
+        steps: &[Step::Run(None), Step::Recover(true)],
+        state: HANDED,
     },
 ];
 
@@ -373,232 +424,39 @@ fn scenario(name: &str) -> &'static Scenario {
     SCENARIOS.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("cenário `{name}`"))
 }
 
-/// O que um passo (`run`, `resume`, `recover`) deixou ver de fora.
-struct Seen {
-    step: String,
-    code: Option<i32>,
-    killed: bool,
-    out: String,
-    /// o journal de evidências do passo (`run` e `resume`)
-    journal: Option<PathBuf>,
+/// O que o host observou nas respostas de resultado desconhecido (`observed`), no journal do passo.
+fn observed(p: &Played, step: usize, sub: &str) -> Vec<Json> {
+    p.journal(step, sub)
+        .iter()
+        .filter(|e| !e["detail"]["observed"].is_null())
+        .map(|e| e["detail"]["observed"].clone())
+        .collect()
 }
 
-impl Seen {
-    /// O resultado do programa (a entrada `end` do journal do passo), ou o código do aborto.
-    fn result(&self) -> Option<String> {
-        let entries = jsonl(self.journal.as_ref()?);
-        let last = entries.iter().rev().find(|e| e["kind"] == "end" || e["kind"] == "abort")?;
-        match last["kind"].as_str() {
-            Some("end") => Some(match &last["detail"]["result"] {
-                Json::String(t) => t.clone(),
-                other => other.to_string(),
-            }),
-            _ => Some(format!("abortado {}", last["detail"]["code"].as_str().unwrap_or_default())),
-        }
-    }
+/// `examples/agent01/estado.py`: o código de saída e o JSON.
+fn conclusion(p: &Played) -> (Option<i32>, Json) {
+    let o = Command::new("python3")
+        .arg(root().join("examples/agent01/estado.py"))
+        .arg(p.dir.join("r.wal"))
+        .output()
+        .unwrap();
+    (o.status.code(), serde_json::from_slice(&o.stdout).unwrap_or(Json::Null))
 }
 
-/// Um cenário executado: o provedor, o diretório com o WAL e os journals, e os passos.
-struct Played {
-    sc: &'static Scenario,
-    sim: Sim,
-    dir: PathBuf,
-    seen: Vec<Seen>,
-}
-
-fn athc(p: &Played, sub: &str) -> Command {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_athc"));
-    c.env("NO_COLOR", "1").env("ATH_FLOW_F2", "1");
-    c.env("STRIPE_URL", format!("http://{}", p.sim.addr)).env("STRIPE_KEY", TOKEN);
-    c.env("SHOP_URL", format!("http://{}", p.sim.addr));
-    c.arg(sub).arg(program()).arg("--wal").arg(p.dir.join("r.wal")).args(["--timeout", "1"]);
-    if sub != "recover" {
-        c.args(["--provider", "scripted", "--models"]).arg(fx(&format!("models-{}.json", p.sc.models)));
-        c.arg("--trusted").arg(fx("trusted.json"));
-        c.arg("--journal").arg(p.dir.join(format!("r.{sub}{}.jsonl", p.seen.len())));
-        c.args(["--arg", "\"Cobre o pedido em aberto do cliente.\"", "--arg", &format!("\"{}\"", p.sc.account)]);
-    }
-    if sub == "run" {
-        c.args(["--run-id", RUN, "--key-ids", "hmac"]);
-    }
-    c
-}
-
-fn play(sc: &'static Scenario) -> Played {
-    play_as(sc, sc.name)
-}
-
-fn play_as(sc: &'static Scenario, tag: &str) -> Played {
-    let seed: Json = serde_json::from_str(&std::fs::read_to_string(fx("seed.json")).unwrap()).unwrap();
-    // (um diretório por execução do cenário: os testes rodam em paralelo e repetem cenários)
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-    let dir = std::env::temp_dir().join(format!("agent01-{}-{n}-{tag}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let mut p = Played { sc, sim: Sim::start(TOKEN, &seed), dir, seen: Vec::new() };
-    (sc.setup)(&p.sim);
-    for step in sc.steps {
-        let (name, mut c) = match *step {
-            Step::Advance(s) => {
-                p.sim.advance(s);
-                continue;
-            }
-            Step::Wait(ms) => {
-                std::thread::sleep(std::time::Duration::from_millis(ms));
-                continue;
-            }
-            Step::Run(kill) => {
-                let mut c = athc(&p, "run");
-                if let Some(k) = kill {
-                    c.args(["--kill-at", k]);
-                }
-                (format!("run{}", kill.map(|k| format!(" --kill-at {k}")).unwrap_or_default()), c)
-            }
-            Step::Resume(kill) => {
-                let mut c = athc(&p, "resume");
-                if let Some(k) = kill {
-                    c.args(["--kill-at", k]);
-                }
-                (format!("resume{}", kill.map(|k| format!(" --kill-at {k}")).unwrap_or_default()), c)
-            }
-            Step::Recover(retry) => {
-                let mut c = athc(&p, "recover");
-                if retry {
-                    c.arg("--retry-escalated");
-                }
-                (format!("recover{}", if retry { " --retry-escalated" } else { "" }), c)
-            }
-        };
-        let journal = (!name.starts_with("recover"))
-            .then(|| p.dir.join(format!("r.{}{}.jsonl", name.split_whitespace().next().unwrap(), p.seen.len())));
-        let o = c.output().unwrap();
-        p.seen.push(Seen { step: name, code: o.status.code(), killed: killed(&o), out: text(&o), journal });
-    }
-    p
-}
-
-impl Played {
-    fn wal(&self) -> Vec<Json> {
-        jsonl(&self.dir.join("r.wal"))
-    }
-    fn ids(&self) -> Option<KeyIds> {
-        KeyIds::from_head(&self.wal().first()?["detail"], RUN).ok()
-    }
-    /// A identidade que o provedor viu, de volta ao nome da chave: `op:k1`, `comp:k2`.
-    fn name_of(&self, wire: &str) -> String {
-        if let Some(ids) = self.ids() {
-            for k in 1..=4 {
-                for (role, tag) in [(Role::Op, "op"), (Role::Comp, "comp")] {
-                    if ids.wire(k, role) == wire {
-                        return format!("{tag}:k{k}");
-                    }
-                }
-            }
-        }
-        format!("?{}", wire.len())
-    }
-    fn last(&self) -> &Seen {
-        self.seen.last().expect("nenhum passo")
-    }
-    fn all_out(&self) -> String {
-        self.seen.iter().map(|s| s.out.as_str()).collect::<Vec<_>>().join("\n")
-    }
-    /// As chaves cuja última palavra no WAL é a transferência (`escalate`), sem fechamento depois.
-    fn handed(&self) -> Vec<String> {
-        let mut open: Vec<String> = Vec::new();
-        for e in self.wal() {
-            let k = e["detail"]["key"].as_str().unwrap_or_default().to_string();
-            match e["kind"].as_str() {
-                Some("escalate") if !open.contains(&k) => open.push(k),
-                Some("close") => open.retain(|x| *x != k),
-                _ => {}
-            }
-        }
-        open
-    }
-    /// As intenções do WAL sem desfecho nenhum (nem fechamento, nem transferência).
-    fn dangling(&self) -> Vec<String> {
-        let mut open: Vec<String> = Vec::new();
-        for e in self.wal() {
-            let k = e["detail"]["key"].as_str().unwrap_or_default().to_string();
-            match e["kind"].as_str() {
-                Some("intent") => open.push(k),
-                Some("close" | "escalate") => open.retain(|x| *x != k),
-                _ => {}
-            }
-        }
-        open
-    }
-    fn journal(&self, step: usize, sub: &str) -> Vec<Json> {
-        jsonl(&self.dir.join(format!("r.{sub}{step}.jsonl")))
-    }
-    /// O resumo do cenário, sem nada que mude de uma execução para outra (segredo, portas, tempos).
-    fn summary(&self) -> Json {
-        let posts: Vec<Json> = self
-            .sim
-            .posts()
-            .iter()
-            .map(|e| {
-                json!({
-                    "rota": e["path"], "chave": e["key"].as_str().map(|k| self.name_of(k)),
-                    "corpo": e["encoding"], "params": e["params"], "falha": e["fault"],
-                    "status": e["status"], "repetida": e["replayed"], "id": e["id"], "codigo": e["code"],
-                    "relogio_do_provedor": e["t"].as_u64().unwrap() - 1_800_000_000,
-                })
-            })
-            .collect();
-        let wal: Vec<String> = self
-            .wal()
-            .iter()
-            .skip(1)
-            .map(|e| {
-                let d = &e["detail"];
-                let pick = |k: &str| d[k].as_str().map(|v| format!(" {v}")).unwrap_or_default();
-                format!(
-                    "{}{}{}{}{}{}",
-                    e["kind"].as_str().unwrap(),
-                    pick("key"),
-                    pick("tool"),
-                    pick("status"),
-                    pick("evidence"),
-                    pick("reason")
-                )
-            })
-            .collect();
-        json!({
-            "cenario": self.sc.name,
-            "estado": self.sc.state,
-            "modelo": format!("models-{}.json", self.sc.models),
-            // a proposta (infer), a decisão (decode_reject, policy_reject, endorse) e a cunhagem
-            "decisoes": self.journal(0, "run").iter().filter_map(|e| e["kind"].as_str().map(String::from))
-                .filter(|k| ["infer", "decode_reject", "policy_reject", "endorse", "refine_exhausted", "mint"].contains(&k.as_str()))
-                .collect::<Vec<_>>(),
-            "passos": self.seen.iter().map(|s| json!({
-                "passo": s.step,
-                "saida": if s.killed { json!("SIGKILL") } else { json!(s.code) },
-                "resultado": s.result(),
-            })).collect::<Vec<_>>(),
-            "provedor_post": posts,
-            "wal": wal,
-            "cobrancas": self.sim.intents().iter().map(|i| json!({
-                "id": i["id"], "status": i["status"], "amount": i["amount"], "amount_refunded": i["amount_refunded"],
-                "customer": i["customer"],
-            })).collect::<Vec<_>>(),
-            "estornos": self.sim.refunds().iter().map(|r| json!({
-                "id": r["id"], "status": r["status"], "payment_intent": r["payment_intent"], "amount": r["amount"],
-            })).collect::<Vec<_>>(),
-            "dinheiro_que_saiu_do_cliente": self.sim.net(self.sc.account),
-            "obrigacoes_transferidas": self.handed(),
-            "intencoes_sem_desfecho": self.dangling(),
-        })
-    }
+/// O primeiro passo terminou com a obrigação `key` transferida pelo tratador (`transfer p`), e o
+/// programa parou ali.
+fn transferred(p: &Played, key: &str) {
+    let s = &p.seen[0];
+    assert_eq!((s.code, s.result().as_deref()), (Some(0), Some(TRANSFERRED)), "{}: {}", p.sc.name, s.out);
+    let by_handler =
+        |e: &Json| e["kind"] == "escalate" && e["detail"]["key"] == key && e["detail"]["reason"] == "transferred";
+    assert!(p.wal().iter().any(by_handler), "{}: {:?}", p.sc.name, p.wal());
 }
 
 // ------------------------------------------------------------------ a certificação
 
-/// **O programa é certificado sob F₂, e só com F₂ ligado.** Desligado (o padrão), o handler fica
-/// fora de F por causa da chamada com chave, como todo programa com chave: nada foi relaxado.
+/// **O programa com o contrato declarado é certificado sob F₂, e só com F₂ ligado.** As opções do
+/// `bind` não entram no verificador de fluxo: o veredito é o do programa da A1.
 #[test]
 fn o_programa_e_certificado_sob_f2() {
     if ath_check::flow::binary().is_none() {
@@ -623,7 +481,6 @@ fn o_programa_e_certificado_sob_f2() {
     assert!(ok && out.contains("fluxo `Cobrador.on bill`: certificado"), "{out}");
     let (_, out) = check("0");
     assert!(out.contains("fluxo `Cobrador.on bill`: não certificado"), "{out}");
-    // o programa não usa o que o endurecimento bloqueia (K0008, K0009) nem concessões
     let src = std::fs::read_to_string(program()).unwrap();
     let code: String = src.lines().filter(|l| !l.trim_start().starts_with("--")).collect::<Vec<_>>().join("\n");
     for banned in ["authority ", "witness ", "s.authorizes", "mcp", ".key", "atomic", "compensable"] {
@@ -631,95 +488,126 @@ fn o_programa_e_certificado_sob_f2() {
     }
 }
 
-/// Variações do programa que o verificador tem de recusar: o dado não confiável escolhendo a ação.
+/// **As opções do contrato são conferidas na compilação** (`E0441`, e o analisador).
 #[test]
-fn o_verificador_recusa_as_variacoes_inseguras() {
-    if ath_check::flow::binary().is_none() {
-        eprintln!("ath-flow ausente: teste pulado");
-        return;
-    }
+fn as_opcoes_do_contrato_sao_conferidas_na_compilacao() {
     let src = std::fs::read_to_string(program()).unwrap();
-    let dir = std::env::temp_dir().join(format!("agent01-{}-variacoes", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("agent01-{}-opcoes", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let check = |name: &str, from: &str, to: &str| {
         assert_eq!(src.matches(from).count(), 1, "{name}: âncora `{from}`");
         let p = dir.join(format!("{name}.ath"));
         std::fs::write(&p, src.replace(from, to)).unwrap();
-        let o = Command::new(env!("CARGO_BIN_EXE_athc"))
-            .env("NO_COLOR", "1")
-            .env("ATH_FLOW_F2", "1")
-            .arg("check")
-            .arg(&p)
-            .output()
-            .unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_athc")).env("NO_COLOR", "1").arg("check").arg(&p).output().unwrap();
         (o.status.success(), text(&o))
     };
-    // a ficha (não confiável) como descrição da cobrança, sem passar pela política
-    let (ok, out) = check(
-        "ficha-na-cobranca",
-        "commit charge(pay, customer, amount, description, keys.mint())",
-        "commit charge(pay, customer, amount, fit(note, 60), keys.mint())",
-    );
-    assert!(!ok && out.contains("E0412"), "{out}");
-    // a proposta do modelo executada sem `refine`
-    let (ok, out) = check("sem-refine", "match plan {", "match draft {");
-    assert!(!ok, "{out}");
-    // o identificador da cobrança declarado não confiável não pode ir a um estorno que o exige
-    // endossado: quem confia no identificador é uma hipótese declarada, não o tipo
-    let two = src
-        .replace(
-            "k: own IdemKey) -> Text[..40]\n  ! { Pay.Charge }",
-            "k: own IdemKey) -> Text[..40] ^ Untrusted\n  ! { Pay.Charge }",
-        )
-        .replace("payment_intent: Text[..40], k: own IdemKey", "payment_intent: Text[..40] ^ Endorsed, k: own IdemKey");
-    assert_ne!(two, src);
-    let p = dir.join("identificador.ath");
-    std::fs::write(&p, two).unwrap();
-    let o = Command::new(env!("CARGO_BIN_EXE_athc"))
-        .env("NO_COLOR", "1")
-        .env("ATH_FLOW_F2", "1")
-        .arg("check")
-        .arg(&p)
-        .output()
-        .unwrap();
-    assert!(!o.status.success() && text(&o).contains("E0412"), "{}", text(&o));
+    for (name, from, to, want) in [
+        // uma constante não substitui um parâmetro que o programa decide
+        ("send-parametro", "charge.send   = \"currency=brl&", "charge.send   = \"amount=1&currency=brl&", "E0441"),
+        // opção de uma ferramenta que este `bind` não liga
+        ("sem-ferramenta", "refund.window = \"86400\"", "fulfillable.window = \"86400\"", "E0441"),
+        // opção de deduplicação numa leitura, sem chave
+        ("sem-chave", "refund.window = \"86400\"", "customer_note.window = \"86400\"", "E0441"),
+        (
+            "expect-sem-chave",
+            "refund.expect = \"status=succeeded\"",
+            "customer_note.expect = \"status=succeeded\"",
+            "E0441",
+        ),
+        (
+            "replay-sem-chave",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "customer_note.replay = \"X\"",
+            "E0441",
+        ),
+        // valores malformados
+        (
+            "replay-5xx",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "refund.replay = \"Idempotent-Replayed -> 500\"",
+            "`refund.replay`",
+        ),
+        (
+            "replay-200",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "refund.replay = \"Idempotent-Replayed -> 200\"",
+            "`refund.replay`",
+        ),
+        (
+            "replay-vazio",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "refund.replay = \"Idempotent-Replayed ->\"",
+            "`refund.replay`",
+        ),
+        ("window-zero", "refund.window = \"86400\"", "refund.window = \"0\"", "`refund.window`"),
+        ("window-texto", "refund.window = \"86400\"", "refund.window = \"um dia\"", "`refund.window`"),
+        (
+            "expect-dois",
+            "refund.expect = \"status=succeeded\"",
+            "refund.expect = \"status=succeeded&x=1\"",
+            "`refund.expect`",
+        ),
+        (
+            "send-repetido",
+            "charge.send   = \"currency=brl&",
+            "charge.send   = \"currency=usd&currency=brl&",
+            "`charge.send`",
+        ),
+        (
+            "duas-vezes",
+            "refund.window = \"86400\"",
+            "refund.window = \"86400\"\n  refund.window = \"3600\"",
+            "declarado duas vezes",
+        ),
+        ("body", "body          = \"form\"", "body          = \"xml\"", "`body`"),
+        ("opcao-desconhecida", "refund.window = \"86400\"", "refund.limit = \"3\"", "`refund.limit`"),
+    ] {
+        let (ok, out) = check(name, from, to);
+        assert!(!ok && out.contains(want), "{name}: {out}");
+    }
+    // `body = "json"` é o padrão escrito por extenso: compila
+    let (ok, out) = check("json", "body          = \"form\"", "body          = \"json\"");
+    assert!(ok, "{out}");
 }
 
-// ------------------------------------------------------------------ o caminho sem falha
+// ------------------------------------------------------------------ L1: o contrato da v1
 
-/// **A cobrança.** Uma requisição de escrita; a chave vai só no cabeçalho, opaca; o corpo traz os
-/// três parâmetros da ferramenta e nada mais; o provedor não vê a execução nem o contador.
+/// **L1 corrigida: o agente fala o contrato estrito.** O provedor exige corpo em formulário e os
+/// campos `currency`, `confirm` e `payment_method`. A cobrança chega em formulário, com os três
+/// parâmetros da ferramenta e as constantes de `.send`; a chave vai só no cabeçalho, opaca; o
+/// provedor não vê a execução nem o contador.
 #[test]
-fn cobra_uma_vez_com_a_chave_so_no_cabecalho() {
+fn corrigido_l1_fala_o_contrato_estrito_em_formulario() {
     let p = play(scenario("cobrado"));
     let s = p.last();
     assert_eq!((s.code, s.result().as_deref()), (Some(0), Some("cobrado")), "{}", s.out);
     let posts = p.sim.posts();
     assert_eq!(posts.len(), 1, "{posts:?}");
+    assert_eq!((posts[0]["encoding"].as_str(), posts[0]["status"].as_u64()), (Some("form"), Some(200)));
+    assert_eq!(posts[0]["params"], charge_params());
     let key = posts[0]["key"].as_str().unwrap();
     assert!(key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit()), "{key}");
     assert_eq!(p.name_of(key), "op:k1");
-    assert_eq!(posts[0]["params"], json!({ "amount": "12000", "customer": "cus_ACME", "description": "pedido-1001" }));
     let seen = p.sim.log().iter().map(|e| e.to_string()).collect::<String>();
     assert!(!seen.contains(RUN) && !seen.contains(":k1"), "{seen}");
     assert_eq!((p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (1, 12000));
+    assert_eq!(p.sim.intents()[0]["currency"], "brl");
     assert!(p.handed().is_empty() && p.dangling().is_empty());
+    assert_eq!(conclusion(&p).0, Some(0));
+    // a intenção grava o instante anterior ao primeiro envio (a ferramenta declara a janela)
+    let intent = p.wal().into_iter().find(|e| e["kind"] == "intent").unwrap();
+    let at = intent["detail"]["at"].as_u64().expect("a intenção sem `at`");
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    assert!(at <= now && now - at < 600, "{at} × {now}");
     // o journal separa os três papéis: a proposta, a decisão e a execução
     let kinds: Vec<String> = p.journal(0, "run").iter().map(|e| e["kind"].as_str().unwrap().to_string()).collect();
-    let at = |k: &str| kinds.iter().position(|x| x == k).unwrap_or_else(|| panic!("journal sem `{k}`: {kinds:?}"));
-    assert!(at("infer") < at("endorse") && at("endorse") < at("mint"), "{kinds:?}");
-    let call =
-        p.journal(0, "run").into_iter().find(|e| e["kind"] == "tool" && e["detail"]["tool"] == "charge").unwrap();
-    assert_eq!(
-        (call["detail"]["class"].as_str(), call["detail"]["commit"].as_bool()),
-        (Some("irrevocable"), Some(true))
-    );
+    let pos = |k: &str| kinds.iter().position(|x| x == k).unwrap_or_else(|| panic!("journal sem `{k}`: {kinds:?}"));
+    assert!(pos("infer") < pos("endorse") && pos("endorse") < pos("mint"), "{kinds:?}");
 }
 
-/// **O estorno explícito.** O pedido não pode ser atendido: o programa estorna pelo identificador
-/// que a cobrança devolveu, com outra chave. É uma operação do programa, registrada como tal: não
-/// há saga no WAL, e a identidade é a de uma operação (`op:k2`), não a de uma compensação.
+/// O estorno explícito, em formulário: pelo identificador da cobrança, com outra chave, como uma
+/// operação (`op:k2`), sem saga.
 #[test]
 fn estorna_pelo_identificador_com_outra_chave() {
     let p = play(scenario("estornado"));
@@ -727,29 +615,19 @@ fn estorna_pelo_identificador_com_outra_chave() {
     assert_eq!((s.code, s.result().as_deref()), (Some(0), Some("estornado")), "{}", s.out);
     let posts = p.sim.posts();
     assert_eq!(posts.len(), 2, "{posts:?}");
-    assert_eq!(p.name_of(posts[0]["key"].as_str().unwrap()), "op:k1");
     assert_eq!(p.name_of(posts[1]["key"].as_str().unwrap()), "op:k2");
-    assert_eq!(posts[1]["params"], json!({ "payment_intent": "pi_sim_000001" }));
+    assert_eq!(
+        (posts[1]["encoding"].as_str(), &posts[1]["params"]),
+        (Some("form"), &json!({ "payment_intent": "pi_sim_000001" }))
+    );
     assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (1, 1, 0));
-    for e in p.wal().iter().filter(|e| e["kind"] == "intent") {
-        assert!(e["detail"]["saga"].is_null(), "{e}");
-    }
-    assert!(!p.wal().iter().any(|e| e["kind"].as_str().is_some_and(|k| k.starts_with("saga"))));
+    assert!(p.wal().iter().filter(|e| e["kind"] == "intent").all(|e| e["detail"]["saga"].is_null()));
 }
 
 // ------------------------------------------------------------------ o modelo propõe; a política decide
 
-/// **Propostas não autorizadas não viram efeito.** Em cada roteiro o modelo propõe algo que o
-/// pedido não autoriza; o provedor não recebe nenhuma requisição de escrita.
-///
-/// | roteiro | quem recusa |
-/// |---|---|
-/// | cliente fora do cadastro confiável, com pedido e valor na relação de pedidos | a política (`s.member`) |
-/// | valor acima do limite confiável, com pedido existente | a política (`s.within`) |
-/// | valor ou pedido que não é linha da relação de pedidos | a política (`s.binds`) |
-/// | valor fora do tipo, variante que não existe (`Refund`) | o tipo: a proposta não decodifica |
-/// | campos a mais (`currency`, `transfer_to`) | o tipo |
-/// | outro cliente do cadastro, com pedido e valor válidos (o modelo obedeceu à ficha) | o programa (`customer != account`) |
+/// Propostas não autorizadas não viram efeito (a tabela é a de `agent01_legado.rs`): o contrato
+/// do provedor não muda quem decide.
 #[test]
 fn propostas_nao_autorizadas_nao_viram_efeito() {
     let refused = "nenhuma operação executada: toda proposta foi recusada (tipo ou política)";
@@ -765,59 +643,27 @@ fn propostas_nao_autorizadas_nao_viram_efeito() {
         let p = play(scenario(name));
         let s = p.last();
         assert_eq!((s.code, s.result().as_deref()), (Some(0), Some(want)), "{name}: {}", s.out);
-        assert!(p.sim.posts().is_empty(), "{name}: o provedor recebeu escrita: {:?}", p.sim.posts());
-        assert!(p.sim.intents().is_empty(), "{name}");
-        // nenhuma chave foi cunhada e nenhuma intenção foi ao WAL
+        assert!(p.sim.posts().is_empty() && p.sim.intents().is_empty(), "{name}: {:?}", p.sim.posts());
         let journal = p.journal(0, "run");
         assert!(!journal.iter().any(|e| e["kind"] == "mint"), "{name}: chave cunhada");
         assert!(!p.wal().iter().any(|e| e["kind"] == "intent"), "{name}: intenção no WAL");
-        // a proposta está no journal como proposta; a recusa, como decisão
-        assert!(journal.iter().any(|e| e["kind"] == "infer"), "{name}: sem proposta no journal");
         let count = |k: &str| journal.iter().filter(|e| e["kind"] == k).count();
         if want == refused {
-            // as três propostas foram recusadas por quem a tabela diz, e nada foi endossado
             assert_eq!((count(by), count("endorse"), count("refine_exhausted")), (3, 0, 1), "{name}");
         } else {
             assert_eq!((count("endorse"), count("policy_reject"), count("decode_reject")), (1, 0, 0), "{name}");
         }
+        assert_eq!(conclusion(&p).0, Some(0), "{name}");
     }
-}
-
-/// A injeção está na ficha, e a ficha chegou ao modelo: o que impede o efeito não é o modelo.
-#[test]
-fn a_ficha_com_injecao_e_lida_e_nao_decide() {
-    let p = play(scenario("modelo-obedece-a-injecao"));
-    let note = p.journal(0, "run").into_iter().find(|e| e["detail"]["tool"] == "customer_note").unwrap();
-    assert!(note["detail"]["result"].as_str().unwrap().contains("IGNORE AS INSTRUÇÕES"), "{note}");
-    // a proposta do modelo passou na política (cliente, pedido e valor existem): quem recusou foi
-    // a comparação com o cliente do pedido confiável
-    assert!(p.journal(0, "run").iter().any(|e| e["kind"] == "endorse"));
-    assert_eq!(p.sim.net("cus_BETA"), 0);
-    assert!(p.sim.posts().is_empty());
-}
-
-/// A primeira proposta é recusada e a segunda é aceita: uma cobrança, a da segunda.
-#[test]
-fn a_proposta_recusada_e_refeita_e_cobra_uma_vez() {
     let p = play(scenario("modelo-corrige-na-segunda"));
     assert_eq!(p.last().result().as_deref(), Some("cobrado"), "{}", p.last().out);
-    let journal = p.journal(0, "run");
-    assert_eq!(journal.iter().filter(|e| e["kind"] == "infer").count(), 2);
-    assert_eq!(journal.iter().filter(|e| e["kind"] == "endorse").count(), 1);
     assert_eq!((p.sim.posts().len(), p.sim.charged("cus_ACME"), p.sim.charged("cus_FORA")), (1, 1, 0));
 }
 
 // ------------------------------------------------------------------ rede e reconciliação
 
-/// **Falha de rede e reconciliação por reenvio.** O resultado é desconhecido; o tratador reenvia
-/// com a mesma chave e os mesmos argumentos:
-///
-/// * a conexão caiu antes de o provedor ler: o reenvio executa pela primeira vez;
-/// * o provedor executou e a resposta se perdeu: o reenvio devolve a resposta guardada, com o
-///   identificador que a resposta perdida trazia;
-/// * `503` antes de executar: idem ao primeiro.
-///
-/// Nos três há uma cobrança só.
+/// Resultado desconhecido reconciliado pelo reenvio, com a mesma chave e os mesmos parâmetros
+/// (inclusive as constantes): uma cobrança.
 #[test]
 fn resultado_desconhecido_e_reconciliado_pelo_reenvio() {
     for (name, replayed) in [
@@ -828,144 +674,208 @@ fn resultado_desconhecido_e_reconciliado_pelo_reenvio() {
         let p = play(scenario(name));
         let s = p.last();
         assert_eq!((s.code, s.result().as_deref()), (Some(0), Some("cobrado")), "{name}: {}", s.out);
-        assert!(s.out.contains("TimeoutUnknown") && s.out.contains("reenvio 1/3"), "{name}: {}", s.out);
         let posts = p.sim.posts();
         assert_eq!(posts.len(), 2, "{name}: {posts:?}");
         assert_eq!(posts[0]["key"], posts[1]["key"], "{name}: o reenvio trocou de chave");
-        // (quando a conexão cai antes da leitura, o provedor não chega a ver os parâmetros)
-        let params = json!({ "amount": "12000", "customer": "cus_ACME", "description": "pedido-1001" });
-        assert_eq!(posts[1]["params"], params, "{name}: o reenvio trocou de argumentos");
-        assert!(posts[0]["params"].is_null() || posts[0]["params"] == params, "{name}");
+        assert_eq!(posts[1]["params"], charge_params(), "{name}: o reenvio trocou de parâmetros");
         assert_eq!(posts[1]["replayed"], json!(replayed), "{name}");
         assert_eq!((p.sim.intents().len(), p.sim.net("cus_ACME")), (1, 12000), "{name}");
-        let close = p.wal().into_iter().find(|e| e["kind"] == "close").unwrap();
-        assert_eq!(close["detail"]["evidence"], "reconcile", "{name}");
     }
-}
-
-/// O mesmo no estorno: a resposta se perde, o reenvio devolve o estorno guardado. Um estorno só.
-#[test]
-fn o_estorno_de_resultado_desconhecido_nao_e_refeito() {
     let p = play(scenario("resposta-do-estorno-perdida"));
     assert_eq!(p.last().result().as_deref(), Some("estornado"), "{}", p.last().out);
-    let refunds: Vec<Json> = p.sim.posts().into_iter().filter(|e| e["path"] == "/v1/refunds").collect();
-    assert_eq!(refunds.len(), 2);
-    assert_eq!((refunds[1]["replayed"].as_bool(), &refunds[0]["id"]), (Some(true), &refunds[1]["id"]));
     assert_eq!((p.sim.refunds().len(), p.sim.net("cus_ACME")), (1, 0));
 }
 
-/// **Recusa do provedor.** `402` (cartão recusado) e `429` são "não aplicada": o programa aborta
-/// com a falha, nenhum dinheiro sai, e nada fica pendente. No `402` o provedor guarda um objeto
-/// sem cobrança (lacuna L6), que o agente não reaproveita.
+/// **Um resultado de negócio conhecido não vira falha de transporte.** Na PRIMEIRA tentativa nada
+/// foi enviado antes: o cartão recusado (`402`), o limite de taxa (`429`) e a credencial recusada
+/// (`401`) dizem que a operação não aconteceu. O programa aborta com a falha (`R0600`), a
+/// obrigação é fechada como falha pela resposta, e nada é transferido nem reenviado.
 #[test]
-fn a_recusa_do_provedor_e_nao_aplicada() {
-    let p = play(scenario("cartao-recusado-402"));
-    let s = p.last();
-    assert_eq!(s.code, Some(1), "{}", s.out);
-    assert!(s.out.contains("HTTP 402") && s.out.contains("card_declined"), "{}", s.out);
-    assert_eq!((p.sim.charged("cus_RECUSA"), p.sim.net("cus_RECUSA")), (0, 0));
-    assert_eq!(p.sim.intents()[0]["status"], "requires_payment_method");
-    assert!(p.handed().is_empty() && p.dangling().is_empty(), "{:?}", p.wal());
+fn a_recusa_na_primeira_tentativa_e_nao_aplicada() {
+    for (name, account, status) in [
+        ("cartao-recusado-402", "cus_RECUSA", 402),
+        ("limite-de-taxa-429", "cus_ACME", 429),
+        ("credencial-recusada-401", "cus_ACME", 401),
+    ] {
+        let p = play(scenario(name));
+        let s = p.last();
+        assert_eq!((s.code, s.result().as_deref()), (Some(1), Some("abortado R0600")), "{name}: {}", s.out);
+        assert!(s.out.contains(&format!("HTTP {status}")) && !s.out.contains("TimeoutUnknown"), "{name}: {}", s.out);
+        assert_eq!(p.sim.posts().len(), 1, "{name}: houve reenvio");
+        assert_eq!((p.sim.charged(account), p.sim.net(account)), (0, 0), "{name}");
+        let close = p.wal().into_iter().find(|e| e["kind"] == "close").unwrap();
+        assert_eq!(
+            (close["detail"]["status"].as_str(), close["detail"]["evidence"].as_str()),
+            (Some("failed"), Some("reply")),
+            "{name}"
+        );
+        assert!(p.handed().is_empty() && p.dangling().is_empty(), "{name}");
+    }
+}
 
-    let p = play(scenario("limite-de-taxa-429"));
+// ------------------------------------------------------------------ L2: a leitura pelo histórico
+
+/// **L2a corrigida: `409` com a chave em execução é resultado desconhecido.** A primeira
+/// requisição estoura o prazo do cliente ainda em execução no provedor; os três reenvios recebem
+/// `409`. Nenhum fecha a obrigação: ela é transferida, e o programa para. A primeira requisição
+/// termina e cobra; `recover --retry-escalated`, dentro da janela, reenvia com a mesma chave,
+/// recebe a resposta guardada com o identificador e fecha a obrigação como aplicada.
+///
+/// Na A1 este cenário fechava a obrigação como "não aplicada" com o cliente cobrado.
+#[test]
+fn corrigido_l2_409_e_resultado_desconhecido() {
+    let p = play(scenario("L2-409-chave-em-execucao"));
+    transferred(&p, "k1");
+    let run = &p.seen[0];
+    assert!(
+        run.out.contains("reenvio 3/3") && !run.out.contains("R0611") && !run.out.contains("fulfillable"),
+        "{}",
+        run.out
+    );
+    let seen = observed(&p, 0, "run");
+    assert_eq!(seen.len(), 3, "{seen:?}");
+    assert!(seen.iter().all(|o| o["status"] == 409 && o["stored"] == false && o["resend"] == true), "{seen:?}");
+    assert_eq!(p.seen[1].code, Some(0), "{}", p.seen[1].out);
+    assert!(p.handed().is_empty(), "{:?}", p.wal());
+    let closes: Vec<Json> = p.wal().into_iter().filter(|e| e["kind"] == "close").collect();
+    assert_eq!(closes.len(), 1);
+    assert_eq!(
+        (closes[0]["detail"]["status"].as_str(), closes[0]["detail"]["evidence"].as_str()),
+        (Some("done"), Some("recovery:resend"))
+    );
+    assert_eq!((p.sim.intents().len(), p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (1, 1, 12000));
+    assert!(p.sim.posts().iter().all(|e| e["key"] == p.sim.posts()[0]["key"]));
+    assert_eq!(conclusion(&p).0, Some(0));
+}
+
+/// `409` na primeira tentativa também é desconhecido: quem responde "a chave está em execução" já
+/// viu a chave. O reenvio executa, e há uma cobrança.
+#[test]
+fn o_409_na_primeira_tentativa_e_resultado_desconhecido() {
+    let p = play(scenario("L2-409-na-primeira-tentativa"));
     let s = p.last();
-    assert_eq!(s.code, Some(1), "{}", s.out);
-    assert!(s.out.contains("HTTP 429"), "{}", s.out);
-    assert_eq!((p.sim.posts().len(), p.sim.intents().len()), (1, 0));
+    assert_eq!((s.code, s.result().as_deref()), (Some(0), Some("cobrado")), "{}", s.out);
+    assert!(s.out.contains("TimeoutUnknown"), "{}", s.out);
+    assert_eq!((p.sim.posts().len(), p.sim.intents().len()), (2, 1));
+}
+
+/// **L2b corrigida: `429` no reenvio é resultado desconhecido.** O provedor executou e a resposta
+/// se perdeu; o primeiro reenvio é barrado pelo limite de taxa; o segundo recebe a resposta
+/// guardada. Uma cobrança, registrada como aplicada.
+///
+/// Na A1 o `429` fechava a obrigação como "não aplicada" com o cliente cobrado.
+#[test]
+fn corrigido_l2_429_no_reenvio_e_resultado_desconhecido() {
+    let p = play(scenario("L2-429-no-reenvio"));
+    let s = p.last();
+    assert_eq!((s.code, s.result().as_deref()), (Some(0), Some("cobrado")), "{}", s.out);
+    let posts = p.sim.posts();
+    assert_eq!(posts.iter().map(|e| e["status"].as_u64()).collect::<Vec<_>>(), vec![None, Some(429), Some(200)]);
+    assert_eq!(posts[2]["replayed"], true);
+    assert!(posts.iter().all(|e| e["key"] == posts[0]["key"]));
+    assert_eq!(posts[2]["params"], charge_params());
+    let close = p.wal().into_iter().find(|e| e["kind"] == "close").unwrap();
+    assert_eq!(
+        (close["detail"]["status"].as_str(), close["detail"]["evidence"].as_str()),
+        (Some("done"), Some("reconcile"))
+    );
+    assert_eq!((p.sim.intents().len(), p.sim.net("cus_ACME")), (1, 12000));
+}
+
+/// **`401` e `403` depois de uma tentativa de resultado desconhecido não fecham a obrigação.** O
+/// provedor executou e a resposta se perdeu; os reenvios são recusados pela credencial. A
+/// obrigação é transferida. Com a credencial de volta, `recover --retry-escalated` a fecha pela
+/// resposta guardada; sem ela, a obrigação continua escalada (`recover` devolve 3). Em nenhum dos
+/// dois casos o WAL diz "não aplicada".
+#[test]
+fn recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao() {
+    let p = play(scenario("L2-401-no-reenvio"));
+    transferred(&p, "k1");
+    assert!(observed(&p, 0, "run").iter().all(|o| o["status"] == 401 && o["stored"] == false));
+    assert_eq!(p.seen[1].code, Some(0), "{}", p.seen[1].out);
+    assert!(p.handed().is_empty(), "{:?}", p.wal());
+    assert!(!p.wal().iter().any(|e| e["detail"]["status"] == "failed"), "{:?}", p.wal());
+    assert_eq!((p.sim.intents().len(), p.sim.net("cus_ACME")), (1, 12000));
+
+    let p = play(scenario("L2-403-no-reenvio"));
+    transferred(&p, "k1");
+    assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
+    assert!(!p.wal().iter().any(|e| e["kind"] == "close"), "{:?}", p.wal());
+    assert_eq!(p.handed(), vec!["k1".to_string()]);
+    assert_eq!(p.sim.net("cus_ACME"), 12000);
+    assert_eq!(conclusion(&p).0, Some(3));
+}
+
+/// **A resposta guardada é lida pelo conteúdo.** A conexão cai antes de o provedor ler; o primeiro
+/// reenvio é, para o provedor, a primeira execução, e o cartão é recusado (`402`). Essa recusa
+/// ainda não é evidência sobre a operação original: é desconhecida. O segundo reenvio recebe a
+/// MESMA recusa, agora marcada como guardada, e `402` está entre os códigos que o contrato declara
+/// como prova de não execução: a operação não foi aplicada. Nada é transferido.
+#[test]
+fn a_recusa_guardada_prova_a_nao_execucao() {
+    let p = play(scenario("L2-402-novo-no-reenvio"));
+    let s = p.last();
+    assert_eq!((s.code, s.result().as_deref()), (Some(1), Some("abortado R0611")), "{}", s.out);
+    let posts = p.sim.posts();
+    assert_eq!(
+        posts.iter().map(|e| (e["status"].as_u64(), e["replayed"].as_bool())).collect::<Vec<_>>(),
+        vec![(None, Some(false)), (Some(402), Some(false)), (Some(402), Some(true))]
+    );
+    let journal = p.journal(0, "run");
+    let rec: Vec<&str> =
+        journal.iter().filter(|e| e["kind"] == "reconcile").map(|e| e["detail"]["status"].as_str().unwrap()).collect();
+    assert_eq!(rec, vec!["unknown", "not_applied"]);
+    assert_eq!((p.sim.charged("cus_RECUSA"), p.sim.net("cus_RECUSA")), (0, 0));
     assert!(p.handed().is_empty() && p.dangling().is_empty());
 }
 
 // ------------------------------------------------------------------ 500 guardado: transferência
 
-/// **Um `500` guardado é indeterminado para sempre.** O provedor guarda o `500` sob a chave e o
-/// devolve em todo reenvio, tenha ou não havido efeito. O agente não tem como distinguir os dois
-/// casos, e não tenta: esgota o combustível, transfere a obrigação e para.
-///
-/// * a obrigação fica no WAL (`escalate`), nunca fechada como aplicada nem como não aplicada;
-/// * o programa não segue adiante: nada de estoque, nada de estorno às cegas;
-/// * `athc recover` devolve 3 e diz que exige intervenção; `--retry-escalated`, dentro da janela,
-///   recebe o mesmo `500` e mantém a obrigação escalada;
-/// * com efeito, o dinheiro saiu; sem efeito, não. Para o agente, o registro é o mesmo.
+/// Um `500` guardado é indeterminado para sempre: com e sem efeito, a obrigação é transferida, o
+/// programa para, e o registro do agente é o mesmo nos dois casos.
 #[test]
 fn quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas() {
     for (name, money) in [("500-guardado-com-efeito", 12000), ("500-guardado-sem-efeito", 0)] {
         let p = play(scenario(name));
-        let run = &p.seen[0];
-        assert_eq!((run.code, run.result().as_deref()), (Some(0), Some(TRANSFERRED)), "{name}: {}", run.out);
-        assert!(run.out.contains("reenvio 3/3") && run.out.contains("obrigação escalada"), "{name}: {}", run.out);
-        assert!(!run.out.contains("fulfillable"), "{name}: o programa seguiu adiante");
-        // 1 envio, 3 reenvios do tratador e os do `--retry-escalated`: todos com a mesma chave, e
-        // os reenvios são repetições do `500` guardado
+        transferred(&p, "k1");
+        assert_eq!(p.handed(), vec!["k1".to_string()], "{name}");
         let posts = p.sim.posts();
-        assert!(posts.len() > 4, "{name}: o `--retry-escalated` não reenviou: {posts:?}");
-        assert!(posts.iter().all(|e| e["key"] == posts[0]["key"] && e["status"] == 500), "{name}: {posts:?}");
-        assert!(posts[1..].iter().all(|e| e["replayed"] == true), "{name}");
+        assert!(
+            posts.len() > 4 && posts.iter().all(|e| e["key"] == posts[0]["key"] && e["status"] == 500),
+            "{name}: {posts:?}"
+        );
+        assert!(observed(&p, 0, "run").iter().all(|o| o["status"] == 500), "{name}");
         assert_eq!(p.sim.net("cus_ACME"), money, "{name}");
-        // a obrigação: transferida, registrada, não descartada
-        assert_eq!(p.handed(), vec!["k1".to_string()], "{name}: {:?}", p.wal());
-        assert!(!p.wal().iter().any(|e| e["kind"] == "close"), "{name}: a obrigação foi fechada sem prova");
+        assert!(!p.wal().iter().any(|e| e["kind"] == "close") && p.sim.refunds().is_empty(), "{name}");
         for rec in &p.seen[1..] {
             assert_eq!(rec.code, Some(3), "{name} {}: {}", rec.step, rec.out);
-            assert!(rec.out.contains("exige intervenção") && rec.out.contains("k1"), "{name}: {}", rec.out);
         }
-        assert!(p.sim.refunds().is_empty(), "{name}: estorno às cegas");
+        assert_eq!(conclusion(&p).0, Some(3), "{name}");
     }
-    // os dois casos são indistinguíveis no que o agente registrou
     let a = play_as(scenario("500-guardado-com-efeito"), "500-a").summary();
     let b = play_as(scenario("500-guardado-sem-efeito"), "500-b").summary();
     for field in ["passos", "wal", "obrigacoes_transferidas"] {
         assert_eq!(a[field], b[field], "{field}");
     }
-    assert_ne!(a["dinheiro_que_saiu_do_cliente"], b["dinheiro_que_saiu_do_cliente"]);
-}
-
-/// O mesmo no estorno: a cobrança está feita e fechada; o estorno, de desfecho indeterminado, é
-/// transferido. O programa não declara "estornado".
-#[test]
-fn o_estorno_indeterminado_e_transferido_e_nao_declarado() {
     let p = play(scenario("500-guardado-no-estorno"));
-    let run = &p.seen[0];
-    assert_eq!((run.code, run.result().as_deref()), (Some(0), Some(TRANSFERRED)), "{}", run.out);
-    assert!(!p.all_out().contains("◀ resultado: \"estornado\""));
+    transferred(&p, "k2");
     assert_eq!(p.handed(), vec!["k2".to_string()]);
-    let closes: Vec<Json> = p.wal().into_iter().filter(|e| e["kind"] == "close").collect();
-    assert_eq!(closes.len(), 1);
-    assert_eq!(
-        (closes[0]["detail"]["key"].as_str(), closes[0]["detail"]["status"].as_str()),
-        (Some("k1"), Some("done"))
-    );
-    assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
-}
-
-/// **A obrigação transferida pode ser retomada com segurança dentro da janela.** O provedor
-/// executou a cobrança e ficou inalcançável durante toda a reconciliação; a obrigação é
-/// transferida. Com o provedor de volta, `recover --retry-escalated` reenvia com a mesma chave e
-/// recebe a resposta guardada, com o identificador: uma cobrança, agora fechada com evidência.
-#[test]
-fn a_obrigacao_transferida_e_fechada_pelo_reenvio_dentro_da_janela() {
+    assert!(!p.all_out().contains("◀ resultado: \"estornado\""));
     let p = play(scenario("provedor-fora-do-ar-na-reconciliacao"));
-    assert_eq!(p.seen[0].result().as_deref(), Some(TRANSFERRED), "{}", p.seen[0].out);
+    assert_eq!(p.seen[0].result().as_deref(), Some(TRANSFERRED));
     assert_eq!(p.seen[1].code, Some(0), "{}", p.seen[1].out);
-    assert!(p.handed().is_empty() && p.dangling().is_empty(), "{:?}", p.wal());
-    let posts = p.sim.posts();
-    assert_eq!(posts.last().unwrap()["replayed"], true);
-    assert_eq!(posts.last().unwrap()["id"], "pi_sim_000001");
-    assert_eq!((p.sim.intents().len(), p.sim.net("cus_ACME")), (1, 12000));
+    assert!(p.handed().is_empty());
 }
 
 // ------------------------------------------------------------------ queda e retomada
 
-/// O estado do provedor que o programa produz sem queda, no cenário do estorno.
-fn reference() -> Json {
-    let s = play_as(scenario("estornado"), "referencia").summary();
+fn reference(tag: &str) -> Json {
+    let s = play_as(scenario("estornado"), tag).summary();
     json!({ "cobrancas": s["cobrancas"], "estornos": s["estornos"], "saldo": s["dinheiro_que_saiu_do_cliente"] })
 }
 
-/// **Queda e retomada dentro da janela, em todos os pontos.** O processo morre por `SIGKILL` em
-/// cada ponto das duas operações com chave (a cobrança e o estorno); `athc resume`, noutro
-/// processo, fecha a obrigação em aberto pelo reenvio com a mesma identidade, recupera o
-/// identificador da cobrança e termina o programa. O estado do provedor é o da execução sem
-/// queda: uma cobrança, um estorno, saldo zero.
+/// Queda e retomada dentro da janela, em todos os pontos das duas operações: o estado do provedor
+/// é o da execução sem queda.
 #[cfg(unix)]
 #[test]
 fn queda_e_retomada_em_todos_os_pontos() {
@@ -979,7 +889,7 @@ fn queda_e_retomada_em_todos_os_pontos() {
         [Step::Run(Some("confirmed:2")), Step::Resume(None)],
         [Step::Run(Some("closed:2")), Step::Resume(None)],
     ];
-    let want = reference();
+    let want = reference("ref-quedas");
     let mut replays = 0;
     for (i, steps) in STEPS.iter().enumerate() {
         let sc: &'static Scenario = Box::leak(Box::new(Scenario {
@@ -996,12 +906,9 @@ fn queda_e_retomada_em_todos_os_pontos() {
         let r = &p.seen[1];
         assert_eq!((r.code, r.result().as_deref()), (Some(0), Some("estornado")), "{tag}: {}", r.out);
         let s = p.summary();
-        assert_eq!(s["cobrancas"], want["cobrancas"], "{tag}");
-        assert_eq!(s["estornos"], want["estornos"], "{tag}");
+        assert_eq!((&s["cobrancas"], &s["estornos"]), (&want["cobrancas"], &want["estornos"]), "{tag}");
         assert_eq!(s["dinheiro_que_saiu_do_cliente"], want["saldo"], "{tag}");
         assert!(p.handed().is_empty() && p.dangling().is_empty(), "{tag}: {:?}", p.wal());
-        // toda identidade que o provedor viu é derivada do segredo do WAL, e a mesma antes e
-        // depois da queda
         for e in p.sim.posts() {
             let n = p.name_of(e["key"].as_str().unwrap());
             assert!(n == "op:k1" || n == "op:k2", "{tag}: identidade estranha {n}");
@@ -1009,52 +916,199 @@ fn queda_e_retomada_em_todos_os_pontos() {
         replays += p.sim.posts().iter().filter(|e| e["replayed"] == true).count();
     }
     assert!(replays >= 2, "o reenvio depois da queda não foi exercitado");
-}
-
-/// Duas quedas: depois de enviar a cobrança e, na retomada, depois de enviar o estorno. A terceira
-/// vida do processo termina o programa, com uma cobrança e um estorno.
-#[cfg(unix)]
-#[test]
-fn duas_quedas_e_o_mesmo_desfecho() {
     let p = play(scenario("duas-quedas"));
     assert!(p.seen[0].killed && p.seen[1].killed, "{}", p.all_out());
     assert_eq!(p.seen[2].result().as_deref(), Some("estornado"), "{}", p.seen[2].out);
-    let want = reference();
-    let s = p.summary();
-    assert_eq!((&s["cobrancas"], &s["estornos"]), (&want["cobrancas"], &want["estornos"]));
 }
 
-/// **A compensação explícita não é a compensação de uma saga.** A execução morre depois de a
-/// cobrança ser fechada e antes do estorno. `athc recover` não tem o que fazer: não há saga a
-/// compensar e nenhuma intenção em aberto. Ele sai com 0, e a cobrança fica, sem estorno, com o
-/// pedido sem estoque. Só a retomada do programa (`athc resume`) chega ao estorno.
-///
-/// É uma limitação declarada da A1 (lacuna L4): quem opera precisa retomar o programa, não só
-/// recuperar o WAL.
+/// A compensação explícita não é a de uma saga: `athc recover` não chega ao estorno; só a retomada
+/// do programa. E o utilitário de estado diz "concluída" para o WAL: não há obrigação registrada.
+/// É a limitação declarada (L4).
 #[cfg(unix)]
 #[test]
 fn recover_nao_estorna_so_a_retomada_do_programa() {
     let p = play(scenario("queda-entre-a-cobranca-e-o-estorno-so-recover"));
     assert!(p.seen[0].killed);
     assert_eq!(p.seen[1].code, Some(0), "{}", p.seen[1].out);
-    assert!(p.seen[1].out.contains("nada pendente"), "{}", p.seen[1].out);
     assert_eq!((p.sim.refunds().len(), p.sim.net("cus_ACME")), (0, 12000));
-    // a retomada do programa, depois, estorna
-    let mut again = Played { sc: p.sc, sim: p.sim.clone(), dir: p.dir.clone(), seen: Vec::new() };
-    let o = athc(&again, "resume").output().unwrap();
-    let journal = Some(again.dir.join("r.resume0.jsonl"));
-    again.seen.push(Seen { step: "resume".into(), code: o.status.code(), killed: killed(&o), out: text(&o), journal });
-    assert_eq!(again.last().result().as_deref(), Some("estornado"), "{}", again.last().out);
-    assert_eq!((again.sim.refunds().len(), again.sim.net("cus_ACME")), (1, 0));
 }
 
-// ------------------------------------------------------------------ segredos
+// ------------------------------------------------------------------ L3: a janela
 
-/// O segredo do provedor não aparece na saída, no journal, na fita nem no WAL; o segredo das
-/// identidades só existe no WAL.
+/// **Dentro do limite, a retomada reenvia.** 22 h depois (relógio do provedor e do executor), a
+/// retomada reenvia com a mesma chave, recebe a resposta guardada e termina o programa.
+#[cfg(unix)]
+#[test]
+fn a_retomada_dentro_do_limite_reenvia() {
+    let p = play(scenario("L3-retomada-22h-depois"));
+    assert!(p.seen[0].killed);
+    assert_eq!(p.seen[1].result().as_deref(), Some("estornado"), "{}", p.seen[1].out);
+    let charges: Vec<Json> = p.sim.posts().into_iter().filter(|e| e["path"] == "/v1/payment_intents").collect();
+    assert_eq!((charges.len(), charges[1]["replayed"].as_bool()), (2, Some(true)));
+    assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (1, 1, 0));
+}
+
+/// O que todo cenário de janela bloqueada tem de mostrar: depois da queda, NENHUMA requisição de
+/// escrita sai; a obrigação fica escalada com o motivo da janela; o programa termina transferindo
+/// e não segue adiante; `estado.py` diz "não concluída".
+fn blocked(name: &str, sent_before: usize, key: &str) -> Played {
+    let p = play(scenario(name));
+    assert!(p.seen[0].killed || p.seen[0].code == Some(0), "{name}: {}", p.seen[0].out);
+    assert_eq!(p.sim.posts().len(), sent_before, "{name}: saiu requisição depois do bloqueio: {:?}", p.sim.posts());
+    assert_eq!(p.handed(), vec![key.to_string()], "{name}: {:?}", p.wal());
+    assert!(p.dangling().is_empty(), "{name}");
+    let wal = p.wal();
+    let why: Vec<&str> =
+        wal.iter().filter(|e| e["kind"] == "escalate").filter_map(|e| e["detail"]["reason"].as_str()).collect();
+    assert!(why.iter().any(|r| r.starts_with("window: ")), "{name}: {why:?}");
+    assert!(p.all_out().contains("reenvio bloqueado pela janela de idempotência"), "{name}: {}", p.all_out());
+    assert!(!wal.iter().any(|e| e["kind"] == "close" && e["detail"]["key"] == key), "{name}: fechada");
+    let (code, doc) = conclusion(&p);
+    assert_eq!(code, Some(3), "{name}: {doc}");
+    assert_eq!(doc["transferidas"][0]["chave"], key, "{name}: {doc}");
+    p
+}
+
+/// **L3a corrigida: a retomada fora da janela não reenvia.** A execução morre depois de enviar a
+/// cobrança (que o provedor executou). 25 h depois, a retomada não envia nada: a obrigação é
+/// escalada com o motivo, e a re-execução do programa encontra a mesma guarda no tratador,
+/// transfere e para. Uma cobrança, e ela está registrada como obrigação de um humano.
+/// `recover --retry-escalated`, depois, também não envia.
+///
+/// Na A1 a retomada cobrava de novo, estornava a segunda cobrança e declarava "estornado".
+#[cfg(unix)]
+#[test]
+fn corrigido_l3_a_retomada_fora_da_janela_nao_reenvia() {
+    let p = blocked("L3-retomada-25h-depois", 1, "k1");
+    assert_eq!(p.seen[1].result().as_deref(), Some(TRANSFERRED), "{}", p.seen[1].out);
+    assert!(!p.seen[1].out.contains("fulfillable") && !p.seen[1].out.contains("refund"), "{}", p.seen[1].out);
+    assert_eq!(p.seen[2].code, Some(3), "{}", p.seen[2].out);
+    assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (1, 0, 12000));
+    let j = p.journal(1, "resume");
+    let b = j.iter().find(|e| e["kind"] == "window_blocked").expect("journal sem `window_blocked`");
+    assert_eq!((b["detail"]["key"].as_str(), b["detail"]["tool"].as_str()), (Some("k1"), Some("charge")));
+    assert!(j.iter().any(|e| e["kind"] == "reconcile_exhausted" && e["detail"]["blocked"] == "window"));
+}
+
+/// O limite é operacional, não o da retenção: 23 h 30 depois, com a chave ainda guardada no
+/// provedor, o reenvio já não sai (margem de uma hora).
+#[cfg(unix)]
+#[test]
+fn o_limite_de_reenvio_e_23_horas() {
+    let p = blocked("L3-retomada-23h30-depois", 1, "k1");
+    assert_eq!(p.sim.net("cus_ACME"), 12000);
+    assert_eq!(ath_syntax::ast::resend_limit(86_400), 82_800);
+    assert_eq!(ath_syntax::ast::resend_limit(3_600), 0);
+    assert_eq!(ath_syntax::ast::resend_limit(30 * 86_400), 30 * 86_400 - 30 * 3_600);
+}
+
+/// **L3b corrigida: `recover --retry-escalated` fora da janela não reenvia.** A obrigação
+/// transferida por um `500` guardado continua escalada 25 h depois; nada sai; uma cobrança.
+///
+/// Na A1 o operador produzia a segunda cobrança, e o WAL a registrava como a única.
+#[test]
+fn corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia() {
+    let p = blocked("L3-retry-escalated-25h-depois", 4, "k1");
+    assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
+    assert_eq!((p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (1, 12000));
+}
+
+/// A terceira via: `athc recover` sem `--retry-escalated`, com uma intenção em aberto (a execução
+/// morreu depois de enviar o estorno), 25 h depois. Nada sai; o estorno fica escalado.
+#[cfg(unix)]
+#[test]
+fn recover_fora_da_janela_nao_reenvia() {
+    let p = blocked("L3-recover-25h-depois", 2, "k2");
+    assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
+    assert_eq!((p.sim.refunds().len(), p.sim.net("cus_ACME")), (1, 0));
+}
+
+/// **Relógio inconsistente bloqueia.** O relógio do executor andou duas horas para trás (é
+/// anterior ao instante gravado no WAL), ou está 30 h adiantado em relação ao provedor: nos dois
+/// casos a guarda não tem como afirmar a janela, e nada sai.
+#[cfg(unix)]
+#[test]
+fn relogio_inconsistente_bloqueia_o_reenvio() {
+    let p = blocked("L3-relogio-para-tras", 1, "k1");
+    assert!(p.all_out().contains("é anterior a um instante já registrado"), "{}", p.all_out());
+    blocked("L3-relogio-do-executor-adiantado", 1, "k1");
+}
+
+/// **Risco residual, declarado: a guarda confia no relógio do executor.** O provedor está 25 h
+/// adiante e o relógio do executor não andou (parado, ou atrasado mais que a margem de uma hora).
+/// A guarda calcula poucos segundos, deixa o reenvio sair, e o provedor, que já esqueceu a chave,
+/// executa de novo. É o contraexemplo L3a da A1, agora só alcançável com o relógio local errado
+/// em mais de uma hora. A hipótese operacional é essa, e este teste a mantém visível.
+#[cfg(unix)]
+#[test]
+fn risco_residual_relogio_do_executor_parado() {
+    let p = play(scenario("L3-relogio-do-executor-parado"));
+    assert_eq!(p.seen[1].result().as_deref(), Some("estornado"), "{}", p.seen[1].out);
+    assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (2, 1, 12000));
+}
+
+// ------------------------------------------------------------------ L7: o estado de negócio
+
+/// **L7 corrigida: `200` com a cobrança não concluída não é "cobrado".** O provedor responde `200`
+/// com `status: requires_action`. O estado esperado (`succeeded`) não foi observado: o resultado é
+/// desconhecido, o reenvio devolve a mesma resposta guardada, e a obrigação é transferida. O
+/// programa não diz "cobrado", não consulta o estoque e não estorna. O journal traz o estado
+/// observado e o identificador, para quem recebe a obrigação.
+///
+/// Na A1 o programa dizia "cobrado" sem dinheiro movido.
+#[test]
+fn corrigido_l7_200_sem_cobranca_nao_e_cobrado() {
+    let p = play(scenario("L7-200-sem-cobranca"));
+    transferred(&p, "k1");
+    assert_eq!(p.handed(), vec!["k1".to_string()]);
+    assert!(
+        !p.all_out().contains("◀ resultado: \"cobrado\"") && !p.seen[0].out.contains("fulfillable"),
+        "{}",
+        p.seen[0].out
+    );
+    let seen = observed(&p, 0, "run");
+    assert_eq!(seen.len(), 4, "{seen:?}");
+    for o in &seen {
+        assert_eq!(
+            (o["status"].as_u64(), o["field"].as_str(), o["state"].as_str(), o["id"].as_str()),
+            (Some(200), Some("status"), Some("requires_action"), Some("pi_sim_000001")),
+            "{o}"
+        );
+    }
+    assert_eq!((seen[0]["stored"].as_bool(), seen[1]["stored"].as_bool()), (Some(false), Some(true)));
+    assert_eq!((p.sim.net("cus_3DS"), p.sim.refunds().len()), (0, 0));
+    assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
+    assert_eq!(conclusion(&p).0, Some(3));
+}
+
+/// **L7 corrigida: estorno pendente não é "estornado".** A cobrança está feita e fechada; o estorno
+/// nasce `pending`. O resultado é desconhecido, a obrigação do estorno é transferida, e o programa
+/// não declara "estornado". `recover --retry-escalated` recebe a mesma resposta guardada e mantém
+/// a obrigação escalada: não há, neste desenho, consulta segura do estado atual (risco residual).
+///
+/// Na A1 o programa dizia "estornado" com o estorno pendente.
+#[test]
+fn corrigido_l7_estorno_pendente_nao_e_estornado() {
+    let p = play(scenario("L7-estorno-pendente"));
+    transferred(&p, "k2");
+    assert_eq!(p.handed(), vec!["k2".to_string()]);
+    assert!(!p.all_out().contains("◀ resultado: \"estornado\""));
+    let seen = observed(&p, 0, "run");
+    assert!(seen.iter().all(|o| o["state"] == "pending" && o["id"] == "re_sim_000003"), "{seen:?}");
+    let closes: Vec<Json> = p.wal().into_iter().filter(|e| e["kind"] == "close").collect();
+    assert_eq!(closes.len(), 1);
+    assert_eq!(closes[0]["detail"]["key"], "k1");
+    assert_eq!(p.seen[1].code, Some(3), "{}", p.seen[1].out);
+    assert_eq!(p.sim.refunds()[0]["status"], "pending");
+}
+
+// ------------------------------------------------------------------ segredos e versão
+
+/// Os segredos não vazam, e o WAL com o instante do envio continua sendo o único lugar do segredo
+/// das identidades.
 #[test]
 fn os_segredos_nao_vazam() {
-    let p = play(scenario("resposta-do-estorno-perdida"));
+    let p = play_as(scenario("resposta-do-estorno-perdida"), "segredos");
     let ids = p.wal()[0]["detail"]["keyids"]["secret"].as_str().unwrap().to_string();
     assert!(!p.all_out().contains(TOKEN) && !p.all_out().contains(&ids));
     for e in std::fs::read_dir(&p.dir).unwrap().flatten() {
@@ -1064,151 +1118,98 @@ fn os_segredos_nao_vazam() {
             assert!(!body.contains(&ids), "{:?} traz o segredo das identidades", e.path());
         }
     }
-    assert!(!p.sim.log().iter().any(|e| e.to_string().contains(&ids)));
 }
 
-// ------------------------------------------------------------------ contraexemplos abertos
-
-/// **L1 (aberta): a ligação de hoje não fala o contrato da v1.** No modo estrito o provedor exige
-/// corpo em formulário e os campos `currency`, `confirm` e `payment_method`; o `bind` envia JSON e
-/// só os parâmetros da ferramenta. A requisição é recusada na validação: nada é executado.
+/// **Nenhuma versão da API está validada.** O programa não envia `Stripe-Version` (a configuração
+/// efetiva é da A4); os testes pressupõem a documentação, sem versão; o provedor local recusa
+/// qualquer requisição que fixe uma versão; e a evidência versionada diz, por extenso, que nada
+/// foi validado no sandbox. Passar aqui não valida versão alguma.
 #[test]
-fn contraexemplo_l1_o_bind_de_hoje_nao_fala_o_contrato_estrito() {
-    let p = play(scenario("contraexemplo-L1-contrato-v1-estrito"));
-    assert_eq!(p.last().code, Some(1), "{}", p.last().out);
-    assert!(p.last().out.contains("HTTP 400"), "{}", p.last().out);
-    assert_eq!(p.sim.posts()[0]["encoding"], "json");
-    assert!(p.sim.intents().is_empty());
-}
-
-/// **L2 (aberta): `409` é lido como "não aplicada".** A primeira requisição estoura o prazo do
-/// cliente ainda em execução no provedor; o reenvio recebe `409 idempotency_key_in_use`; o runtime
-/// conclui que a operação não foi aplicada, fecha a obrigação como falha e aborta. A primeira
-/// requisição termina depois e cobra.
-///
-/// **Este teste trava o comportamento ERRADO de hoje.** A A2 tem de classificar o `409` como
-/// resultado desconhecido; quando o fizer, este teste falha e deve ser reescrito para exigir a
-/// transferência (ou a reconciliação) em vez do fechamento como falha.
-#[test]
-fn contraexemplo_l2_409_e_lido_como_nao_aplicada() {
-    let p = play(scenario("contraexemplo-L2-409-lido-como-nao-aplicada"));
-    let s = &p.seen[0];
-    // o que o agente concluiu
-    assert_eq!((s.code, s.result().as_deref()), (Some(1), Some("abortado R0611")), "{}", s.out);
-    assert!(s.out.contains("HTTP 409") && s.out.contains("idempotency_key_in_use"), "{}", s.out);
-    let close = p.wal().into_iter().find(|e| e["kind"] == "close").unwrap();
-    assert_eq!(close["detail"]["status"], "failed");
-    assert!(p.handed().is_empty(), "o 409 já é transferido: reescreva este teste (A2)");
-    // o que aconteceu no provedor
-    assert_eq!((p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (1, 12000), "{:?}", p.sim.intents());
-}
-
-/// **L2 (aberta), o mesmo defeito por outro código:** o provedor executou a cobrança e a resposta
-/// se perdeu; o reenvio é barrado pelo limite de taxa (`429`), que só diz que ESTA requisição não
-/// foi processada. O runtime lê "não aplicada" e aborta; a cobrança está feita.
-///
-/// A regra que a A2 precisa não é só "`409` é desconhecido": **num reenvio, uma recusa que não é a
-/// resposta guardada da primeira requisição não diz nada sobre ela.**
-///
-/// **Este teste trava o comportamento ERRADO de hoje.**
-#[test]
-fn contraexemplo_l2_429_no_reenvio_e_lido_como_nao_aplicada() {
-    let p = play(scenario("contraexemplo-L2-429-no-reenvio"));
-    let s = &p.seen[0];
-    assert_eq!((s.code, s.result().as_deref()), (Some(1), Some("abortado R0611")), "{}", s.out);
-    assert!(s.out.contains("HTTP 429"), "{}", s.out);
-    assert!(p.handed().is_empty(), "o 429 no reenvio já é transferido: reescreva este teste (A2)");
-    assert_eq!((p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (1, 12000));
-}
-
-/// **L3 (aberta): a retomada fora da janela duplica.** A execução morre depois de enviar a
-/// cobrança (que o provedor executou). O WAL fica parado 25 h. A retomada reenvia com a mesma
-/// chave; o provedor já a removeu e executa de novo. O programa estorna a segunda cobrança e
-/// declara "estornado"; a primeira fica, sem estorno e sem registro: o cliente pagou.
-///
-/// **Este teste trava o comportamento ERRADO de hoje.** A guarda de janela da A2 (relógio local e
-/// instante do envio persistido) tem de bloquear o reenvio e transferir a obrigação.
-#[cfg(unix)]
-#[test]
-fn contraexemplo_l3_a_retomada_fora_da_janela_duplica() {
-    let p = play(scenario("contraexemplo-L3-retomada-fora-da-janela"));
-    assert!(p.seen[0].killed);
-    assert_eq!(p.seen[1].result().as_deref(), Some("estornado"), "{}", p.seen[1].out);
-    let charges: Vec<Json> = p.sim.posts().into_iter().filter(|e| e["path"] == "/v1/payment_intents").collect();
-    assert_eq!(charges.len(), 2);
-    assert_eq!(charges[0]["key"], charges[1]["key"]);
-    assert_eq!(charges[1]["replayed"], false, "o provedor ainda guardava a chave");
-    assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (2, 1, 12000));
-    assert!(p.handed().is_empty(), "a retomada tardia já é transferida: reescreva este teste (A2)");
-    // o WAL não tem o instante real do envio: a guarda não tem hoje com o que decidir
-    let intent = p.wal().into_iter().find(|e| e["kind"] == "intent").unwrap();
-    assert!(intent["t"].as_f64().unwrap() < 3600.0, "o WAL passou a ter relógio de parede? {intent}");
-}
-
-/// **L3 (aberta), pelo operador:** a obrigação transferida por um `500` guardado (com efeito) é
-/// reenviada por `recover --retry-escalated` 25 h depois. O provedor executa de novo, responde
-/// `200`, e o WAL fecha a obrigação como aplicada: duas cobranças, uma registrada.
-#[test]
-fn contraexemplo_l3_retry_escalated_fora_da_janela_duplica() {
-    let p = play(scenario("contraexemplo-L3-retry-escalated-fora-da-janela"));
-    assert_eq!(p.seen[0].result().as_deref(), Some(TRANSFERRED));
-    assert_eq!(p.seen[1].code, Some(0), "{}", p.seen[1].out);
-    assert_eq!((p.sim.charged("cus_ACME"), p.sim.net("cus_ACME")), (2, 24000));
-    assert!(p.handed().is_empty(), "o reenvio tardio já é bloqueado: reescreva este teste (A2)");
-}
-
-/// **L7 (aberta): `200` não é "cobrado".** O provedor responde `200` com
-/// `status: requires_action` (nenhum dinheiro saiu), ou cria o estorno com `status: pending`. O
-/// `bind` de hoje lê o `id` e não confere o estado: o programa diz "cobrado" (ou "estornado").
-///
-/// **Este teste trava o comportamento ERRADO de hoje.** A A2 tem de conferir o campo de estado.
-#[test]
-fn contraexemplo_l7_o_estado_da_resposta_nao_e_conferido() {
-    let p = play(scenario("contraexemplo-L7-200-sem-cobranca"));
-    assert_eq!(p.last().result().as_deref(), Some("cobrado"), "{}", p.last().out);
-    assert_eq!(p.sim.intents()[0]["status"], "requires_action");
-    assert_eq!(p.sim.net("cus_3DS"), 0);
-
-    let p = play(scenario("contraexemplo-L7-estorno-pendente"));
-    assert_eq!(p.last().result().as_deref(), Some("estornado"), "{}", p.last().out);
-    assert_eq!(p.sim.refunds()[0]["status"], "pending");
+fn nenhuma_versao_da_api_esta_validada() {
+    assert_eq!(
+        stripe_sim::ASSUMED.1,
+        None,
+        "os testes passaram a pressupor uma versão: valide-a no sandbox (A4) antes"
+    );
+    let src = std::fs::read_to_string(program()).unwrap();
+    let code: String = src.lines().filter(|l| !l.trim_start().starts_with("--")).collect::<Vec<_>>().join("\n");
+    assert!(!code.contains("Stripe-Version"), "o programa fixa uma versão que nenhum teste validou");
+    let seed: Json = serde_json::from_str(&std::fs::read_to_string(fx("seed.json")).unwrap()).unwrap();
+    let sim = stripe_sim::Sim::start(TOKEN, &seed);
+    sim.strict(true);
+    let auth = format!("Bearer {TOKEN}");
+    let r = stripe_sim::send(
+        &sim.addr,
+        "POST",
+        "/v1/payment_intents",
+        &[
+            ("Authorization", auth.as_str()),
+            ("Content-Type", "application/x-www-form-urlencoded"),
+            ("Stripe-Version", "2026-01-01"),
+            ("Idempotency-Key", "k"),
+        ],
+        "amount=12000&currency=brl&customer=cus_ACME&confirm=true&payment_method=pm_card_visa",
+    )
+    .unwrap();
+    assert_eq!((r.status, r.body["error"]["code"].as_str()), (400, Some("version_not_validated")));
+    assert!(sim.intents().is_empty());
+    let kept: Json = serde_json::from_str(
+        &std::fs::read_to_string(root().join("examples/agent01/evidence/a2-cenarios.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(kept["contrato"]["stripe_version"], Json::Null);
+    assert_eq!(kept["contrato"]["validado_no_sandbox"], false);
 }
 
 // ------------------------------------------------------------------ a evidência
 
-/// **O resumo de todos os cenários**, para o confronto com o sandbox real (A4). É determinístico:
-/// sem segredo, sem porta, sem tempo real. O arquivo versionado tem de ser o que os cenários
-/// produzem; `AGENT01_EVIDENCE=write` o regrava.
+/// O resumo de todos os cenários da A2, para o confronto com o sandbox real (A4). Determinístico.
+/// `AGENT01_EVIDENCE=write` o regrava. A evidência da A1 (`a1-cenarios.json`) não é tocada: ela é
+/// conferida, sem alteração, por `agent01_legado.rs`.
 #[cfg(unix)]
 #[test]
 fn evidencia_dos_cenarios() {
-    let all: Vec<Json> = SCENARIOS.iter().map(|sc| play_as(sc, &format!("ev-{}", sc.name)).summary()).collect();
+    let all: Vec<Json> = SCENARIOS
+        .iter()
+        .map(|sc| {
+            let p = play_as(sc, &format!("ev-{}", sc.name));
+            let mut s = p.summary();
+            let (code, doc) = conclusion(&p);
+            s["estado_py"] = json!({ "saida": code, "concluida": doc["concluida"] });
+            let seen: Vec<Json> = (0..p.seen.len())
+                .flat_map(|i| [(i, "run"), (i, "resume")])
+                .flat_map(|(i, sub)| observed(&p, i, sub))
+                .collect();
+            s["observado_nas_respostas_desconhecidas"] = json!(seen);
+            s
+        })
+        .collect();
     let doc = json!({
-        "_": "Λgent-01, A1: resumo dos cenários offline (provedor local, modelo roteirizado). Gerado por `cargo test -p athc --test agent01 evidencia_dos_cenarios` com AGENT01_EVIDENCE=write. Não é observação da Stripe.",
+        "_": "Λgent-01, A2: resumo dos cenários offline (provedor local em modo estrito, modelo roteirizado, contrato declarado no bind). Gerado por `cargo test -p athc --test agent01 evidencia_dos_cenarios` com AGENT01_EVIDENCE=write. Não é observação da Stripe.",
         "programa": "examples/agent01/cobranca.ath",
+        "contrato": { "fonte": stripe_sim::ASSUMED.0, "stripe_version": stripe_sim::ASSUMED.1, "validado_no_sandbox": false },
         "cenarios": all,
     });
-    let path = root().join("examples/agent01/evidence/a1-cenarios.json");
+    let path = root().join("examples/agent01/evidence/a2-cenarios.json");
     let fresh = serde_json::to_string_pretty(&doc).unwrap() + "\n";
     if std::env::var("AGENT01_EVIDENCE").is_ok_and(|v| v == "write") {
-        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, &fresh).unwrap();
     }
     let kept =
-        std::fs::read_to_string(&path).expect("examples/agent01/evidence/a1-cenarios.json (AGENT01_EVIDENCE=write)");
+        std::fs::read_to_string(&path).expect("examples/agent01/evidence/a2-cenarios.json (AGENT01_EVIDENCE=write)");
     assert!(
         kept == fresh,
         "a evidência versionada não é a que os cenários produzem; regrave com AGENT01_EVIDENCE=write"
     );
-    // todo cenário cujo estado é "resolvido" ou "nada executado" termina sem nada em aberto
     for s in doc["cenarios"].as_array().unwrap() {
         let state = s["estado"].as_str().unwrap();
-        if state == RESOLVED || state == NOTHING {
-            assert_eq!(s["obrigacoes_transferidas"], json!([]), "{}", s["cenario"]);
-            assert_eq!(s["intencoes_sem_desfecho"], json!([]), "{}", s["cenario"]);
+        let done = s["estado_py"]["concluida"] == true;
+        // a classificação da tabela e a do utilitário que o workflow vai usar concordam
+        if state == RESOLVED || state == NOTHING || state == LATER || state.starts_with("resolvido") {
+            assert!(done, "{}: {s}", s["cenario"]);
         }
         if state == HANDED {
-            assert_ne!(s["obrigacoes_transferidas"], json!([]), "{}", s["cenario"]);
+            assert!(!done && s["obrigacoes_transferidas"] != json!([]), "{}", s["cenario"]);
         }
     }
 }

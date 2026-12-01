@@ -265,6 +265,79 @@ pub struct BindDecl {
     pub calls: Vec<(Ident, McpCall)>,
     /// `ferramenta.find = "nome_mcp(k: v, …) -> lista[].caminho"`
     pub call_finds: Vec<(Ident, McpCall)>,
+    /// `body = "form"` (Λgent-01, A2): o corpo das requisições de escrita é
+    /// `application/x-www-form-urlencoded`. Ausente (ou `"json"`): JSON, como sempre.
+    pub form: bool,
+    /// `ferramenta.send = "k=v&k2=v2"`: campos constantes acrescentados ao corpo da requisição
+    pub sends: Vec<(Ident, Vec<(String, String)>)>,
+    /// `ferramenta.expect = "campo=valor"`: o estado de negócio que significa que o efeito
+    /// aconteceu. Uma resposta de sucesso com outro valor no campo é resultado desconhecido.
+    pub expects: Vec<(Ident, (String, String))>,
+    /// `ferramenta.replay = "Cabeçalho -> 400 402"`: como o provedor marca a resposta guardada da
+    /// primeira requisição com a chave, e quais respostas guardadas provam que ela não executou
+    pub replays: Vec<(Ident, Replay)>,
+    /// `ferramenta.window = "segundos"`: por quanto tempo o provedor guarda a chave. Fora do
+    /// limite operacional (`Replay`/`resend_limit`), um reenvio não sai.
+    pub windows: Vec<(Ident, u64)>,
+}
+
+/// Λgent-01, A2: a evidência de repetição de um provedor que deduplica pela chave.
+///
+/// O cabeçalho só identifica a resposta guardada; ele não diz, sozinho, que houve ou não efeito.
+/// `refused` são os códigos que, **numa resposta guardada**, provam pelo contrato do provedor que
+/// a operação original não executou. Fora dessa lista, uma recusa guardada é resultado
+/// desconhecido.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Replay {
+    pub header: String,
+    pub refused: Vec<u16>,
+}
+
+impl Replay {
+    /// `"Cabeçalho"` ou `"Cabeçalho -> 400 402 404"` (códigos 4xx, sem repetição).
+    pub fn parse(s: &str) -> Option<Replay> {
+        let (header, list) = match s.split_once("->") {
+            Some((h, l)) => (h.trim(), l.trim()),
+            None => (s.trim(), ""),
+        };
+        if header.is_empty() || !header.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+            return None;
+        }
+        let mut refused = Vec::new();
+        for w in list.split_whitespace() {
+            let n: u16 = w.parse().ok()?;
+            if !(400..=499).contains(&n) || refused.contains(&n) {
+                return None;
+            }
+            refused.push(n);
+        }
+        if s.contains("->") && refused.is_empty() {
+            return None;
+        }
+        Some(Replay { header: header.to_string(), refused })
+    }
+}
+
+/// `"k=v&k2=v2"`: pares constantes de um corpo. Nomes com letras, dígitos, `_`, `[` e `]`; valores
+/// sem `&` nem `=`; nenhum nome repetido.
+pub fn const_fields(s: &str) -> Option<Vec<(String, String)>> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for kv in s.split('&') {
+        let (k, v) = kv.split_once('=')?;
+        let ok = !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '[' | ']'));
+        if !ok || v.is_empty() || v.contains('=') || out.iter().any(|(n, _)| n == k) {
+            return None;
+        }
+        out.push((k.to_string(), v.to_string()));
+    }
+    Some(out)
+}
+
+/// O limite operacional de reenvio para uma retenção de `window` segundos: a retenção menos uma
+/// margem de uma hora (ou de 1/24 dela, o que for maior). Para as 24 h documentadas, 23 h. Uma
+/// retenção de até uma hora não admite reenvio.
+pub fn resend_limit(window: u64) -> u64 {
+    window.saturating_sub((window / 24).max(3600))
 }
 
 /// v1.0-RC9: o valor de um argumento numa chamada MCP.
