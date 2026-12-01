@@ -799,6 +799,40 @@ impl<'m> Ctx<'m> {
             self.m.items.iter().filter_map(|i| if let Item::Bind(b) = i { Some(b) } else { None }).collect();
         let mut seen: Vec<&Ident> = Vec::new();
         for b in binds {
+            // Λgent-01, A2: uma opção nomeia uma ferramenta ligada por rota neste `bind`
+            let options = b
+                .sends
+                .iter()
+                .map(|(n, _)| (n, "send"))
+                .chain(b.expects.iter().map(|(n, _)| (n, "expect")))
+                .chain(b.replays.iter().map(|(n, _)| (n, "replay")))
+                .chain(b.windows.iter().map(|(n, _)| (n, "window")));
+            for (n, what) in options {
+                if !b.routes.iter().any(|(t, _)| t.name == n.name) {
+                    self.push(
+                        Diag::new(
+                            E0,
+                            "E0441",
+                            format!(
+                                "`{}.{what}`: `{}` não é ligada por uma rota HTTP em `bind {}`",
+                                n.name, n.name, b.name.name
+                            ),
+                            n.span,
+                            "opção de ligação sem ferramenta",
+                        )
+                        .help("declare a rota da ferramenta neste `bind`"),
+                    );
+                }
+            }
+            if b.form && b.mcp.is_some() {
+                self.push(Diag::new(
+                    E0,
+                    "E0441",
+                    format!("`body = \"form\"` em `bind {}`: um `bind` MCP não tem corpo HTTP", b.name.name),
+                    b.url_span,
+                    "opção de ligação sem lugar",
+                ));
+            }
             if let (BindUrl::Lit(u), Some(secret)) = (&b.url, &b.auth) {
                 if u.starts_with("http://") && !ath_syntax::ast::loopback_url(u) {
                     self.push(
@@ -909,6 +943,51 @@ impl<'m> Ctx<'m> {
                                 "consulta por chave sem marcador",
                             )
                             .help("a consulta acha a operação pelo marcador que `.key` põe no parâmetro"),
+                        );
+                    }
+                }
+                // Λgent-01, A2: o contrato de um provedor que deduplica pela chave. As quatro
+                // opções são de uma operação de escrita; as três últimas, de uma ferramenta com
+                // chave num provedor `idempotent`, sem o marcador `.key` (que é para o provedor
+                // que ignora `Idempotency-Key`).
+                let named = |n: &Ident| n.name == t.name;
+                let dedup = keyed && decl.provider == ProviderClass::Idempotent && marker.is_none();
+                let mut a2 = |what: &str, why: String, help: &str| {
+                    self.push(
+                        Diag::new(
+                            E0,
+                            "E0441",
+                            format!("`{}.{what}`: {why}", t.name),
+                            t.span,
+                            "opção de ligação sem lugar",
+                        )
+                        .help(help),
+                    );
+                };
+                if let Some((_, fields)) = b.sends.iter().find(|(n, _)| named(n)) {
+                    if route.method == "GET" {
+                        a2(
+                            "send",
+                            "campos constantes vão no corpo de uma escrita, e a rota é um `GET`".into(),
+                            "ligue a operação a `POST`, `PUT` ou `PATCH`",
+                        );
+                    }
+                    for (k, _) in fields {
+                        if decl.params.iter().any(|p| p.name.name == *k) {
+                            a2("send", format!("`{k}` é um parâmetro da ferramenta; uma constante não o substitui"), "o que o programa decide vem dos argumentos; `.send` só acrescenta o que o contrato do provedor fixa");
+                        }
+                    }
+                }
+                for (what, declared) in [
+                    ("expect", b.expects.iter().any(|(n, _)| named(n))),
+                    ("replay", b.replays.iter().any(|(n, _)| named(n))),
+                    ("window", b.windows.iter().any(|(n, _)| named(n))),
+                ] {
+                    if declared && !dedup {
+                        a2(
+                            what,
+                            "exige uma ferramenta com `own IdemKey`, `provider idempotent` e sem `.key`".into(),
+                            "estas opções descrevem a deduplicação pela chave no cabeçalho `Idempotency-Key`",
                         );
                     }
                 }

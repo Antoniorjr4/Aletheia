@@ -66,6 +66,10 @@ jobs:
           cargo build --release --bin athc
           python3 bench/fluxo/e3/mede.py --athc target/release/athc --out /tmp/e3.json
           python3 bench/fluxo/e2/confere_padrao.py /tmp/e3.json
+      # Λgent-01, A2: a sintaxe do `bind` ganhou opções; a raiz do Codex de todo programa de antes
+      # (calculada pelo athc de f088ce5) tem de ser a mesma com o athc de agora
+      - name: raízes do Codex dos programas existentes (bench/agent01/codex_raizes_a1.json)
+        run: python3 bench/agent01/confere_codex.py --athc target/release/athc
 
   agentdojo:
     # A ponte AgentDojo × Aletheia contra o pacote oficial, offline: modelo roteirizado e uma
