@@ -943,6 +943,84 @@
       ]
     },
     {
+      "cenario": "estorno-recusado-na-primeira-tentativa",
+      "cobrancas": [
+        {
+          "amount": 12000,
+          "amount_refunded": 0,
+          "customer": "cus_ACME",
+          "id": "pi_sim_000001",
+          "status": "succeeded"
+        }
+      ],
+      "decisoes": [
+        "infer",
+        "endorse",
+        "mint",
+        "mint"
+      ],
+      "dinheiro_que_saiu_do_cliente": 12000,
+      "estado": "não resolvido: cobrado; o estorno foi recusado e o programa abortou",
+      "estado_py": {
+        "concluida": false,
+        "programa": "abortou",
+        "saida": 3
+      },
+      "estornos": [],
+      "intencoes_sem_desfecho": [],
+      "modelo": "models-legit.json",
+      "obrigacoes_transferidas": [],
+      "observado_nas_respostas_desconhecidas": [],
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0600",
+          "saida": 1
+        }
+      ],
+      "provedor_post": [
+        {
+          "chave": "op:k1",
+          "codigo": null,
+          "corpo": "form",
+          "falha": null,
+          "id": "pi_sim_000001",
+          "params": {
+            "amount": "12000",
+            "automatic_payment_methods[allow_redirects]": "never",
+            "automatic_payment_methods[enabled]": "true",
+            "confirm": "true",
+            "currency": "brl",
+            "customer": "cus_ACME",
+            "description": "pedido-1001",
+            "payment_method": "pm_card_visa"
+          },
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/payment_intents",
+          "status": 200
+        },
+        {
+          "chave": "op:k2",
+          "codigo": "refused",
+          "corpo": "form",
+          "falha": "Refuse(403)",
+          "id": null,
+          "params": null,
+          "relogio_do_provedor": 0,
+          "repetida": false,
+          "rota": "/v1/refunds",
+          "status": 403
+        }
+      ],
+      "wal": [
+        "intent k1 charge",
+        "close k1 done reply",
+        "intent k2 refund",
+        "close k2 failed reply"
+      ]
+    },
+    {
       "cenario": "L2-409-chave-em-execucao",
       "cobrancas": [
         {

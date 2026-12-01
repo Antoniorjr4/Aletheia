@@ -2020,7 +2020,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
                 println!("    {k}: resultado desconhecido — o provedor é opaco: não há como saber pelo sistema se o efeito aconteceu; confira fora dele");
             } else if let Some(why) = window_reason(&wal.log, k) {
                 // Λgent-01, A2: a guarda da janela bloqueou o reenvio; reenviar de novo não é a saída
-                println!("    {k}: reenvio bloqueado pela janela de idempotência ({why}) — o efeito pode ter acontecido; confira no provedor. Nada foi reenviado");
+                println!("    {k}: reenvio bloqueado pela janela de idempotência na última recuperação ({why}) — o efeito pode ter acontecido; confira no provedor. `--retry-escalated` só reenvia dentro da janela");
             } else {
                 println!("    {k}: escalada sem resposta conclusiva — tente `athc recover --retry-escalated` com o provedor no ar");
             }

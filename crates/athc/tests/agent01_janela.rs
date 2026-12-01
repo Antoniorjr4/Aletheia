@@ -351,6 +351,33 @@ fn a_guarda_e_conferida_antes_de_cada_reenvio() {
     }
 }
 
+/// Sem combustível nenhum reenvio sai, e fora da janela o motivo gravado continua sendo a janela
+/// (revisão independente, terceira rodada).
+#[test]
+fn sem_combustivel_o_motivo_da_janela_e_preservado() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let det =
+        intent(&run("zero-origem", 5_000, |log| H { window: Some(DAY), jump: 0, slow: 0, resend: Err(false), log }))
+            ["detail"]
+            .clone();
+    for (now, window) in [(5_000 + 10 * DAY as i64, true), (5_001, false)] {
+        let c = athc::compile(SRC).unwrap();
+        let p = wal_path(&format!("zero-{window}"));
+        arx::wal::Wal::open(p.clone()).unwrap().append(1.0, "intent", det.clone());
+        let log: Log = Rc::new(RefCell::new(Vec::new()));
+        NOW.store(now, Ordering::SeqCst);
+        let h = H { window: Some(DAY), jump: 0, slow: 0, resend: Ok("pago"), log: log.clone() };
+        let mut arx = Arx::new(&c.module, Box::new(h), Box::new(M));
+        arx.wall = clock;
+        arx.wal = Some(arx::wal::Wal::open(p).unwrap());
+        let new = arx.recover_with(0, false);
+        assert!(log.borrow().is_empty());
+        let why = new[0]["detail"]["reason"].as_str().unwrap();
+        assert_eq!(why.starts_with("window: "), window, "{why}");
+        assert!(new[0]["detail"].get("observed").is_none(), "{new:?}");
+    }
+}
+
 /// Outra operação da mesma execução registrou um instante MAIOR que o relógio de agora: o relógio
 /// andou para trás em relação ao WAL, mesmo estando depois do envio desta operação. Bloqueia.
 #[test]

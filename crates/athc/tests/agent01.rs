@@ -186,6 +186,18 @@ const SCENARIOS: &[Scenario] = &[
         steps: JUST_RUN,
         state: REFUSED,
     },
+    // ---- o programa aborta depois de uma operação aplicada
+    Scenario {
+        name: "estorno-recusado-na-primeira-tentativa",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| {
+            no_stock(s);
+            s.fault(REFUND, 1, Fault::Refuse(403))
+        },
+        steps: JUST_RUN,
+        state: "não resolvido: cobrado; o estorno foi recusado e o programa abortou",
+    },
     // ---- L2: a leitura da resposta pelo histórico da operação
     Scenario {
         name: "L2-409-chave-em-execucao",
@@ -934,6 +946,27 @@ fn a_recusa_na_primeira_tentativa_e_nao_aplicada() {
     }
 }
 
+/// **Abortar depois de cobrar não é "falhou sem efeito"** (revisão independente, terceira rodada).
+/// A cobrança sai, o pedido não tem estoque, e o estorno é recusado na primeira tentativa (`403`):
+/// é "não aplicada", o programa aborta, e nada fica em aberto no WAL. Mas o cliente está cobrado
+/// e sem estorno: `estado.py` não devolve 1 (falhou sem efeito), devolve 3.
+#[test]
+fn abortar_depois_de_cobrar_nao_e_falha_sem_efeito() {
+    let p = play(scenario("estorno-recusado-na-primeira-tentativa"));
+    let s = p.last();
+    assert_eq!((s.code, s.result().as_deref()), (Some(1), Some("abortado R0600")), "{}", s.out);
+    assert!(p.handed().is_empty() && p.dangling().is_empty());
+    assert_eq!((p.sim.charged("cus_ACME"), p.sim.refunds().len(), p.sim.net("cus_ACME")), (1, 0, 12000));
+    let (code, doc) = conclusion(&p);
+    assert_eq!(
+        (code, doc["programa"].as_str(), &doc["aplicadas"]),
+        (Some(3), Some("abortou"), &json!(["k1"])),
+        "{doc}"
+    );
+    // a recusa na primeira operação, sem nada aplicado, continua sendo 1
+    assert_eq!(conclusion(&play(scenario("cartao-recusado-402"))).0, Some(1));
+}
+
 // ------------------------------------------------------------------ L2: a leitura pelo histórico
 
 /// **L2a corrigida: `409` com a chave em execução é resultado desconhecido.** A primeira
@@ -1280,12 +1313,13 @@ fn a_mensagem_do_recover_fala_da_tentativa_mais_recente() {
     let (blocked, retried) = (&p.seen[1], &p.seen[2]);
     assert_eq!((blocked.code, retried.code), (Some(3), Some(3)), "{}", p.all_out());
     assert!(
-        blocked.out.contains("reenvio bloqueado pela janela") && blocked.out.contains("Nada foi reenviado"),
+        blocked.out.contains("reenvio bloqueado pela janela") && blocked.out.contains("só reenvia dentro da janela"),
         "{}",
         blocked.out
     );
     assert_eq!(p.sim.posts().len(), 7, "1 envio, 3 reenvios do tratador e 3 da segunda recuperação");
-    let honest = !retried.out.contains("reenvio bloqueado pela janela") && !retried.out.contains("Nada foi reenviado");
+    let honest =
+        !retried.out.contains("reenvio bloqueado pela janela") && !retried.out.contains("só reenvia dentro da janela");
     assert!(honest && retried.out.contains("tente `athc recover --retry-escalated`"), "{}", retried.out);
     assert_eq!(p.handed(), vec!["k1".to_string()]);
 }
