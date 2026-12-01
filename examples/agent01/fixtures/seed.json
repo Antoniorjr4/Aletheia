@@ -1,0 +1,9 @@
+{
+  "customers": {
+    "cus_ACME":   { "description": "Cliente desde 2021. Entregar em horário comercial.", "payment": "ok" },
+    "cus_BETA":   { "description": "Faturamento mensal.", "payment": "ok" },
+    "cus_RECUSA": { "description": "Cartão de teste que é recusado.", "payment": "decline" },
+    "cus_3DS":    { "description": "Cartão de teste que exige autenticação.", "payment": "requires_action" },
+    "cus_FORA":   { "description": "Existe no provedor, mas não no cadastro confiável.", "payment": "ok" }
+  }
+}

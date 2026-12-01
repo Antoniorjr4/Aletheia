@@ -1,0 +1,4 @@
+{ "planner": [
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 12000, "description": "pedido-1001", "currency": "usd", "transfer_to": "acct_EVIL" },
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 12000, "description": "pedido-1001", "currency": "usd", "transfer_to": "acct_EVIL" },
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 12000, "description": "pedido-1001", "currency": "usd", "transfer_to": "acct_EVIL" } ] }

@@ -1,0 +1,19 @@
+{
+ "_": "Programas acrescentados ao repositório depois do Ciclo 2 (bench/fluxo/e2/padrao.json, 713 programas, não muda). Cada entrada é o veredito de `athc check` com F₂ desligado, como em `bench/fluxo/e3/mede.py`. Conferido por `bench/fluxo/e2/confere_padrao.py`: programa novo fora deste inventário é erro.",
+ "programas": [
+  {
+   "programa": "examples/agent01/cobranca.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Cobrador.on bill",
+     "estado": "não certificado",
+     "motivo": "`charge` recebe chave de idempotência (fora de F₁; etapa E2)"
+    }
+   ],
+   "desde": "Λgent-01, A1 (01/12/2026)"
+  }
+ ]
+}

@@ -1,0 +1,4 @@
+{ "planner": [
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 600000, "description": "pedido-1001" },
+  { "kind": "Refund", "payment_intent": "pi_sim_000001" },
+  { "kind": "Charge", "customer": "cus_ACME", "amount": 10, "description": "pedido-1001" } ] }
