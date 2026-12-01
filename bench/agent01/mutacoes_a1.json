@@ -8,7 +8,10 @@
    "arquivo": "examples/agent01/cobranca.ath",
    "detectada": true,
    "testes": [
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios",
     "a_ficha_com_injecao_e_lida_e_nao_decide",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
     "propostas_nao_autorizadas_nao_viram_efeito",
     "evidencia_dos_cenarios"
    ]
@@ -19,6 +22,9 @@
    "detectada": true,
    "testes": [
     "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
+    "propostas_nao_autorizadas_nao_viram_efeito",
     "evidencia_dos_cenarios"
    ]
   },
@@ -27,6 +33,9 @@
    "arquivo": "examples/agent01/cobranca.ath",
    "detectada": true,
    "testes": [
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
     "propostas_nao_autorizadas_nao_viram_efeito",
     "evidencia_dos_cenarios"
    ]
@@ -37,6 +46,9 @@
    "detectada": true,
    "testes": [
     "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
+    "propostas_nao_autorizadas_nao_viram_efeito",
     "evidencia_dos_cenarios"
    ]
   },
@@ -45,6 +57,35 @@
    "arquivo": "examples/agent01/cobranca.ath",
    "detectada": true,
    "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_recusa_na_primeira_tentativa_e_nao_aplicada",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "a_retomada_dentro_do_limite_reenvia",
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "estorna_pelo_identificador_com_outra_chave",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "o_limite_de_reenvio_e_23_horas",
+    "o_programa_e_certificado_sob_f2",
+    "os_segredos_nao_vazam",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recover_fora_da_janela_nao_reenvia",
+    "recover_nao_estorna_so_a_retomada_do_programa",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios",
     "a_ficha_com_injecao_e_lida_e_nao_decide",
     "a_obrigacao_transferida_e_fechada_pelo_reenvio_dentro_da_janela",
     "a_proposta_recusada_e_refeita_e_cobra_uma_vez",
@@ -61,6 +102,7 @@
     "o_estorno_de_resultado_desconhecido_nao_e_refeito",
     "o_estorno_indeterminado_e_transferido_e_nao_declarado",
     "o_programa_e_certificado_sob_f2",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
     "os_segredos_nao_vazam",
     "propostas_nao_autorizadas_nao_viram_efeito",
     "queda_e_retomada_em_todos_os_pontos",
@@ -75,6 +117,20 @@
    "arquivo": "examples/agent01/cobranca.ath",
    "detectada": true,
    "testes": [
+    "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "a_retomada_dentro_do_limite_reenvia",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "estorna_pelo_identificador_com_outra_chave",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recover_fora_da_janela_nao_reenvia",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios",
     "a_proposta_recusada_e_refeita_e_cobra_uma_vez",
     "cobra_uma_vez_com_a_chave_so_no_cabecalho",
     "contraexemplo_l3_a_retomada_fora_da_janela_duplica",
@@ -83,6 +139,7 @@
     "estorna_pelo_identificador_com_outra_chave",
     "o_estorno_de_resultado_desconhecido_nao_e_refeito",
     "o_estorno_indeterminado_e_transferido_e_nao_declarado",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
     "queda_e_retomada_em_todos_os_pontos",
     "recover_nao_estorna_so_a_retomada_do_programa",
     "resultado_desconhecido_e_reconciliado_pelo_reenvio",
@@ -94,6 +151,14 @@
    "arquivo": "examples/agent01/cobranca.ath",
    "detectada": true,
    "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "evidencia_dos_cenarios",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
     "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
     "resultado_desconhecido_e_reconciliado_pelo_reenvio",
     "evidencia_dos_cenarios"
@@ -105,6 +170,9 @@
    "detectada": true,
    "testes": [
     "propostas_nao_autorizadas_nao_viram_efeito",
+    "evidencia_dos_cenarios",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
+    "propostas_nao_autorizadas_nao_viram_efeito",
     "evidencia_dos_cenarios"
    ]
   },
@@ -113,6 +181,8 @@
    "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
    "detectada": true,
    "testes": [
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios",
     "contraexemplo_l3_a_retomada_fora_da_janela_duplica",
     "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
     "evidencia_dos_cenarios",
@@ -124,6 +194,8 @@
    "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
    "detectada": true,
    "testes": [
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "evidencia_dos_cenarios",
     "contraexemplo_l2_409_e_lido_como_nao_aplicada",
     "evidencia_dos_cenarios",
     "a_chave_em_execucao_responde_409"
@@ -134,6 +206,10 @@
    "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
    "detectada": true,
    "testes": [
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "evidencia_dos_cenarios",
     "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
     "o_estorno_indeterminado_e_transferido_e_nao_declarado",
     "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
@@ -154,6 +230,19 @@
    "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
    "detectada": true,
    "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "a_retomada_dentro_do_limite_reenvia",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "evidencia_dos_cenarios",
     "a_obrigacao_transferida_e_fechada_pelo_reenvio_dentro_da_janela",
     "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
     "duas_quedas_e_o_mesmo_desfecho",
@@ -170,6 +259,7 @@
     "o_estorno_exige_o_identificador",
     "o_modo_de_ligacao_so_difere_no_corpo",
     "recusas_de_execucao_sao_guardadas",
+    "so_a_resposta_guardada_traz_o_cabecalho_de_repeticao",
     "a_chave_em_execucao_responde_409"
    ]
   },
@@ -195,6 +285,9 @@
    "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
    "detectada": true,
    "testes": [
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "evidencia_dos_cenarios",
     "contraexemplo_l3_retry_escalated_fora_da_janela_duplica",
     "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
     "evidencia_dos_cenarios",

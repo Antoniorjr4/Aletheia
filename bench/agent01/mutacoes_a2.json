@@ -1,0 +1,607 @@
+{
+ "total": 51,
+ "detectadas": 51,
+ "sobreviventes": [],
+ "mutacoes": [
+  {
+   "mutacao": "L2-1 409 na primeira tentativa volta a ser falha",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "bind::tests::classify_with_a_contract_reads_the_history",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L2-2 no reenvio, toda recusa volta a ser 'não aplicada' (o defeito da A1)",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "bind::tests::classify_with_a_contract_reads_the_history",
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L2-3 o cabeçalho de repetição sozinho prova a não execução",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "bind::tests::classify_with_a_contract_reads_the_history"
+   ]
+  },
+  {
+   "mutacao": "L2-4 o código declarado basta, sem a resposta ser a guardada",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "bind::tests::classify_with_a_contract_reads_the_history",
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L2-5 o cabeçalho de repetição nunca é lido",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L2-6 toda resposta é tida como guardada",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_recusa_na_primeira_tentativa_e_nao_aplicada",
+    "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L2-7 a reconciliação volta a usar a chamada comum",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_intencao_grava_o_instante_anterior_ao_envio",
+    "o_limite_exato_do_reenvio",
+    "sem_janela_declarada_nada_muda"
+   ]
+  },
+  {
+   "mutacao": "L2-8 a recuperação volta a usar a chamada comum",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_recuperacao_passa_pela_mesma_guarda"
+   ]
+  },
+  {
+   "mutacao": "L7-1 o estado esperado não é conferido",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "bind::tests::classify_with_a_contract_reads_the_history",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L7-2 o que foi observado não vai ao journal",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L3-1 a janela vencida não bloqueia",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "o_limite_de_reenvio_e_23_horas",
+    "recover_fora_da_janela_nao_reenvia",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "o_limite_exato_do_reenvio",
+    "sem_combustivel_o_motivo_da_janela_e_preservado"
+   ]
+  },
+  {
+   "mutacao": "L3-2 o relógio para trás não bloqueia",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "evidencia_dos_cenarios",
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "incerteza_temporal_bloqueia_o_reenvio",
+    "o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal"
+   ]
+  },
+  {
+   "mutacao": "L3-3 a intenção sem o instante não bloqueia",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "incerteza_temporal_bloqueia_o_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L3-4 o relógio indisponível não bloqueia",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "incerteza_temporal_bloqueia_o_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L3-5 o tratador reenvia sem a guarda",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "o_limite_de_reenvio_e_23_horas",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "incerteza_temporal_bloqueia_o_reenvio",
+    "o_limite_exato_do_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L3-6 a recuperação reenvia sem a guarda",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "o_limite_de_reenvio_e_23_horas",
+    "recover_fora_da_janela_nao_reenvia",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal"
+   ]
+  },
+  {
+   "mutacao": "L3-6b a recuperação só confere a janela antes do primeiro reenvio",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_guarda_e_conferida_antes_de_cada_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L3-5b o tratador só confere a janela antes do primeiro reenvio",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_guarda_e_conferida_antes_de_cada_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L3-7 o limite é a retenção inteira, sem margem",
+   "arquivo": "crates/ath-syntax/src/ast.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao",
+    "o_limite_de_reenvio_e_23_horas",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "o_limite_exato_do_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L3-8 o instante gravado é uma hora depois do real",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "o_limite_de_reenvio_e_23_horas",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_intencao_grava_o_instante_anterior_ao_envio",
+    "o_limite_exato_do_reenvio",
+    "sem_combustivel_o_motivo_da_janela_e_preservado",
+    "a_recuperacao_passa_pela_mesma_guarda"
+   ]
+  },
+  {
+   "mutacao": "L3-9 a intenção não grava o instante",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "a_retomada_dentro_do_limite_reenvia",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_intencao_grava_o_instante_anterior_ao_envio",
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal",
+    "sem_combustivel_o_motivo_da_janela_e_preservado"
+   ]
+  },
+  {
+   "mutacao": "L3-10 a ligação não informa a janela",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "o_limite_de_reenvio_e_23_horas",
+    "recover_fora_da_janela_nao_reenvia",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L3-11 retenção de até uma hora admite reenvio",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "o_limite_exato_do_reenvio"
+   ]
+  },
+  {
+   "mutacao": "L1-1 o corpo em formulário volta a ser JSON",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "a_consulta_por_chave_nao_leva_o_formulario_nem_as_constantes",
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_recusa_na_primeira_tentativa_e_nao_aplicada",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "a_retomada_dentro_do_limite_reenvia",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "estorna_pelo_identificador_com_outra_chave",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "o_limite_de_reenvio_e_23_horas",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recover_fora_da_janela_nao_reenvia",
+    "recover_nao_estorna_so_a_retomada_do_programa",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "L1-2 as constantes não são enviadas",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "a_consulta_por_chave_nao_leva_o_formulario_nem_as_constantes",
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_recusa_na_primeira_tentativa_e_nao_aplicada",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "a_retomada_dentro_do_limite_reenvia",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "estorna_pelo_identificador_com_outra_chave",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "o_limite_de_reenvio_e_23_horas",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recover_fora_da_janela_nao_reenvia",
+    "recover_nao_estorna_so_a_retomada_do_programa",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios"
+   ]
+  },
+  {
+   "mutacao": "S-1 `body = \"form\"` não liga o formulário",
+   "arquivo": "crates/ath-syntax/src/parser.rs",
+   "detectada": true,
+   "testes": [
+    "a_consulta_por_chave_nao_leva_o_formulario_nem_as_constantes",
+    "a_recusa_guardada_prova_a_nao_execucao",
+    "a_recusa_na_primeira_tentativa_e_nao_aplicada",
+    "a_retomada_dentro_do_limite_reenvia",
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
+    "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "corrigido_l1_fala_o_contrato_estrito_em_formulario",
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao",
+    "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
+    "corrigido_l3_a_retomada_fora_da_janela_nao_reenvia",
+    "corrigido_l3_retry_escalated_fora_da_janela_nao_reenvia",
+    "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "estorna_pelo_identificador_com_outra_chave",
+    "corrigido_l2_409_e_resultado_desconhecido",
+    "formulario_com_parametro_que_nao_e_escalar_e_recusado",
+    "o_409_na_primeira_tentativa_e_resultado_desconhecido",
+    "o_limite_de_reenvio_e_23_horas",
+    "o_programa_e_certificado_sob_f2",
+    "os_segredos_nao_vazam",
+    "propostas_nao_autorizadas_nao_viram_efeito",
+    "queda_e_retomada_em_todos_os_pontos",
+    "quinhentos_guardado_e_transferido_e_nunca_resolvido_as_cegas",
+    "recover_fora_da_janela_nao_reenvia",
+    "recover_nao_estorna_so_a_retomada_do_programa",
+    "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
+    "relogio_inconsistente_bloqueia_o_reenvio",
+    "resultado_desconhecido_e_reconciliado_pelo_reenvio",
+    "risco_residual_relogio_do_executor_parado",
+    "evidencia_dos_cenarios",
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1"
+   ]
+  },
+  {
+   "mutacao": "S-3 uma constante pode substituir um parâmetro da ferramenta",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "S-4 a opção de uma ferramenta não ligada é aceita",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "S-5 `.replay` aceita código fora de 4xx",
+   "arquivo": "crates/ath-syntax/src/ast.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "R-A1 o contrato é aceito em operação de saga",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "o_contrato_nao_e_aceito_em_saga_nem_com_autoridade_temporal"
+   ]
+  },
+  {
+   "mutacao": "R-A1b o compensador não conta como operação de saga",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "o_contrato_nao_e_aceito_em_saga_nem_com_autoridade_temporal"
+   ]
+  },
+  {
+   "mutacao": "R-A2 o contrato é aceito com autoridade temporal",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "o_contrato_nao_e_aceito_em_saga_nem_com_autoridade_temporal"
+   ]
+  },
+  {
+   "mutacao": "R-B4 a janela e o estado são aceitos sem `.replay`",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "R-M1 a consulta por chave leva o formulário e as constantes",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "a_consulta_por_chave_nao_leva_o_formulario_nem_as_constantes"
+   ]
+  },
+  {
+   "mutacao": "R-M2 as constantes são aceitas em corpo JSON",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "R-M3 a recuperação não grava o que observou na escalada",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "corrigido_l7_estorno_pendente_nao_e_estornado"
+   ]
+  },
+  {
+   "mutacao": "R-R3-4 sem combustível, o motivo da janela se perde",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "sem_combustivel_o_motivo_da_janela_e_preservado"
+   ]
+  },
+  {
+   "mutacao": "R-B1 `null` e campo ausente casam com o estado esperado",
+   "arquivo": "crates/arx/src/bind.rs",
+   "detectada": true,
+   "testes": [
+    "bind::tests::the_expected_state_is_a_scalar_that_is_there"
+   ]
+  },
+  {
+   "mutacao": "R-B2 `body` duas vezes é aceito",
+   "arquivo": "crates/ath-syntax/src/parser.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "R-B3 retenção de até uma hora é aceita",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "R-B5 `recover` lê só a última escalada",
+   "arquivo": "crates/athc/src/main.rs",
+   "detectada": true,
+   "testes": [
+    "o_limite_de_reenvio_e_23_horas"
+   ]
+  },
+  {
+   "mutacao": "R-N3 `recover` acha qualquer escalada de janela do histórico",
+   "arquivo": "crates/athc/src/main.rs",
+   "detectada": true,
+   "testes": [
+    "a_mensagem_do_recover_fala_da_tentativa_mais_recente"
+   ]
+  },
+  {
+   "mutacao": "R-N6 `.replay` aceita 408",
+   "arquivo": "crates/ath-syntax/src/ast.rs",
+   "detectada": true,
+   "testes": [
+    "as_opcoes_do_contrato_sao_conferidas_na_compilacao"
+   ]
+  },
+  {
+   "mutacao": "R-B7 formulário aceita parâmetro que não é escalar",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "formulario_com_parametro_que_nao_e_escalar_e_recusado"
+   ]
+  },
+  {
+   "mutacao": "C-1 o Codex passa a endereçar `body` em todo programa",
+   "arquivo": "crates/ath-codex/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1"
+   ]
+  },
+  {
+   "mutacao": "S-2 as opções de deduplicação valem em ferramenta sem chave",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
+   ]
+  },
+  {
+   "mutacao": "C-2 o Codex não endereça a janela",
+   "arquivo": "crates/ath-codex/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
+   ]
+  },
+  {
+   "mutacao": "C-3 o Codex não endereça a resposta guardada",
+   "arquivo": "crates/ath-codex/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
+   ]
+  },
+  {
+   "mutacao": "C-4 o Codex não endereça o estado esperado",
+   "arquivo": "crates/ath-codex/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
+   ]
+  },
+  {
+   "mutacao": "C-5 o Codex não endereça as constantes",
+   "arquivo": "crates/ath-codex/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
+   ]
+  },
+  {
+   "mutacao": "C-6 o Codex não endereça a lista de códigos da resposta guardada",
+   "arquivo": "crates/ath-codex/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
+   ]
+  }
+ ]
+}

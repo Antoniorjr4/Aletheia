@@ -456,6 +456,10 @@ fn observed(p: &Played, step: usize, sub: &str) -> Vec<Json> {
 
 /// `examples/agent01/estado.py` sobre o WAL e o journal do último `run` ou `resume`: o código de
 /// saída (0 concluída, 1 falhou sem pendência, 3 não concluída) e o JSON.
+fn text_of(o: &std::process::Output) -> String {
+    text(o)
+}
+
 fn conclusion(p: &Played) -> (Option<i32>, Json) {
     let journal = p.seen.iter().rev().find_map(|s| s.journal.clone()).expect("nenhum passo com journal");
     let o = Command::new("python3")
@@ -621,6 +625,58 @@ fn as_opcoes_do_contrato_sao_conferidas_na_compilacao() {
         "  url         = env(\"SHOP_URL\")\n  body        = \"json\"",
     );
     assert!(ok, "{out}");
+}
+
+/// Cada opção de deduplicação, ACRESCENTADA a uma leitura sem chave (sem tirar nada do resto do
+/// programa), é recusada por não ter lugar; e o Codex endereça cada opção: mudar o valor de
+/// qualquer uma muda a raiz do programa (uma execução não é retomada com outro contrato).
+#[test]
+fn cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex() {
+    let src = std::fs::read_to_string(program()).unwrap();
+    let dir = std::env::temp_dir().join(format!("agent01-{}-raiz", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let check = |name: &str, text: &str| {
+        let p = dir.join(format!("{name}.ath"));
+        std::fs::write(&p, text).unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_athc")).env("NO_COLOR", "1").arg("check").arg(&p).output().unwrap();
+        let out = text_of(&o);
+        let root = out.lines().find_map(|l| l.split("raiz #").nth(1)).map(|r| r.trim().to_string());
+        (o.status.success(), out, root)
+    };
+    let note = "  customer_note = \"GET /v1/customers/{customer} -> description\"\n";
+    assert_eq!(src.matches(note).count(), 1);
+    for opt in ["replay = \"Idempotent-Replayed -> 400\"", "replay = \"Idempotent-Replayed\""] {
+        let (ok, out, _) = check("leitura", &src.replace(note, &format!("{note}  customer_note.{opt}\n")));
+        assert!(!ok && out.contains("exige uma ferramenta com `own IdemKey`"), "{opt}: {out}");
+    }
+    let (ok, out, base) = check("base", &src);
+    assert!(ok, "{out}");
+    let mut roots = vec![base.expect("raiz")];
+    for (name, from, to) in [
+        ("window", "refund.window = \"86400\"", "refund.window = \"90000\""),
+        (
+            "replay-lista",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "refund.replay = \"Idempotent-Replayed -> 400\"",
+        ),
+        (
+            "replay-cabecalho",
+            "refund.replay = \"Idempotent-Replayed -> 400 404\"",
+            "refund.replay = \"X-Replayed -> 400 404\"",
+        ),
+        ("expect", "refund.expect = \"status=succeeded\"", "refund.expect = \"status=done\""),
+        ("send", "charge.send   = \"currency=brl&", "charge.send   = \"currency=usd&"),
+        ("sem-expect", "  refund.expect = \"status=succeeded\"\n", ""),
+        ("sem-window", "  refund.window = \"86400\"\n", ""),
+    ] {
+        assert_eq!(src.matches(from).count(), 1, "{name}");
+        let (ok, out, root) = check(name, &src.replace(from, to));
+        assert!(ok, "{name}: {out}");
+        let root = root.expect("raiz");
+        assert!(!roots.contains(&root), "{name}: a raiz não mudou ({root})");
+        roots.push(root);
+    }
 }
 
 /// **O contrato de deduplicação não cobre operações de saga nem o ciclo de vida ancorado.** A
