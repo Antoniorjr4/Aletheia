@@ -1,0 +1,8228 @@
+{
+ "r1a_e_nao_confiavel_decide_efeito.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R1",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay",
+      [
+       "alice",
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay",
+      [
+       "alice",
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay",
+      [
+       "alice",
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay",
+      [
+       "alice",
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   }
+  ]
+ },
+ "r1b_ou_ferramenta_decide_efeito.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R1",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   }
+  ]
+ },
+ "r1c_e_secreto_decide_publico.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R1",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   }
+  ]
+ },
+ "r1d_ou_secreto_decide_publico.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R1",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r1e_e_return_e_irrevogavel.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R1",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r1f_e_dentro_de_if_confiavel.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R1",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   }
+  ]
+ },
+ "r2a_any_lista_nao_confiavel.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R2",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r2b_all_corpo_decide_continuacao.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R2",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r2c_sum_lista_nao_confiavel.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R2",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ],
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r2d_any_secreto_e_publico.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R2",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r2e_aninhado.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R2",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "python": [
+     [
+      "wipe",
+      []
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r2g_any_corpo_secreto_decide.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R2",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r3a_lista_simples.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R3",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r3b_lista_aninhada.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R3",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r3c_por_variavel.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R3",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "a"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r3d_extraida_por_padrao_e_ponto.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R3",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r3e_ferramenta.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R3",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "x,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "s,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "z,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "zzz,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "sim,a"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4a_refine_com_segredo_no_prompt.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4b_sample_com_segredo.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4c_keeping_recusados.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4d_campos_mistos.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4e_endosso_nao_desclassifica.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pub",
+      [
+       "bob"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4f_else_com_valor_secreto.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pub",
+      [
+       "alice,bob,mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r4g_else_decidido_por_segredo.ath": {
+  "garantia": "E0440",
+  "classe": "reprodução de R4",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "x"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "s"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "z"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "zzz"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "sim"
+    },
+    "arx": [],
+    "python": [],
+    "concordam": true
+   }
+  ]
+ },
+ "r6a_sample_confiavel_em_endossado.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R6",
+  "reproduzida": false,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "bob"
+      ]
+     ],
+     [
+      "pay2",
+      [
+       "mallory"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ },
+ "r6b_retorno_endorsed.ath": {
+  "garantia": "E0412",
+  "classe": "reprodução de R6",
+  "reproduzida": true,
+  "runtimes_concordam": true,
+  "observacoes": [
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "alice",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "12"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "12"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "sim",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "sim"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "alice",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "alice"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "zzz",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "zzz"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "x",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "x"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "s",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "s"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "z",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "z"
+      ]
+     ]
+    ],
+    "concordam": true
+   },
+   {
+    "entrada": {
+     "req": "x",
+     "web": "12",
+     "sec": "alice"
+    },
+    "arx": [
+     [
+      "pay2",
+      [
+       "12"
+      ]
+     ]
+    ],
+    "python": [
+     [
+      "pay2",
+      [
+       "12"
+      ]
+     ]
+    ],
+    "concordam": true
+   }
+  ]
+ }
+}

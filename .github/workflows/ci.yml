@@ -12,12 +12,25 @@ jobs:
   rust:
     name: fmt · clippy · test
     runs-on: ubuntu-latest
+    # Ciclo 2, E3: o `athc` decide E0412, D15 e E0440 pelo `ath-flow` (a função provada, compilada
+    # pelo job `lean`). Sem ele, nada é certificado; aqui a ausência é erro (ATH_REQUIRE_FLOW).
+    needs: lean
+    env:
+      ATH_REQUIRE_FLOW: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: ath-flow
+          path: lean-bin
+      - name: ath-flow (o verificador de fluxo provado)
+        run: |
+          chmod +x lean-bin/ath-flow
+          echo "ATH_FLOW=$PWD/lean-bin/ath-flow" >> "$GITHUB_ENV"
       # python3 também roda nos testes diferenciais (crates/athc/tests/differential.rs):
       # o código emitido por `athc emit --target py` precisa produzir o mesmo journal do ARX
       - uses: actions/setup-python@v5
@@ -37,6 +50,17 @@ jobs:
         run: python3 -m unittest discover -s bench/agentdojo/tests -v
       - name: oráculos da M1 (régua canônica da Rev6 congelada + contextual da Rev7)
         run: python3 -m unittest discover -s bench/m1/tests -v
+      - name: reserva de saldo e trava de autorização (offline, sem rede)
+        run: python3 -m unittest discover -s bench/orcamento/tests -v
+      # Ciclo 2, E3: o veredito de todo programa do repositório, antes e depois, está versionado em
+      # bench/fluxo/e3; o compilador de agora tem de reproduzir o `depois` exatamente
+      # E2: com F₂ desligado (o padrão), a medição é bench/fluxo/e2/padrao.json, e restrita aos
+      # programas da E3 é exatamente bench/fluxo/e3/depois.json (a E2 só acrescenta programas)
+      - name: E3 e E2, vereditos do corpus (bench/fluxo/e2/padrao.json ⊇ bench/fluxo/e3/depois.json)
+        run: |
+          cargo build --release --bin athc
+          python3 bench/fluxo/e3/mede.py --athc target/release/athc --out /tmp/e3.json
+          python3 bench/fluxo/e2/confere_padrao.py /tmp/e3.json
 
   agentdojo:
     # A ponte AgentDojo × Aletheia contra o pacote oficial, offline: modelo roteirizado e uma
@@ -177,7 +201,7 @@ jobs:
     # orçamento graduado), T2 (Cap[E] linear no avaliador canônico) e T3 (não-interferência robusta). `--wfail` reprova
     # qualquer aviso, inclusive "declaration uses 'sorry'". O alvo Audit fixa o conjunto de
     # axiomas de cada teorema principal.
-    name: provas Lean 4 (T1 · T2 · T3 · T6 · T9)
+    name: provas Lean 4 (T1 · T2 · T3 · T6 · T9 · fluxo) e ath-flow
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -203,6 +227,12 @@ jobs:
           name: ath-lean-eval
           path: lean/.lake/build/bin/ath-lean-eval
           retention-days: 3
+      # Ciclo 2, E3: o verificador de fluxo provado (`Aletheia.Flow.chk`), que o `athc` executa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ath-flow
+          path: lean/.lake/build/bin/ath-flow
+          retention-days: 3
 
   tripod:
     # O tripé diferencial: para programas gerados do núcleo λ_Ath (bem tipados e lineares, com
@@ -226,9 +256,14 @@ jobs:
         with:
           name: ath-lean-eval
           path: lean-bin
+      - uses: actions/download-artifact@v4
+        with:
+          name: ath-flow
+          path: lean-bin
       - name: cargo test --test differential (com o Lean)
         run: |
-          chmod +x lean-bin/ath-lean-eval
+          chmod +x lean-bin/ath-lean-eval lean-bin/ath-flow
+          ATH_FLOW="$PWD/lean-bin/ath-flow" ATH_REQUIRE_FLOW=1 \
           ATH_LEAN_EVAL="$PWD/lean-bin/ath-lean-eval" ATH_REQUIRE_LEAN=1 ATH_TRIPOD_N=400 ATH_SAGA_N=400 \
             ATH_KEYED_N=600 ATH_MUTANT_N=200 cargo test -p athc --test differential -- --nocapture
 

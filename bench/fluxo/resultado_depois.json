@@ -1,0 +1,620 @@
+[
+ {
+  "programa": "r1_ok1_confiavel_com_efeito.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r1_ok2_puro_nao_confiavel.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r1_ok3_publico_com_sink.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "a"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "a"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r1a_e_nao_confiavel_decide_efeito.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r1b_ou_ferramenta_decide_efeito.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r1c_e_secreto_decide_publico.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r1d_ou_secreto_decide_publico.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r1e_e_return_e_irrevogavel.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r1f_e_dentro_de_if_confiavel.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r1g_e_resultado_nao_confiavel.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r2_ok1_lista_confiavel_com_efeito.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "wipe",
+     "args": []
+    },
+    {
+     "tool": "wipe",
+     "args": []
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "wipe",
+     "args": []
+    },
+    {
+     "tool": "wipe",
+     "args": []
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r2_ok2_puro_nao_confiavel.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r2_ok3_sum_confiavel.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    },
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    },
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r2a_any_lista_nao_confiavel.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r2b_all_corpo_decide_continuacao.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r2c_sum_lista_nao_confiavel.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r2d_any_secreto_e_publico.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r2e_aninhado.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r2f_corpo_com_return.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r2g_any_corpo_secreto_decide.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r3_ok1_publica.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "a,b"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "a,b"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r3_ok2_aninhada_publica.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "alice,a"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "alice,a"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r3a_lista_simples.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r3b_lista_aninhada.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r3c_por_variavel.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r3d_extraida_por_padrao_e_ponto.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r3e_ferramenta.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4_ok1_prompt_publico.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "alice,bob"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pub",
+     "args": [
+      "alice,bob"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r4_ok2_segredo_endossado_sem_sink_publico.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    },
+    {
+     "tool": "pay2",
+     "args": [
+      "bob"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "pay2",
+     "args": [
+      "alice"
+     ]
+    },
+    {
+     "tool": "pay2",
+     "args": [
+      "bob"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r4a_refine_com_segredo_no_prompt.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4b_sample_com_segredo.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4c_keeping_recusados.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4d_campos_mistos.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4e_endosso_nao_desclassifica.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4f_else_com_valor_secreto.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r4g_else_decidido_por_segredo.ath",
+  "compila": false,
+  "codigos": [
+   "E0440"
+  ]
+ },
+ {
+  "programa": "r6a_sample_confiavel_em_endossado.ath",
+  "compila": false,
+  "codigos": [
+   "E0412"
+  ]
+ },
+ {
+  "programa": "r6b_retorno_endorsed.ath",
+  "compila": false,
+  "codigos": [
+   "E0416"
+  ]
+ },
+ {
+  "programa": "r6c_retorno_trusted_com_nao_confiavel.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "echot",
+     "args": [
+      "sim"
+     ]
+    },
+    {
+     "tool": "pay2",
+     "args": [
+      "sim"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "echot",
+     "args": [
+      "sim"
+     ]
+    },
+    {
+     "tool": "pay2",
+     "args": [
+      "sim"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ },
+ {
+  "programa": "r6d_retorno_public_com_segredo.ath",
+  "compila": true,
+  "codigos": [],
+  "arx": {
+   "recebido": [
+    {
+     "tool": "echop",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "tool": "pub",
+     "args": [
+      "x"
+     ]
+    }
+   ],
+   "aborto": null,
+   "rc": 0,
+   "saida": [
+    "◀ resultado: \"ok\""
+   ]
+  },
+  "python": {
+   "recebido": [
+    {
+     "tool": "echop",
+     "args": [
+      "x"
+     ]
+    },
+    {
+     "tool": "pub",
+     "args": [
+      "x"
+     ]
+    }
+   ],
+   "aborto": null
+  },
+  "runtimes_concordam": true
+ }
+]

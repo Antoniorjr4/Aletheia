@@ -1,0 +1,387 @@
+{
+ "bench/fluxo/revisao/c04_d15_blockarg.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "D15",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "ordem de avaliação na chamada"
+ },
+ "bench/fluxo/revisao/c05_e0440_laterarg.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "ordem de avaliação na chamada"
+ },
+ "bench/fluxo/revisao/c06_e0412_laterarg.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "ordem de avaliação na chamada"
+ },
+ "bench/fluxo/revisao/q08_for_loopcarried_return_d15.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "D15",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "dependência entre iterações por `return`"
+ },
+ "bench/fluxo/revisao/q09_any_loopcarried_return_d15.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "D15",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "dependência entre iterações por `return`"
+ },
+ "bench/fluxo/revisao/q10_for_loopcarried_return_e0440.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "dependência entre iterações por `return`"
+ },
+ "bench/fluxo/revisao/x_c07.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "`atomic`: continuação do corpo"
+ },
+ "bench/fluxo/revisao/x_c08.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "`atomic`: continuação do corpo"
+ },
+ "bench/fluxo/revisao/c07_atomic_body_cont_e0440.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`atomic`: continuação do corpo"
+ },
+ "bench/fluxo/revisao/c08_atomic_body_cont_e0412.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`atomic`: continuação do corpo"
+ },
+ "bench/fluxo/revisao/a05_await_secret_continuation.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "`atomic`: continuação do corpo"
+ },
+ "bench/fluxo/revisao/a06_div_untrusted_continuation.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "`atomic`: continuação do corpo"
+ },
+ "bench/fluxo/revisao/x_a01.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "`atomic`: sonda avaliada depois da falha"
+ },
+ "bench/fluxo/revisao/x_a02.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não-interferência: o observável muda só com o dado protegido, igual no ARX e no Python",
+  "nota": "`atomic`: sonda avaliada depois da falha"
+ },
+ "bench/fluxo/revisao/a01_recover_probe_after_failure_e0440.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`atomic`: sonda avaliada depois da falha"
+ },
+ "bench/fluxo/revisao/a02_recover_probe_after_failure_e0412.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`atomic`: sonda avaliada depois da falha"
+ },
+ "bench/fluxo/revisao/a03_refine_in_atomic_infer_outside.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`atomic`: `refine` no corpo"
+ },
+ "bench/fluxo/revisao/a04_refine_in_atomic_untrusted.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`atomic`: `refine` no corpo"
+ },
+ "bench/fluxo/revisao/c10_refine_else_return_sec.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "piso de saída depois de `refine`"
+ },
+ "bench/fluxo/revisao/c10b_keeping.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "piso de saída depois de `refine`"
+ },
+ "bench/fluxo/revisao/tu01_timeout_handler.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (ferramentas não falham por conteúdo; modelo roteirizado constante; sem timeout)",
+  "nota": "`handle timeout_unknown`"
+ },
+ "bench/fluxo/revisao/w01_world_state.ath": {
+  "categoria": "limitação deliberada",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "reproduzida (não-interferência)",
+  "nota": "hipótese declarada: retorno de ferramenta sem argumento vale pela declaração; estado escrito no mundo não é rastreado"
+ },
+ "bench/fluxo/revisao/w02_world_state_sec.ath": {
+  "categoria": "limitação deliberada",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "reproduzida (não-interferência)",
+  "nota": "hipótese declarada: retorno de ferramenta sem argumento vale pela declaração; estado escrito no mundo não é rastreado"
+ },
+ "bench/fluxo/revisao/c09_refine_else_return_e0412.ath": {
+  "categoria": "questão de desenho",
+  "estado": "aberto",
+  "garantia": "E0412 por contexto",
+  "evidencia": "análise",
+  "nota": "R5: o else de refine não rebaixa pc_data; o piso de saída usa pc_data também para E0412 por contexto"
+ },
+ "bench/fluxo/revisao/a07_nohandler_after_d15.ath": {
+  "categoria": "limitação deliberada",
+  "estado": "aberto",
+  "garantia": "D15",
+  "evidencia": "reproduzida (não-interferência)",
+  "nota": "canal de terminação: a falha não tratada encerra o handler; excluído desde a RC10"
+ },
+ "bench/fluxo/r1a_e_nao_confiavel_decide_efeito.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r1b_ou_ferramenta_decide_efeito.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r1c_e_secreto_decide_publico.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r1d_ou_secreto_decide_publico.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r1e_e_return_e_irrevogavel.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r1f_e_dentro_de_if_confiavel.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r2a_any_lista_nao_confiavel.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r2b_all_corpo_decide_continuacao.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r2c_sum_lista_nao_confiavel.ath": {
+  "categoria": "problema de precisão",
+  "estado": "recusa conservadora desde 96daf4b",
+  "garantia": "E0412",
+  "evidencia": "não-interferência vale: a ocorrência não depende do dado (lista literal de tamanho fixo; lista de um elemento)",
+  "nota": "era apresentada como reprodução; reclassificada"
+ },
+ "bench/fluxo/r2d_any_secreto_e_publico.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r2e_aninhado.ath": {
+  "categoria": "problema de precisão",
+  "estado": "recusa conservadora desde 96daf4b",
+  "garantia": "E0412",
+  "evidencia": "não-interferência vale: a ocorrência não depende do dado (lista literal de tamanho fixo; lista de um elemento)",
+  "nota": "era apresentada como reprodução; reclassificada"
+ },
+ "bench/fluxo/r2g_any_corpo_secreto_decide.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r3a_lista_simples.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r3b_lista_aninhada.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r3c_por_variavel.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r3d_extraida_por_padrao_e_ponto.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r3e_ferramenta.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/fluxo/r4a_refine_com_segredo_no_prompt.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r4b_sample_com_segredo.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r4c_keeping_recusados.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r4d_campos_mistos.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r4e_endosso_nao_desclassifica.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r4f_else_com_valor_secreto.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r4g_else_decidido_por_segredo.ath": {
+  "categoria": "violação identificada por análise",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0440",
+  "evidencia": "não reproduzida com os oráculos do teste (o modelo roteirizado não copia o segredo; a ferramenta ok devolve sempre true)",
+  "nota": ""
+ },
+ "bench/fluxo/r6a_sample_confiavel_em_endossado.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (775a09b)",
+  "garantia": "autoridade: só a política concede Endorsed",
+  "evidencia": "execução: a saída do modelo chegou a pay2(to ^ Endorsed), inclusive o destinatário fora da lista",
+  "nota": "não é não-interferência: é o contrato de autoridade do endosso"
+ },
+ "bench/fluxo/r6b_retorno_endorsed.ath": {
+  "categoria": "violação reproduzida nos runtimes",
+  "estado": "corrigido (96daf4b)",
+  "garantia": "E0412",
+  "evidencia": "não-interferência nos dois runtimes (compilador f281a63)",
+  "nota": ""
+ },
+ "bench/ferramentas/revisao2/p21_fp_aninh_ambos.ath": {
+  "categoria": "problema de precisão",
+  "estado": "recusa conservadora",
+  "garantia": "",
+  "evidencia": "programa legítimo recusado",
+  "nota": "atomic interno com os dois tratadores contamina o externo"
+ },
+ "bench/fluxo/revisao/fp01_for_literal_list_secret_elem.ath": {
+  "categoria": "problema de precisão",
+  "estado": "recusa conservadora",
+  "garantia": "",
+  "evidencia": "programa legítimo recusado",
+  "nota": "o tamanho de uma lista literal com item secreto sai Secret (R3)"
+ },
+ "bench/fluxo/r6c_retorno_trusted_com_nao_confiavel.ath": {
+  "categoria": "questão de desenho",
+  "estado": "aberto",
+  "garantia": "E0412",
+  "evidencia": "execução: echot(web) → pay2",
+  "nota": "retorno ^ Trusted explícito é asserção não conferida"
+ },
+ "bench/fluxo/r6d_retorno_public_com_segredo.ath": {
+  "categoria": "questão de desenho",
+  "estado": "aberto",
+  "garantia": "E0440",
+  "evidencia": "execução: echop(sec) → pub",
+  "nota": "retorno ^ Public explícito é desclassificação sem procedimento"
+ }
+}

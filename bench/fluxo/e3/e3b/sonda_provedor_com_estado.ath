@@ -1,0 +1,32 @@
+module adv
+type Op = | Pay { to: Text[..16], memo: Text[..16] } | Skip { why: Text[..16] }
+type M = | M { b: Text[..16] ^ Secret, n: Text[..16] }
+model planner { price_in = 0.0  price_out = 0.0  ctx = 8192  max_out = 4000  reasoning = 0  ttft = 1.0  per_tok = 0.01 }
+tool pay2(c: Cap[Bank.Pay], to: Text ^ Endorsed) -> Unit ! { Bank.Pay } reversible latency 1.0
+tool pub(c: Cap[Bank.Pay], x: Text ^ Public) -> Unit ! { Bank.Pay } reversible latency 1.0
+tool wipe(c: Cap[Bank.Pay]) -> Unit ! { Bank.Pay } irrevocable latency 1.0
+tool echo(c: Cap[Bank.Pay], x: Text) -> Text[..16] ! { Bank.Pay } reversible latency 1.0
+tool get(c: Cap[Bank.Pay], x: Text) -> Text[..16] ! { Bank.Pay } reversible latency 1.0
+tool mk(c: Cap[Bank.Pay], x: Text) -> Op ! { Bank.Pay } reversible latency 1.0
+tool hold(c: Cap[Bank.Pay], x: Text ^ Endorsed) -> Unit ! { Bank.Pay } compensable by release latency 1.0
+tool release(c: Cap[Bank.Pay], x: Text ^ Endorsed) -> Unit ! { Bank.Pay } reversible latency 1.0
+tool chk(c: Cap[Bank.Pay], x: Text) -> Unit ! { Bank.Pay } reversible latency 1.0
+  requires x != "boom"
+tool okp(c: Cap[Bank.Pay]) -> Bool ! { Bank.Pay } reversible latency 1.0
+policy P(t: Text[..16]) -> Bool = t != "no"
+agent A(c: Cap[Bank.Pay]) budget [tok <= 100000000, usd <= 100.0, wall <= 100000.0] {
+  on go(req: Text[..16] ^ Trusted, web: Text[..16] ^ Untrusted, sec: Text[..16] ^ Secret) -> Text ! { Infer, Bank.Pay, CompensationFailed } {
+    if web == "a" {
+      let s = sample(infer planner -> Text[..16] { q = req })
+    }
+    let r = atomic recover okp(c) {
+      hold(c, req)
+      let v = refine infer planner -> Text[..16] { q = req } by P else { "e" }
+      "ok"
+    } on failure(e) {
+      pay2(c, req)
+      "f"
+    } on compensation_failed(cf) { "cf" }
+    "ok"
+  }
+}

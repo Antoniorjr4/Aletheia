@@ -156,6 +156,8 @@ pub struct Wal {
     /// a trava exclusiva (`<wal>.lock`), mantida enquanto o `Wal` vive; o núcleo a solta se o
     /// processo morre
     lock: Option<std::fs::File>,
+    /// o arquivo guarda o segredo das identidades (Ciclo 2): nunca é recriado por um `append`
+    private: bool,
 }
 
 #[cfg(unix)]
@@ -217,6 +219,8 @@ impl Wal {
             let keep = (bytes.len() - t.len()) as u64;
             let fix = || -> std::io::Result<()> {
                 let mut s = std::fs::OpenOptions::new().create(true).append(true).open(&side)?;
+                // o rabo rasgado pode ser o do cabeçalho: fica com as permissões do próprio WAL
+                s.set_permissions(std::fs::metadata(&path)?.permissions())?;
                 s.write_all(t)?;
                 s.write_all(b"\n")?;
                 s.sync_all()?;
@@ -227,6 +231,67 @@ impl Wal {
             fix().map_err(|e| io_err(&path, &e))?;
         }
         Ok(Wal { log, path: Some(path), lock, read: WalRead { fresh: false, torn }, ..Wal::default() })
+    }
+
+    /// **O WAL como material sensível** (Ciclo 2): com a derivação `hmac`, o cabeçalho guarda o
+    /// segredo das identidades. O arquivo é **criado aqui**, exclusivamente (`O_EXCL`: nem um
+    /// arquivo que já exista, nem um link), legível e gravável só pelo dono (0600), antes de o
+    /// segredo ser escrito. Um arquivo vazio que já exista é removido e recriado: quem o tivesse
+    /// aberto não lê o novo. Daqui em diante o `append` não o recria. Fora do Unix a proteção é a
+    /// do diretório.
+    pub fn protect(&mut self) -> std::io::Result<()> {
+        let Some(p) = self.path.clone() else { return Ok(()) };
+        if !self.log.entries.is_empty() {
+            return Err(std::io::Error::other("o WAL já tem registros"));
+        }
+        // um link não é seguido nem trocado em silêncio por um arquivo local: quem aponta o WAL
+        // para outro lugar por link decide de novo, sabendo que ele passa a guardar um segredo
+        if std::fs::symlink_metadata(&p).is_ok_and(|m| m.file_type().is_symlink()) {
+            return Err(std::io::Error::other("o caminho do WAL é um link simbólico"));
+        }
+        match std::fs::remove_file(&p) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(e),
+        }
+        let mut o = std::fs::OpenOptions::new();
+        o.create_new(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            o.mode(0o600);
+        }
+        let f = o.open(&p)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            // (a máscara do processo só tira bits; isto os fixa)
+            f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        }
+        f.sync_all()?;
+        // a entrada do diretório também precisa chegar ao disco
+        if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
+            if let Ok(d) = std::fs::File::open(dir) {
+                let _ = d.sync_all();
+            }
+        }
+        self.private = true;
+        Ok(())
+    }
+
+    /// Um WAL que já guarda o segredo (retomada, recuperação): tem de ser só do dono. `Err` com
+    /// as permissões encontradas se grupo ou outros têm algum acesso.
+    pub fn require_private(&mut self) -> Result<(), String> {
+        #[cfg(unix)]
+        if let Some(p) = &self.path {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(p).map_err(|e| e.to_string())?.permissions().mode() & 0o777;
+            if mode & 0o077 != 0 {
+                return Err(format!("{mode:03o}"));
+            }
+        }
+        self.private = true;
+        Ok(())
     }
 
     /// Um log só em memória (testes).
@@ -292,8 +357,10 @@ impl Wal {
         if let Some(p) = &self.path {
             let line = self.log.entries.last().map(|e| e.to_string()).unwrap_or_default();
             let created = !p.exists();
+            // um WAL com segredo nasce em `protect`, com 0600: se sumiu, não renasce aqui com as
+            // permissões do processo
             let mut f = std::fs::OpenOptions::new()
-                .create(true)
+                .create(!self.private)
                 .append(true)
                 .open(p)
                 .unwrap_or_else(|e| panic!("wal: não foi possível abrir `{}` para escrita: {e}", p.display()));
@@ -346,6 +413,48 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir.join("w.jsonl")
+    }
+
+    /// **Ciclo 2: o WAL com segredo.** `protect` cria o arquivo 0600, recriando um vazio que já
+    /// existisse com outras permissões; recusa um link e um WAL com registros; e, depois dele, o
+    /// `append` não recria um arquivo que sumiu (o cabeçalho com o segredo não renasce com as
+    /// permissões do processo). Um WAL aberto a grupo ou a outros não passa em `require_private`.
+    #[cfg(unix)]
+    #[test]
+    fn a_wal_with_the_secret_is_born_private_and_is_never_recreated() {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let p = tmp("privado.wal");
+        std::fs::write(&p, b"").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let mut w = Wal::open(p.clone()).unwrap();
+        w.protect().unwrap();
+        assert_eq!(mode(&p), 0o600);
+        w.append(0.0, "run-keyids1", json!({ "run": "r" }));
+        assert_eq!(mode(&p), 0o600);
+        assert!(w.protect().is_err(), "um WAL com registros não é recriado");
+        assert!(w.require_private().is_ok());
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o640)).unwrap();
+        assert_eq!(w.require_private(), Err("640".to_string()));
+        // o arquivo some: o próximo registro não o recria
+        std::fs::remove_file(&p).unwrap();
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.append(1.0, "intent", json!({}))));
+        assert!(r.is_err() && !p.exists(), "o `append` recriou o WAL com segredo");
+        drop(w);
+        // um link não é seguido nem trocado
+        let (target, link) = (tmp("alvo.wal"), tmp("link.wal"));
+        let _ = std::fs::remove_file(&link);
+        std::fs::write(&target, b"").unwrap();
+        std::os::unix::fs::symlink(&target, &link).unwrap();
+        let mut l = Wal::open(link.clone()).unwrap();
+        assert!(l.protect().is_err_and(|e| e.to_string().contains("link")));
+        assert!(std::fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
+        // o WAL comum continua sendo criado pelo `append`, como sempre
+        let c = tmp("comum.wal");
+        let _ = std::fs::remove_file(&c);
+        let mut w = Wal::open(c.clone()).unwrap();
+        w.append(0.0, "run", json!({ "run": "r" }));
+        assert!(c.exists());
     }
 
     /// Uma última linha interrompida (queda no meio da escrita) é descartada e devolvida à

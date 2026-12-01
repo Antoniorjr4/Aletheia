@@ -31,6 +31,7 @@
 //! segredo só viaja para o próprio host (`127.0.0.1`, `localhost`): senão, `R0643`.
 
 use crate::host::{Host, HostError, Status, TrustedSnapshot};
+use crate::keyid::{KeyIds, Role};
 use crate::mcp::{self, Conn, Fail, Seg};
 use crate::value::Value;
 use ath_syntax::ast::{BindDecl, BindUrl, Conf, EffClass, Item, Label, McpArg, McpCall, Module, Route, TypeExpr};
@@ -56,6 +57,9 @@ struct Bound {
 
 /// O marcador da chave no texto que o provedor guarda: um comentário HTML com a identidade da
 /// execução e a chave. É por ele que a consulta (`.find`) reconhece a operação.
+/// O cabeçalho em que a compensação cita a operação compensada (só com a derivação nova).
+const COMPENSATES: &str = "Aletheia-Compensates";
+
 fn marker(wire: &str) -> String {
     format!("<!-- aletheia:{wire} -->")
 }
@@ -149,7 +153,12 @@ pub struct BoundHost {
     blame: Option<String>,
     /// (nome, valor): o valor nunca sai deste módulo, a não ser no cabeçalho da requisição
     secrets: Vec<(String, String)>,
-    run: String,
+    /// a derivação das identidades externas (a legada, até `set_key_ids`)
+    ids: KeyIds,
+    /// a chamada em curso é a de um compensador (`Host::compensate`)
+    comp: bool,
+    /// na compensação com a derivação nova, a identidade da operação compensada
+    comp_of: Option<String>,
     agent: ureq::Agent,
     last_raw: Option<Json>,
     receipts: BTreeMap<String, Json>,
@@ -287,7 +296,9 @@ impl BoundHost {
             timeout,
             blame: None,
             secrets,
-            run: run.to_string(),
+            ids: KeyIds::legacy(run),
+            comp: false,
+            comp_of: None,
             agent: cfg.build().into(),
             last_raw: None,
             receipts: BTreeMap::new(),
@@ -585,14 +596,23 @@ impl BoundHost {
             url = format!("{url}{}{}", if query.is_empty() { "?" } else { "&" }, q.join("&"));
         }
         let auth = b.secret.map(|i| format!("Bearer {}", self.secrets[i].1));
+        // os cabeçalhos são os mesmos em toda rota: a autorização, a identidade da chamada e, na
+        // compensação com a derivação nova, a operação compensada
+        let mut headers: Vec<(&str, &str)> = Vec::new();
+        if let Some(a) = &auth {
+            headers.push(("Authorization", a));
+        }
+        if let Some(k) = key {
+            headers.push(("Idempotency-Key", k));
+        }
+        if let Some(of) = &self.comp_of {
+            headers.push((COMPENSATES, of));
+        }
         let t0 = Instant::now();
         let sent = if get {
             let mut c = self.agent.get(&url);
-            if let Some(a) = &auth {
-                c = c.header("Authorization", a);
-            }
-            if let Some(k) = key {
-                c = c.header("Idempotency-Key", k);
+            for (n, v) in &headers {
+                c = c.header(*n, *v);
             }
             c.call()
         } else {
@@ -602,11 +622,8 @@ impl BoundHost {
                 _ => self.agent.post(&url),
             }
             .header("Content-Type", "application/json");
-            if let Some(a) = &auth {
-                c = c.header("Authorization", a);
-            }
-            if let Some(k) = key {
-                c = c.header("Idempotency-Key", k);
+            for (n, v) in &headers {
+                c = c.header(*n, *v);
             }
             c.send(Json::Object(fields.clone()).to_string())
         };
@@ -663,8 +680,7 @@ impl BoundHost {
     fn call_mcp(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
         let t = &self.mcp_tools[tool];
         let (server, keyed, unit) = (t.server, t.keyed, t.ret == "Unit");
-        let key =
-            args.iter().find_map(|v| if let Value::Key(k) = v { Some(format!("{}:k{k}", self.run)) } else { None });
+        let key = args.iter().find_map(|v| if let Value::Key(k) = v { Some(self.wire(*k)) } else { None });
         let arguments = self.mcp_args(t, &t.call.clone(), args, key.as_deref()).map_err(HostError::Failed)?;
         let name = t.call.tool.clone();
         let call = t.call.clone();
@@ -744,7 +760,7 @@ impl BoundHost {
         let t = &self.mcp_tools[tool];
         let Some(f) = t.find.clone() else { return (Status::Unknown, 0.0) };
         let (server, settle, unit) = (t.server, t.settle, t.ret == "Unit");
-        let mark = marker(&format!("{}:k{key}", self.run));
+        let mark = marker(&self.ids.wire(key, Role::Op));
         let Ok(arguments) = self.mcp_args(t, &f, args, None) else { return (Status::Unknown, 0.0) };
         let per = f.args.iter().find_map(|(k, a)| match a {
             McpArg::Num(n) if k.eq_ignore_ascii_case("perPage") || k == "per_page" || k == "limit" => Some(*n),
@@ -806,14 +822,44 @@ impl BoundHost {
     }
 }
 
+impl BoundHost {
+    /// A identidade externa da chave `k` na chamada em curso: a da operação, ou, no compensador
+    /// (`Host::compensate`), a da compensação.
+    fn wire(&self, k: u64) -> String {
+        self.ids.wire(k, if self.comp { Role::Comp } else { Role::Op })
+    }
+}
+
 impl Host for BoundHost {
+    /// A compensação: a mesma chamada, com a identidade da compensação no lugar da da operação
+    /// (cabeçalho ou marcador) e, por HTTP, a operação compensada em `Aletheia-Compensates`. Na
+    /// derivação legada nada muda.
+    fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.comp = true;
+        self.comp_of = args.iter().find_map(|v| if let Value::Key(k) = v { self.ids.compensates(*k) } else { None });
+        let r = self.call(tool, args);
+        self.comp = false;
+        self.comp_of = None;
+        r
+    }
+
+    fn set_key_ids(&mut self, ids: &KeyIds) -> bool {
+        // (a camada de fora só adota se a de dentro adotou: as duas ficam na mesma derivação)
+        if !self.inner.set_key_ids(ids) {
+            return false;
+        }
+        self.ids = ids.clone();
+        true
+    }
+
     fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
         if self.mcp_tools.contains_key(tool) {
             return self.call_mcp(tool, args);
         }
-        let Some(b) = self.tools.get(tool) else { return self.inner.call(tool, args) };
-        let key =
-            args.iter().find_map(|v| if let Value::Key(k) = v { Some(format!("{}:k{k}", self.run)) } else { None });
+        let Some(b) = self.tools.get(tool) else {
+            return if self.comp { self.inner.compensate(tool, args) } else { self.inner.call(tool, args) };
+        };
+        let key = args.iter().find_map(|v| if let Value::Key(k) = v { Some(self.wire(*k)) } else { None });
         let mut fields = Map::new();
         for (name, v) in b.params.iter().zip(args) {
             if let Some(n) = name {
@@ -850,7 +896,7 @@ impl Host for BoundHost {
     fn status(&mut self, tool: &str, key: u64) -> (Status, f64) {
         let Some(b) = self.tools.get(tool) else { return self.inner.status(tool, key) };
         let Some(route) = b.status.clone() else { return (Status::Unknown, 0.0) };
-        let wire = format!("{}:k{key}", self.run);
+        let wire = self.ids.wire(key, Role::Op);
         let mut fields = Map::new();
         fields.insert("tool".into(), json!(tool));
         fields.insert("key".into(), json!(wire));
@@ -886,7 +932,7 @@ impl Host for BoundHost {
         }
         let Some(b) = self.tools.get(tool) else { return self.inner.status_with(tool, key, args) };
         let Some(find) = b.find.clone() else { return self.status(tool, key) };
-        let wire = format!("{}:k{key}", self.run);
+        let wire = self.ids.wire(key, Role::Op);
         let mark = marker(&wire);
         // só os parâmetros do caminho da consulta saem: o resto dos argumentos não é filtro
         let wanted = find.path_params();

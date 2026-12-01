@@ -8,8 +8,9 @@ aparece como hash diferente.
 
 from __future__ import annotations
 
-from . import blake3
+from . import blake3, keyid
 import json
+import math
 
 from .canon import dumps, est_tokens, loads, wrap_i64
 from .journal import Journal
@@ -19,6 +20,18 @@ from .values import Adt, Cap, Draft, Key, Pending, is_int, prompt_text, show, to
 
 RECONCILE_BACKOFF = 2.0
 AWAIT_POLL = 5.0
+
+
+def _us(x: float) -> int:
+    """`x` segundos em µs inteiros, como `(x * 1e6).round()` do ARX: metade para longe do zero, sobre
+    o mesmo produto em float (somar 0,5 antes de truncar arredondaria diferente em alguns casos)."""
+    y = abs(x * 1e6)
+    r = math.floor(y)
+    if y - r >= 0.5:
+        r += 1
+    return r if x >= 0 else -r
+
+
 _MISSING = object()
 
 
@@ -192,6 +205,9 @@ class Runtime:
         self.meter = Meter()
         self.journal = Journal()
         self.clock = 0.0
+        # o mesmo relógio em µs inteiros, arredondado uma vez a cada avanço, como no ARX: o
+        # `await` conta o prazo por ele (Ciclo 2, E4, revisões A1 e A1')
+        self.ticks_us = 0
         self.next_key = 1
         self.committing = False
         self.agent = None
@@ -317,7 +333,8 @@ class Runtime:
                 if b == 0:
                     raise RtErr("R0107", "divisão por zero")
                 q = abs(a) // abs(b)
-                return q if (a >= 0) == (b >= 0) else -q
+                # `i64::MIN / -1` volta a `i64::MIN`, como no ARX (E4)
+                return wrap_i64(q if (a >= 0) == (b >= 0) else -q)
             if op == "<":
                 return a < b
             if op == "<=":
@@ -618,6 +635,28 @@ class Runtime:
             raise RtErr("R0103", "`len` sobre valor que não é lista nem texto")
         return len(v)
 
+    # Ciclo 1 (P3): propriedades de texto. Só ASCII muda de caixa ou conta como letra/dígito, para
+    # que os dois runtimes decidam igual (`str.lower` e `str.isdigit` do Python são Unicode).
+    def contains(self, t, p) -> bool:
+        if not isinstance(t, str) or not isinstance(p, str):
+            raise RtErr("R0103", "`contains` sobre valor não textual")
+        return p in t
+
+    def lower(self, t) -> str:
+        if not isinstance(t, str):
+            raise RtErr("R0103", "`lower` sobre valor não textual")
+        return "".join(chr(ord(c) + 32) if "A" <= c <= "Z" else c for c in t)
+
+    def ascii_letters(self, t) -> int:
+        if not isinstance(t, str):
+            raise RtErr("R0103", "`ascii_letters` sobre valor não textual")
+        return sum(1 for c in t if "a" <= c <= "z" or "A" <= c <= "Z")
+
+    def ascii_digits(self, t) -> int:
+        if not isinstance(t, str):
+            raise RtErr("R0103", "`ascii_digits` sobre valor não textual")
+        return sum(1 for c in t if "0" <= c <= "9")
+
     def sum_body(self, v):
         if not is_int(v):
             raise RtErr("R0103", "corpo de `sum` não inteiro")
@@ -634,7 +673,15 @@ class Runtime:
         return v
 
     def call_policy(self, fn, args: list) -> bool:
+        if len(args) == 2:  # política com estado chamada por outra política
+            return self._policy2(fn, args[0], args[1])
         return self._policy(fn, args[0] if args else None)
+
+    def _policy2(self, fn, arg, accepted) -> bool:
+        v = fn(self, arg, accepted)
+        if type(v) is not bool:
+            raise RtErr("R0109", "política não devolveu Bool")
+        return v
 
     def _policy(self, fn, arg) -> bool:
         v = fn(self, arg)
@@ -739,6 +786,11 @@ class Runtime:
             finally:
                 if key_n is not None:
                     self._wcrash("sent", key_n)
+            # latência não finita ou negativa vinda do host: o relógio avança pelo contrato e a
+            # resposta é recusada depois de aplicada (R0701), como no ARX (quarta revisão da E4)
+            lat_ok = isinstance(lat, (int, float)) and not isinstance(lat, bool) and math.isfinite(lat) and lat >= 0
+            if not lat_ok:
+                lat = t["latency"]
         except HostFailed as e:
             # com chave, a recusa é um estado terminal da obrigação (`Failed`), como no ARX
             if key_n is not None:
@@ -747,8 +799,12 @@ class Runtime:
             raise RtErr("R0600", e.msg) from None
         except HostTimeout as e:
             elapsed = e.elapsed
-            self.clock += elapsed
-            self.meter.settle(0, t["usd"], elapsed)
+            # um `elapsed` não finito ou negativo do host conta como o contrato, como no ARX
+            if not (isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool)
+                    and math.isfinite(elapsed) and elapsed >= 0):
+                elapsed = t["latency"]
+            q = self._advance(elapsed)
+            self.meter.settle(0, t["usd"], q)
             if key_n is None:
                 raise RtErr("R0601", f"`{name}` sem resposta em {elapsed:.1f} s") from None
             if t["class"] == "compensable":
@@ -756,8 +812,8 @@ class Runtime:
             self.journal.push(self.clock, "timeout_unknown",
                               {"tool": name, "key": f"k{key_n}", "provider": t["provider"], "elapsed": elapsed})
             return self._on_timeout(name, args, key_n)
-        self.clock += lat
-        self.meter.settle(0, t["usd"], lat)
+        q = self._advance(lat)
+        self.meter.settle(0, t["usd"], q)
         if t["class"] == "compensable":
             self._push_op(name, args, held_c)
         if key_n is not None:
@@ -771,8 +827,9 @@ class Runtime:
             "result": to_json(out),
             "latency": lat,
         })
-        if lat > t["latency"] + 1e-9:
-            self.journal.push(self.clock, "contract_breach", {"tool": name, "declared": t["latency"], "observed": lat})
+        if not lat_ok or lat > t["latency"] + 1e-9:
+            self.journal.push(self.clock, "contract_breach",
+                              {"tool": name, "declared": t["latency"], "observed": lat if lat_ok else "inválida"})
             raise RtErr("R0701", f"ContractBreach: `{name}` levou {lat:.2f} s; o contrato Δ declara {t['latency']:.2f} s")
         return out
 
@@ -892,7 +949,7 @@ class Runtime:
                 cdecl = self.p.tools[comp]
                 args = [self._arg_from_wal(k, j) for k, j in zip(cdecl.get("params", []), op.get("args", []))]
                 try:
-                    self.host.call(comp, args)
+                    keyid.compensate(self.host, comp, args)
                     ok = True
                 except (HostFailed, HostTimeout):
                     ok = False
@@ -967,32 +1024,42 @@ class Runtime:
 
         prev, self.obligation = self.obligation, True
         residual = []
-        for tool, args, held_op in reversed(ops):
+        for slot, (tool, args, held_op) in reversed(list(enumerate(ops))):
             comp = self.p.tools[tool]["compensator"]
             if comp is None or comp not in self.p.tools:
                 residual.append(f"{tool}: sem compensador")
                 continue
             key = next((f"k{a.n}" for a in args if isinstance(a, Key)), None)
             try:
-                out, lat = self.host.call(comp, args)
+                out, lat = keyid.compensate(self.host, comp, args)
             except HostFailed as e:
                 msg = e.msg
             except HostTimeout as e:
-                self.clock += e.elapsed
-                msg = f"`{comp}` sem resposta em {e.elapsed:.1f} s"
+                elapsed = e.elapsed
+                if not (isinstance(elapsed, (int, float)) and not isinstance(elapsed, bool)
+                        and math.isfinite(elapsed) and elapsed >= 0):
+                    elapsed = self.p.tools[comp]["latency"]
+                self._advance(elapsed)
+                msg = f"`{comp}` sem resposta em {elapsed:.1f} s"
             else:
-                self.clock += lat
-                self.meter.settle(0, self.p.tools[comp]["usd"], lat)
+                if not (isinstance(lat, (int, float)) and not isinstance(lat, bool) and math.isfinite(lat) and lat >= 0):
+                    msg = f"`{comp}`: latência inválida devolvida pelo host"
+                    self.journal.push(self.clock, "compensate", {"of": tool, "tool": comp, "key": key, "ok": False, "error": msg})
+                    self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "slot": slot, "ok": False})
+                    residual.append(msg)
+                    continue
+                q = self._advance(lat)
+                self.meter.settle(0, self.p.tools[comp]["usd"], q)
                 if self.p.tools[comp]["usd"] > held_op[0] + 1e-12 or lat > held_op[1] + 1e-9:
                     self.journal.push(self.clock, "compensation_overrun",
                                       {"tool": comp, "held_usd": held_op[0], "held_wall": held_op[1],
                                        "usd": self.p.tools[comp]["usd"], "wall": lat})
                 self.journal.push(self.clock, "compensate",
                                   {"of": tool, "tool": comp, "key": key, "ok": True, "result": to_json(out)})
-                self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "ok": True})
+                self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "slot": slot, "ok": True})
                 continue
             self.journal.push(self.clock, "compensate", {"of": tool, "tool": comp, "key": key, "ok": False, "error": msg})
-            self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "ok": False})
+            self._wlog("compensated", {"saga": sid, "of": tool, "key": key, "slot": slot, "ok": False})
             residual.append(msg)
         try:
             r = recover()
@@ -1020,21 +1087,39 @@ class Runtime:
             return on_cf(cf)
         raise RtErr("R0920", f"CompensationFailed: {cf}")
 
+    def _advance(self, dt: float) -> float:
+        """Avança o relógio, em float e em µs inteiros (o avanço arredondado uma vez), e devolve o
+        avanço arredondado, em segundos: é o que o medidor liquida, como no ARX (quinta revisão da
+        E4: o medidor em tempo cru e o `await` em µs divergiam em até 0,5 µs por avaliação)."""
+        self.clock += dt
+        us = _us(dt)
+        self.ticks_us += us
+        return us / 1e6
+
     def await_(self, cond, within: float):
+        # O prazo em µs inteiros desde a entrada, pelo relógio em µs, como no ARX (Ciclo 2, E4,
+        # revisões A1 e A1'): por diferenças do relógio em float, o número de avaliações dependia
+        # do valor do relógio na entrada.
+        us = _us
         start = self.clock
-        deadline = start + within
+        within_us, poll_us, elapsed_us = us(within), us(AWAIT_POLL), 0
         while True:
+            before = self.ticks_us
             ok = cond()
             if type(ok) is not bool:
                 raise RtErr("R0103", "pós-condição não booleana")
+            elapsed_us += self.ticks_us - before
             if ok:
                 self.journal.push(self.clock, "await_ok", {"after_s": self.clock - start})
                 return None
-            if self.clock >= deadline:
+            if elapsed_us >= within_us:
                 self.journal.push(self.clock, "await_timeout", {"within_s": within})
                 raise RtErr("R0910", f"pós-condição não observada em {within:.0f} s")
-            step = min(deadline - self.clock, AWAIT_POLL)
+            step_us = min(within_us - elapsed_us, poll_us)
+            step = step_us / 1e6
+            elapsed_us += step_us
             self.clock += step
+            self.ticks_us += step_us
             self.meter.settle(0, 0.0, step)
 
     # ------------------------------------------------------------ reconciliação
@@ -1067,8 +1152,8 @@ class Runtime:
                     status, lat = ("unknown", None), e.elapsed
             else:
                 status, lat = self.host.status(p.tool, p.key)
-            self.clock += lat
-            self.meter.settle(0, 0.0, lat)
+            q = self._advance(lat)
+            self.meter.settle(0, 0.0, q)
             self.journal.push(self.clock, "reconcile", {"key": k, "attempt": attempt, "provider": prov, "status": status[0]})
             if status[0] == "done":
                 outcome = ("ok", status[1])
@@ -1078,8 +1163,8 @@ class Runtime:
                     outcome = ("err", "o provedor confirma que a operação não foi aplicada")
                 break
             if attempt < fuel:
-                self.clock += RECONCILE_BACKOFF
-                self.meter.settle(0, 0.0, RECONCILE_BACKOFF)
+                q = self._advance(RECONCILE_BACKOFF)
+                self.meter.settle(0, 0.0, q)
         self.obligation = prev
         if outcome is not None and outcome[0] == "ok":
             self._wclose(p.key, "done", "reconcile")
@@ -1154,7 +1239,8 @@ class Runtime:
     def _prune(self, v, keep, attempt: int):
         """v1.0-RC7, `keeping`: deixa de fora, da lista `campo`, o que a política do elemento
         recusa. Devolve o plano que resta, ou _MISSING se a lista ficaria abaixo do mínimo."""
-        field, q, qname, mins = keep
+        field, q, qname, mins = keep[:4]
+        stateful, whole = (keep[4], keep[5]) if len(keep) > 4 else (False, False)
         if not isinstance(v, Adt):
             return v
         pos = next((i for i, (n, x) in enumerate(v.fields) if n == field and isinstance(x, list)), None)
@@ -1162,7 +1248,11 @@ class Runtime:
             return v
         kept, dropped = [], []
         for x in v.fields[pos][1]:
-            (kept if self._policy(q, x) else dropped).append(x)
+            # em ordem; com estado, a política vê a lista dos que já aceitou neste plano
+            ok = self._policy2(q, x, list(kept)) if stateful else self._policy(q, x)
+            (kept if ok else dropped).append(x)
+        if whole and dropped:  # `keeping all`: uma recusa basta para nada ficar
+            kept, dropped = [], list(v.fields[pos][1])
         if dropped:
             self.journal.push(self.clock, "prune", {"policy": qname, "field": field, "attempt": attempt,
                                                      "kept": len(kept), "dropped": [to_json(x) for x in dropped]})
@@ -1255,8 +1345,8 @@ class Runtime:
         service = c.latency if c.latency is not None else contract_wall
         wall = service + c.queued
         t0 = self.clock
-        self.clock += wall
-        self.meter.settle(tok_in + tok_out, usd, wall)
+        q = self._advance(wall)
+        self.meter.settle(tok_in + tok_out, usd, q)
         breach = None
         if meta.get("id") is not None and c.served_model is not None and c.served_model != meta["id"]:
             breach = ("R0704", f"ContractBreach: o servidor serviu `{c.served_model}`; o contrato de `{d.model}` é "

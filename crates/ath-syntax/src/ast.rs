@@ -460,6 +460,10 @@ pub fn loopback_url(url: &str) -> bool {
 pub struct Keep {
     pub field: Ident,
     pub policy: Ident,
+    /// `keeping all campo by Q` (Ciclo 1): autorização integral. Se `Q` recusa qualquer elemento,
+    /// nenhum fica: a lista mantida é vazia e todos os elementos propostos contam como deixados
+    /// de fora. A decisão é tomada sobre a lista inteira antes de o plano existir para o programa.
+    pub all: bool,
     /// `… as nome` (v1.0-RC8): liga, depois do `let`, a lista do que foi deixado de fora, com o
     /// rótulo `Untrusted` (são dados do modelo que a política recusou)
     pub bind: Option<Ident>,
@@ -740,6 +744,16 @@ impl TypeExpr {
         }
     }
 
+    /// O rótulo de integridade declarado no topo, sob `own` e sob um rótulo de confidencialidade
+    /// (`Text ^ Trusted ^ Internal`, `own Text ^ Trusted`).
+    pub fn top_label(&self) -> Option<Label> {
+        match self {
+            TypeExpr::Labeled(_, l, _) => Some(*l),
+            TypeExpr::ConfLabeled(inner, ..) | TypeExpr::Own(inner, _) => inner.top_label(),
+            _ => None,
+        }
+    }
+
     /// O tipo foi declarado com posse linear (`own T`)?
     pub fn is_own(&self) -> bool {
         match self {
@@ -1017,7 +1031,15 @@ pub enum ExprKind {
 #[derive(Clone, Debug)]
 pub struct Arm {
     pub variant: Ident,
+    /// Os nomes ligados no corpo do braço, na ordem do padrão.
     pub binds: Vec<Ident>,
+    /// O campo de onde vem cada nome de `binds` (mesmo comprimento). Na forma abreviada
+    /// (`Use { item }`) o campo e o nome coincidem; na renomeação (`Use { item: k }`) o campo é
+    /// `item` e o nome ligado é `k`.
+    pub fields: Vec<Ident>,
+    /// Campos citados e ignorados (`Use { item: _ }`): não ligam nada, mas o verificador confere
+    /// que existem e que não se repetem.
+    pub ignored: Vec<Ident>,
     pub body: Expr,
     pub span: Span,
 }

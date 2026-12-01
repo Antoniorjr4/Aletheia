@@ -14,11 +14,17 @@ pub struct Compiled {
 }
 
 pub fn compile(src: &str) -> Result<Compiled, Vec<Diag>> {
+    compile_with(src, ath_check::FlowMode::Proved)
+}
+
+/// `compile` com o modo de decisão do fluxo explícito. O compilador é `FlowMode::Proved`;
+/// `FlowMode::Legacy` existe só para os testes diferenciais de runtime.
+pub fn compile_with(src: &str, mode: ath_check::FlowMode) -> Result<Compiled, Vec<Diag>> {
     let module = ath_syntax::parse_module_all(src).map_err(|errs| {
         errs.into_iter().map(|e| Diag::new(Stratum::Parse, "P0001", e.msg, e.span, "aqui")).collect::<Vec<_>>()
     })?;
     let mut module = module;
-    let check = check_module(&module);
+    let check = ath_check::check_module_with(&module, mode);
     if !check.ok() {
         return Err(check.diags);
     }
@@ -26,6 +32,15 @@ pub fn compile(src: &str) -> Result<Compiled, Vec<Diag>> {
     let codex = ath_codex::address(&module)
         .map_err(|m| vec![Diag::new(Stratum::E0, "C0001", m, ath_syntax::Span::default(), "")])?;
     Ok(Compiled { module, check, codex })
+}
+
+/// Ciclo 2, E3: o estado do fluxo de cada handler (`certificado`, `recusado`, `não certificado`),
+/// também para um programa recusado. Vazio se o programa não chega ao estrato E3.
+pub fn flow_lines(src: &str) -> Vec<String> {
+    match ath_syntax::parse_module_all(src) {
+        Ok(m) => check_module(&m).flow.iter().map(|u| u.line()).collect(),
+        Err(_) => Vec::new(),
+    }
 }
 
 /// Hash do Codex de cada modelo declarado: a identidade do contrato Δ que o ARX grava no journal.
@@ -82,6 +97,9 @@ impl Style {
     pub fn bold(&self, s: &str) -> String {
         self.paint("1", s)
     }
+    pub fn yellow(&self, s: &str) -> String {
+        self.paint("1;33", s)
+    }
     pub fn dim(&self, s: &str) -> String {
         self.paint("2", s)
     }
@@ -101,8 +119,17 @@ fn underline(src: &str, lo: u32, hi: u32) -> (usize, usize, usize) {
 
 /// Diagnóstico no estilo do rustc, com a linha de código e o trecho sublinhado.
 pub fn render(src: &str, path: &str, d: &Diag, st: Style) -> String {
+    render_as(src, path, d, st, st.red(&format!("error[{}]", d.code)))
+}
+
+/// Um aviso experimental (`aviso[E0453]`), no mesmo formato: não recusa o programa.
+pub fn render_warning(src: &str, path: &str, d: &Diag, st: Style) -> String {
+    render_as(src, path, d, st, st.yellow(&format!("aviso[{}]", d.code)))
+}
+
+fn render_as(src: &str, path: &str, d: &Diag, st: Style, head: String) -> String {
     let mut o = String::new();
-    let _ = writeln!(o, "{}: {}", st.red(&format!("error[{}]", d.code)), st.bold(&d.msg));
+    let _ = writeln!(o, "{}: {}", head, st.bold(&d.msg));
     if d.span.hi == 0 && d.span.lo == 0 && d.code.starts_with('C') {
         return o;
     }

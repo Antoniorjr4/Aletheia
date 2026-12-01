@@ -1,0 +1,16 @@
+module e6
+model planner { price_in = 0.0  price_out = 0.0  ctx = 8192  max_out = 4000  reasoning = 0  ttft = 0.0  per_tok = 0.0 }
+tool probeh(c: Cap[Bank.Pay], x: Text) -> Bool ! { Bank.Pay } reversible usd 0.1 latency 1.0
+tool hold2(c: Cap[Bank.Pay], x: Text ^ Endorsed) -> Text[..16] ! { Bank.Pay } compensable by release latency 1.0
+tool release(c: Cap[Bank.Pay], x: Text ^ Endorsed) -> Unit ! { Bank.Pay } reversible latency 1.0
+tool okp(c: Cap[Bank.Pay]) -> Bool ! { Bank.Pay } reversible latency 1.0
+agent A(c: Cap[Bank.Pay]) budget [tok <= 1000, usd <= 0.2, wall <= 100.0] {
+  on go(x: Text[..16] ^ Trusted) -> Text ! { Bank.Pay, CompensationFailed } {
+    let r = atomic recover okp(c) {
+      await probeh(c, x) within 30.0
+      await hold2(c, "k") == "q" within 10.0
+      "ok"
+    } on failure(e) { "f" } on compensation_failed(cf) { "cf" }
+    r
+  }
+}

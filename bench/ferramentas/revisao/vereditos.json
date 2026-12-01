@@ -1,0 +1,728 @@
+{
+ "a01_estado_integ.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a02_estado_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a03_estado_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a04_estado_conf_implicito.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a05_ramo_ferramenta.ath": {
+  "antes": [
+   "E0412"
+  ],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a06_for_lista_ferr.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a07_for_lista_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a08_len_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a09_any_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a10_return_antecipado.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a11_match_ctor.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a12_ok_bool_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a13_lst_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "a14_ramo_conf_controle.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "a15_echop_explicit.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a16_echoi_internal.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a17_echop_integ.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a18_echoe_explicit.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0416"
+  ],
+  "ciclo2_e3": [
+   "E0416"
+  ]
+ },
+ "a19_echot_aninhado.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "a20_fora_direto.ath": {
+  "antes": [
+   "E0412"
+  ],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a21_fora_for_ferr.ath": {
+  "antes": [
+   "E0412"
+  ],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a22_sample_ferr.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a22b_sample_direto.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a23_lista_literal_ferr.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a24_quote_fit.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a27_commit_aninhado.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "a29_echou_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b01_lista_literal_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b01b_lista_literal_conf_ferr.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b02_lista_literal_integ.ath": {
+  "antes": [
+   "E0412"
+  ],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b03_atomic_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b03b_atomic_conf_direto.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b04_atomic_onfailure_e.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b04b_onfailure_e_texto_do_host.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b04c_onfailure_e_segredo.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b04d_e_integ.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b04e_e_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b05_onfailure_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b05b_onfailure_d15_dentro.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b05c_onfailure_decide_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b05d_falha_do_host_decide.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b06_onfailure_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b06b_onfailure_conf_valor.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b06c_onfailure_conf_pub.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b07_await_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b08_infer_secret_refine.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b08b_sample_secret.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b08c_refine_memo_secret.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b09_return_conf.ath": {
+  "antes": [
+   "E0440"
+  ],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b10_onfailure_e_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b11_fora_secret.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "b12_oncf_cf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b13_quant_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b13b_quant_d15_web.ath": {
+  "antes": [
+   "E0412"
+  ],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "b13c_quant_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0440"
+  ],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "c01_curto_circuito_d15.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "c01b_curto_circuito_ferr.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "c02_curto_circuito_conf.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "c02b_curto_circuito_conf_ferr.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0440"
+  ],
+  "ciclo2_e3": [
+   "E0440"
+  ]
+ },
+ "c03_quant_wipe.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "c03b_for_wipe.ath": {
+  "antes": [],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "c03c_quant_lista_literal.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": [
+   "E0412"
+  ]
+ },
+ "c04_refine_else_wipe.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ },
+ "c04b_refine_else_pay.ath": {
+  "antes": [
+   "E0412"
+  ],
+  "depois_f281a63": [
+   "E0412"
+  ],
+  "depois": [
+   "E0412"
+  ],
+  "ciclo2_e3": []
+ },
+ "d01_politica_ferr.ath": {
+  "antes": [
+   "E0001",
+   "E0008"
+  ],
+  "depois_f281a63": [
+   "E0001",
+   "E0008"
+  ],
+  "depois": [
+   "E0001",
+   "E0008"
+  ],
+  "ciclo2_e3": [
+   "E0001",
+   "E0008"
+  ]
+ },
+ "z01_for_lst_confiavel.ath": {
+  "antes": [],
+  "depois_f281a63": [],
+  "depois": [],
+  "ciclo2_e3": []
+ }
+}

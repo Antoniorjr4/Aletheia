@@ -116,10 +116,9 @@ impl Resume {
                     if d["via"] == "recovery" {
                         r.settled_by_recovery = true;
                     }
-                    r.compensated.insert(
-                        (d["saga"].as_u64().unwrap_or_default(), key.unwrap_or_default()),
-                        d["ok"] == json!(true),
-                    );
+                    // sem chave, a posição da operação na saga (`slot`); WAL anterior, sem ela: ""
+                    let ident = key.or_else(|| d["slot"].as_u64().map(|s| format!("#{s}"))).unwrap_or_default();
+                    r.compensated.insert((d["saga"].as_u64().unwrap_or_default(), ident), d["ok"] == json!(true));
                 }
                 Some("resume") => r.generation += 1,
                 Some(k) if k.starts_with("saga_") => {
