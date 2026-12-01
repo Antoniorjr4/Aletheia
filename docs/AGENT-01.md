@@ -245,9 +245,17 @@ L1 (modo estrito: nada executado); L2a, L2b; L3a, L3b; L7 (dois casos). Seção 
 | `crates/athc/tests/agent01.rs` | 24 testes |
 | `crates/athc/tests/agent01_provedor.rs` | 12 testes |
 | mutações (`bench/agent01/mutacoes_a1.py`): 8 do programa, 10 do provedor local | 18 de 18 detectadas (`bench/agent01/mutacoes_a1.json`) |
-| arquivos fora de `examples/agent01/`, `bench/agent01/`, `docs/` e dos três arquivos de teste | nenhum alterado |
+| arquivos alterados fora dos novos | `bench/fluxo/e2/confere_padrao.py` e `.github/workflows/ci.yml` (conferência do corpus, abaixo) |
 | runtime (`crates/arx`), `chk`, Lean, hipóteses | intocados |
 | gasto com API | US$ 0,00 |
+
+**Corpus (decisão do Antonio de 01/12).** A conferência do corpus exigia a igualdade da medição
+inteira com `bench/fluxo/e2/padrao.json`, e todo `.ath` novo a quebrava. `padrao.json` não foi
+alterado. `bench/fluxo/e2/confere_padrao.py` passou a exigir: os 713 programas históricos
+exatamente iguais (veredito, ordem, nenhum ausente); a régua da E3 intacta; e todo programa
+posterior registrado, com o veredito exato, no inventário independente
+`bench/fluxo/posteriores/inventario.json`. Programa novo fora do inventário é erro. Regressões:
+`bench/fluxo/e2/tests/test_confere_padrao.py` (13 testes), no CI.
 
 Como reproduzir, sem rede:
 
