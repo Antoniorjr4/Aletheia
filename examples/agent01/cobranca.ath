@@ -1,6 +1,6 @@
 module agent01.cobranca
 
--- Λgent-01, fase A1 · cobrança com estorno explícito sobre o contrato da Stripe API v1
+-- Λgent-01 · cobrança com estorno explícito sobre o contrato da Stripe API v1
 --
 -- O agente lê a ficha de um cliente (dado não confiável), pede um plano a um modelo, só executa
 -- o que a política e o pedido confiável aceitam, cobra e, se o pedido não pode ser atendido,
@@ -14,8 +14,10 @@ module agent01.cobranca
 --   * a cobrança e o estorno são `irrevocable` para a linguagem: nenhum dos dois é desfeito por ela;
 --   * `s.binds("orders", …)` é uma relação, não uma concessão: não é consumida. Duas execuções com
 --     o mesmo pedido cobram duas vezes; a linearidade pediria `s.authorizes`, que está fora de F₂;
---   * com a ligação de hoje (`bind` só envia JSON, `409` é lido como falha, não há guarda da janela
---     de 24 h das chaves), o programa só fala com o provedor local de teste. Lacunas L1 a L6.
+--   * o contrato declarado no `bind` (formulário, estado esperado, resposta guardada, janela) é a
+--     leitura da documentação da Stripe API v1; foi exercitado contra o provedor local de teste,
+--     não contra a Stripe. Nenhuma versão da API está fixada (`Stripe-Version` fica para a A4);
+--   * a janela é guardada pelo relógio local do executor: é uma hipótese operacional;
 --
 -- Certificado com `ATH_FLOW_F2=1` (F₂, hipótese estrita). Sem autoridade temporal, sem MCP, sem
 -- `s.authorizes`; a chave de idempotência só viaja no cabeçalho `Idempotency-Key`.
@@ -58,12 +60,32 @@ tool refund(c: Cap[Pay.Refund], payment_intent: Text[..40], k: own IdemKey) -> T
 tool fulfillable(c: Cap[Shop.Read], description: Text[..60]) -> Bool
   ! { Shop.Read } reversible latency 5.0
 
+-- A ligação e o contrato do provedor (Λgent-01, A2). As opções abaixo descrevem um provedor que
+-- deduplica pela chave do cabeçalho; nenhuma é específica de um fornecedor:
+--
+--   body    o corpo das escritas é um formulário, não JSON
+--   .send   os campos que o contrato fixa e o programa não decide
+--   .expect o estado de negócio que significa "feito"; um 200 com outro estado é resultado
+--           desconhecido, nunca sucesso
+--   .replay o cabeçalho que marca a resposta guardada da primeira requisição e os códigos que,
+--           NELA, provam que a operação não executou. Num reenvio, qualquer outra recusa (chave
+--           em execução, limite de taxa, credencial) deixa o resultado desconhecido
+--   .window a retenção da chave no provedor, em segundos. O reenvio só sai dentro do limite
+--           operacional (23 h para 24 h), contado do instante anterior ao primeiro envio
 bind stripe {
   url           = env("STRIPE_URL")
   auth          = secret("STRIPE_KEY")
+  body          = "form"
   customer_note = "GET /v1/customers/{customer} -> description"
   charge        = "POST /v1/payment_intents -> id"
+  charge.send   = "currency=brl&confirm=true&payment_method=pm_card_visa&automatic_payment_methods[enabled]=true&automatic_payment_methods[allow_redirects]=never"
+  charge.expect = "status=succeeded"
+  charge.replay = "Idempotent-Replayed -> 400 402 404"
+  charge.window = "86400"
   refund        = "POST /v1/refunds -> id"
+  refund.expect = "status=succeeded"
+  refund.replay = "Idempotent-Replayed -> 400 404"
+  refund.window = "86400"
 }
 
 -- O estoque é outro serviço, sem relação com o provedor de pagamentos.

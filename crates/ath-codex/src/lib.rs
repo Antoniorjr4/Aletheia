@@ -448,6 +448,38 @@ impl Canon<'_> {
                     self.reference(&t.name);
                     let _ = write!(self.out, " {:?} {:?} {:?})", r.method, r.path, r.field);
                 }
+                // Λgent-01, A2: só aparecem quando declarados (as raízes anteriores não mudam)
+                if d.form {
+                    let _ = write!(self.out, " (body \"form\")");
+                }
+                let mut sends: Vec<_> = d.sends.iter().collect();
+                sends.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+                for (t, f) in sends {
+                    let _ = write!(self.out, " (send ");
+                    self.reference(&t.name);
+                    let _ = write!(self.out, " {f:?})");
+                }
+                let mut expects: Vec<_> = d.expects.iter().collect();
+                expects.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+                for (t, (k, v)) in expects {
+                    let _ = write!(self.out, " (expect ");
+                    self.reference(&t.name);
+                    let _ = write!(self.out, " {k:?} {v:?})");
+                }
+                let mut replays: Vec<_> = d.replays.iter().collect();
+                replays.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+                for (t, r) in replays {
+                    let _ = write!(self.out, " (replay ");
+                    self.reference(&t.name);
+                    let _ = write!(self.out, " {:?} {:?})", r.header, r.refused);
+                }
+                let mut windows: Vec<_> = d.windows.iter().collect();
+                windows.sort_by(|a, b| a.0.name.cmp(&b.0.name));
+                for (t, n) in windows {
+                    let _ = write!(self.out, " (window ");
+                    self.reference(&t.name);
+                    let _ = write!(self.out, " {n})");
+                }
                 // v1.0-RC9: a ligação MCP (o comando do servidor é configuração: entra só a
                 // referência, como a url; o nome do segredo e a variável que o recebe; os
                 // argumentos de configuração por nome; as chamadas)

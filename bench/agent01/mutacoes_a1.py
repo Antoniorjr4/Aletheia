@@ -68,7 +68,7 @@ MUTATIONS = [
 def suites():
     """As duas suítes; devolve os testes que falharam (ou ['COMPILAÇÃO'])."""
     failed = []
-    for t in ("agent01", "agent01_provedor"):
+    for t in ("agent01", "agent01_legado", "agent01_provedor"):
         r = subprocess.run(["cargo", "test", "-p", "athc", "--test", t], cwd=ROOT, capture_output=True, text=True,
                            env={**os.environ, "RUST_BACKTRACE": "0"})
         out = r.stdout + r.stderr
@@ -79,6 +79,9 @@ def suites():
 
 
 def main():
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__)
+        return
     out_path = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None
     base = suites()
     if base:

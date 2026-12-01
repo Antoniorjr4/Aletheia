@@ -24,6 +24,10 @@
 //! não envia constantes (lacuna L1). A idempotência, o `409`, o `500`, a janela e o estorno são os
 //! mesmos nos dois modos.
 //!
+//! **Versão da API.** O provedor reproduz a documentação lida em 01/12/2026, sem versão fixada
+//! (`ASSUMED`). Ele não conhece versão nenhuma: uma requisição com `Stripe-Version` é recusada
+//! (`400 version_not_validated`). Passar nos testes daqui não valida versão alguma no sandbox.
+//!
 //! O relógio do provedor é do teste (`advance`): nada aqui espera 24 h de verdade. As falhas são
 //! roteirizadas por rota e por número da chamada (`fault`).
 #![allow(dead_code)]
@@ -34,6 +38,9 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+/// O que os testes pressupõem do contrato: a fonte, e nenhuma versão da API.
+pub const ASSUMED: (&str, Option<&str>) = ("documentação pública da Stripe API v1, lida em 2026-12-01", None);
 
 /// A janela de retenção das chaves de idempotência da v1, em segundos.
 pub const WINDOW: u64 = 24 * 3600;
@@ -58,6 +65,9 @@ pub enum Fault {
     RateLimit,
     /// (estorno) o estorno é criado com `status: pending`
     Pending,
+    /// uma recusa com este código antes de a execução começar (`401`, `403`, `409`): nada
+    /// executa, nada é guardado
+    Refuse(u16),
 }
 
 enum Idem {
@@ -430,6 +440,9 @@ fn write(st: &Mutex<State>, r: &Req, route: &str) -> (Resp, Option<String>, Json
     if matches!(fault, Some(Fault::RateLimit)) {
         return (error(429, "rate_limit_error", "rate_limit", "Too many requests"), tag, Json::Null);
     }
+    if let Some(Fault::Refuse(code)) = fault {
+        return (error(code, "invalid_request_error", "refused", "recusada antes de executar"), tag, Json::Null);
+    }
     if matches!(fault, Some(Fault::Unavailable)) {
         return (
             error(503, "api_error", "unavailable", "serviço indisponível; a execução não começou"),
@@ -545,6 +558,7 @@ fn reason(status: u16) -> &'static str {
     match status {
         200 => "OK",
         400 => "Bad Request",
+        403 => "Forbidden",
         401 => "Unauthorized",
         402 => "Payment Required",
         404 => "Not Found",
@@ -567,6 +581,7 @@ fn serve(st: &Mutex<State>, stream: TcpStream) {
     let mut parts = first.split_whitespace();
     let (Some(method), Some(target)) = (parts.next(), parts.next()) else { return };
     let (mut len, mut key, mut auth, mut ctype) = (0usize, None, None, String::new());
+    let mut version: Option<String> = None;
     loop {
         let mut h = String::new();
         if rd.read_line(&mut h).is_err() || h.trim().is_empty() {
@@ -578,6 +593,7 @@ fn serve(st: &Mutex<State>, stream: TcpStream) {
                 "idempotency-key" => key = Some(v.trim().to_string()),
                 "authorization" => auth = Some(v.trim().to_string()),
                 "content-type" => ctype = v.trim().to_ascii_lowercase(),
+                "stripe-version" => version = Some(v.trim().to_string()),
                 _ => {}
             }
         }
@@ -602,6 +618,19 @@ fn serve(st: &Mutex<State>, stream: TcpStream) {
     let authorized = { r.auth.as_deref() == Some(&format!("Bearer {}", st.lock().unwrap().token)) };
     let (out, fault, params) = if !authorized {
         (error(401, "invalid_request_error", "api_key_invalid", "Invalid API Key provided"), None, Json::Null)
+    } else if let Some(v) = &version {
+        // o provedor local não conhece versão nenhuma da API: uma requisição que fixa uma versão
+        // é recusada, para que nenhuma execução contra ele passe por validação daquela versão
+        (
+            error(
+                400,
+                "invalid_request_error",
+                "version_not_validated",
+                &format!("o provedor local não valida a versão {v}"),
+            ),
+            None,
+            Json::Null,
+        )
     } else if r.method == "POST" && matches!(r.path.as_str(), "/v1/payment_intents" | "/v1/refunds") {
         write(st, &r, &route)
     } else if r.method == "GET" {
