@@ -644,7 +644,7 @@ muda).
 
 ### 10.3 A matriz recuperação × missão
 
-18 casos em `crates/athc/tests/agent01_conciliacao.rs`; o resumo em
+19 casos em `crates/athc/tests/agent01_conciliacao.rs`; o resumo em
 `examples/agent01/evidence/a3-matriz.json`, conferido por teste. Cada caso: a execução original,
 `athc recover`, `estado.py`, `relacao.py`, as conciliações (com o provedor mudando entre elas
 quando o caso pede) e `missao.py`.
@@ -665,7 +665,8 @@ quando o caso pede) e `missao.py`.
 | `requires_action`, ainda pendente | 3 | 3 | pendente → pendente | pendente |
 | **estorno `pending`, efetivado depois** | 3 | 3 | pendente → estornado | **concluída** |
 | estorno `pending`, efetivado entre duas leituras da mesma conciliação | 3 | 3 | estornado | concluída |
-| estorno `pending` que falha | 3 | 3 | o estorno não se efetivou | não concluída |
+| estorno `pending`, efetivado na terceira (última) leitura | 3 | 3 | estornado | concluída |
+| estorno `pending` que falha | 3 | 3 | cobrado sem estoque; o estorno não se efetivou | não concluída |
 | **`500` guardado na cobrança, com efeito** | 3 | 3 | — (sem identificador) | **desconhecida** (o cliente foi cobrado) |
 | `500` guardado na cobrança, sem efeito | 3 | 3 | — | desconhecida (nada foi cobrado) |
 | `500` guardado no estorno | 3 | 3 | estorno registrado | estorno a confirmar (sem o identificador do estorno) |
@@ -679,12 +680,13 @@ concluída** (com ou sem efeito); **obrigação transferida, missão desconhecid
 
 | | resultado |
 | --- | --- |
-| `agent01_conciliacao.rs` | 13 testes: certificação e "só lê"; a conciliação não tem como estornar (sem capacidade: `E0502`; com capacidade, decidido pela leitura: `E0412`, D15); a matriz; as divergências; acompanhamento limitado (seis leituras do estado em duas conciliações; o estado que muda na segunda leitura); o vínculo exige a linha inteira (só cliente e valor, outra moeda, outro valor, outro cliente, outro identificador, relação vazia: "desconhecida", sem ler estado nem estoque); identificador errado (de outro cliente, de outro pedido, inexistente); provedor fora do ar na conciliação; conciliações repetidas e simultâneas (mesma resposta, nenhuma escrita); dois estornos simultâneos no provedor local; registros trocados; a evidência; o achado da aridade (10.6) |
+| `agent01_conciliacao.rs` | 14 testes: certificação e "só lê"; a conciliação não tem como estornar (sem capacidade: `E0502`; com capacidade, decidido pela leitura: `E0412`, D15); a matriz; as divergências; acompanhamento limitado (seis leituras do estado em duas conciliações; o estado que muda na segunda leitura); o vínculo exige a linha inteira (só cliente e valor, outra moeda, outro valor, outro cliente, outro identificador, relação vazia: "desconhecida", sem ler estado nem estoque); identificador errado (de outro cliente, de outro pedido, inexistente); provedor fora do ar na conciliação; conciliações repetidas e simultâneas (mesma resposta, nenhuma escrita); dois estornos simultâneos no provedor local; estornos parciais; registros trocados; a evidência; o achado da aridade (10.6) |
 | `bench/agent01/tests/test_estado.py` | 14 testes (os 7 da A2, com as entradas encadeadas e as chaves no journal, e 7 novos: cadeia, WAL cortado, chaves divergentes, o limite M1, registros malformados, B4, a linha de comando) |
 | `bench/agent01/tests/test_missao.py` | 16 testes de `relacao.py` e `missao.py` |
 | `agent01.rs` | o teste da evidência roda o `estado.py` novo nos 43 cenários reais da A2: mesmos códigos, nenhum erro de cadeia ou de chave |
 | `agent01_janela.rs` | `observed` com um host que observa (M3) e a contagem das leituras do relógio (B5) |
-| mutações | `bench/agent01/mutacoes_a3.json` (utilitários, programa, provedor) e as 51 da A2 numa rodada inteira, com o commit gravado (`mutacoes_a2.json`, B1) |
+| mutações da A3 (`bench/agent01/mutacoes_a3.py`): 9 de `estado.py`, 6 de `relacao.py`, 11 de `missao.py`, 8 do programa, 3 do provedor | na primeira rodada inteira (sobre `f01dae0`), 34 de 37; sobreviveram o estorno parcial contado como integral, uma leitura só do estado do estorno e o estorno que falha sem voltar a contar na `charge`: eram lacunas de teste, fechadas (`estorno_parcial_nao_conclui_a_missao`, o caso da terceira leitura, a conciliação pela cobrança depois da falha). A rodada inteira seguinte está em `mutacoes_a3.json`, com o commit |
+| mutações da A2 | as 51 numa rodada inteira, sobre `f01dae0`, árvore limpa, com as cinco suítes do Λgent-01: **51 de 51** (`mutacoes_a2.json`, B1) |
 | corpus | `conciliacao.ath` no inventário dos posteriores (os dois handlers certificados); 713 vereditos históricos e 713 raízes do Codex inalterados |
 | gasto com API | US$ 0,00 |
 
@@ -731,6 +733,8 @@ passa a tupla num registro. Corrigir é mudar os runtimes: fica para decisão. O
   são conferidas, mas um hash não é assinatura: registros reescritos com a cadeia refeita passam.
 - **O acompanhamento não espera.** Três leituras seguidas por conciliação; esperar é repetir a
   conciliação mais tarde.
+- **Estornos parciais não concluem a missão**, nem quando somam o total: `settle_refund` confere um
+  estorno por vez, e a conciliação pela cobrança pede o identificador. É o lado conservador.
 - **`amount_refunded` e estorno pendente.** A documentação não diz se um estorno `pending` já
   conta em `amount_refunded`; o provedor local conta. Por isso a conciliação pela cobrança nunca
   declara "estornado": pede o identificador do estorno.

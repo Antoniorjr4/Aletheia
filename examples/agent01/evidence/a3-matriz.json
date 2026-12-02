@@ -771,15 +771,82 @@
       }
     },
     {
+      "cenario": "L7-estorno-pendente-efetivado-na-terceira-leitura",
+      "conciliacoes": [
+        {
+          "evento": "settle_refund",
+          "resultado": "concluída: estornado; pedido sem estoque",
+          "saida": 0
+        }
+      ],
+      "leitura": "a terceira (e última) leitura do estado, na mesma conciliação, vê o estorno concluído",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "estornado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 8,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k2"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
       "cenario": "L7-estorno-pendente-que-falha",
       "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "não concluída: cobrado sem estoque; estorno necessário: decisão humana",
+          "saida": 0
+        },
         {
           "evento": "settle_refund",
           "resultado": "não concluída: o estorno não se efetivou; cobrado sem estoque; estorno necessário: decisão humana",
           "saida": 0
         }
       ],
-      "leitura": "obrigação transferida; o estorno falhou no provedor: cobrado sem estoque, decisão humana",
+      "leitura": "obrigação transferida; o estorno falhou no provedor: pela cobrança, nada foi estornado (cobrado sem estoque); pelo estorno, não se efetivou. Decisão humana",
       "missao_py": {
         "concluida": false,
         "saida": 3,
