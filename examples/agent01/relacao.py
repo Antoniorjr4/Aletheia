@@ -3,6 +3,9 @@
 
     python3 examples/agent01/relacao.py --moeda brl --saida payments.json execução.wal journal.jsonl [journal.jsonl …]
 
+Os journals são os de TODOS os passos da execução (`run`, cada `resume`), em ordem: a fita
+(`execução.wal.tape`, exigida) marca cada passo, e cada journal tem de casar com o seu.
+
 A conciliação (`conciliacao.ath`) recebe o identificador da cobrança de um humano, como dado não
 confiável, e só o liga a um pedido se o objeto lido do provedor (cliente, pedido, valor, moeda)
 for uma linha desta relação, junto com o identificador. Este utilitário monta a linha a partir do

@@ -290,6 +290,47 @@ class Estado(unittest.TestCase):
             mod.estado(wal, journal, None, exigir_fita=True)
         self.assertEqual(mod.estado(chain([HEAD]), chain([START, END]), None, exigir_fita=True)[0], 0)
 
+    def test_ligacao_por_passo(self):
+        # (quarta rodada) os caminhos reais que a ligação tem de aceitar, e o que ela recusa
+        wal = chain([HEAD, intent("k1"), close("k1")])
+        origem = {"kind": "origin", "detail": {"run": "r"}}
+
+        def fita(*rets):
+            return chain([origem] + [{"kind": k, "detail": d} for k, d in rets])
+
+        nota = {"key": None, "tool": "customer_note", "dt_us": 1452, "r": {"ok": {"t": "ficha"}}}
+        jnota = {"kind": "tool", "detail": {"key": None, "tool": "customer_note", "latency": 0.001452231, "result": "ficha"}}
+        cob = ("ret", {"key": "k1", "tool": "charge", "dt_us": round(LAT["k1"] * 1e6), "r": {"ok": {"t": "pi_sim_000001"}}})
+        # o retorno recusado pelo monitor (R0640) tem a sua entrada `tool` no journal
+        r0640 = ("ret", {"key": None, "tool": "customer_note", "dt_us": 1452, "r": {"err": ["R0640", "fora do tipo"]}})
+        j = chain([START, jnota, {"kind": "abort", "detail": {"code": "R0640"}}])
+        self.assertEqual(mod.estado(chain([HEAD]), j, fita(r0640))[0], 1)
+        # a recusa do provedor (R0600) não tem entrada `tool`: fica de fora do sentido inverso
+        r0600 = ("ret", {"key": None, "tool": "customer_note", "dt_us": 1500, "r": {"err": ["R0600", "HTTP 503"]}})
+        self.assertEqual(mod.estado(chain([HEAD]), chain([START, {"kind": "abort", "detail": {"code": "R0600"}}]), fita(r0600))[0], 1)
+        # a operação reconciliada pelo tratador: `resolved`, com o retorno com ou sem duração
+        resolved = {"kind": "resolved", "detail": {"key": "k1", "status": "done"}}
+        jres = chain([START, jnota, mint("k1"), resolved, END])
+        walr = chain([HEAD, intent("k1"), close("k1", evidence="reconcile")])
+        self.assertEqual(mod.estado(walr, jres, fita(("ret", nota), cob))[0], 0)
+        sem_dur = ("ret", {"key": "k1", "tool": "charge", "dt_us": None, "r": {"ok": {"t": "pi_sim_000001"}}})
+        self.assertEqual(mod.estado(walr, jres, fita(("ret", nota), sem_dur))[0], 0)
+        # sentido inverso: a fita tem uma chamada bem-sucedida que o journal não tem
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, chain([START] + ran("k1") + [END]), fita(("ret", nota), ("value", {"key": "k1", "value": {"t": "pi_sim_000001"}}), cob))
+        # uma leitura sem chave com a mesma duração e outro valor: o journal não é deste passo
+        # (só esta conferência pega: as leituras não passam pelo WAL)
+        joutra = dict(jnota, detail=dict(jnota["detail"], result="outra ficha"))
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(chain([HEAD]), chain([START, joutra, END]), fita(("ret", nota)))
+        self.assertIn("outro valor na fita", str(c.exception))
+        self.assertEqual(mod.estado(chain([HEAD]), chain([START, jnota, END]), fita(("ret", nota)))[0], 0)
+        # MÉDIA-B da terceira rodada: a recusa (`tool_failed`) de uma operação que o WAL não tem
+        tf = {"kind": "tool_failed", "detail": {"key": "k1", "tool": "charge", "error": "403"}}
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(chain([HEAD]), chain([START, mint("k1"), tf, {"kind": "abort", "detail": {"code": "R0600"}}]))
+        self.assertIn("o WAL não tem", str(c.exception))
+
     def test_resposta_no_journal_e_fechamento_so_pela_recuperacao(self):
         # M-3 da revisão da A3: o WAL de uma execução morta depois do envio e fechada por
         # `recover`, com o journal de outra execução que recebeu a resposta: o journal é de outro

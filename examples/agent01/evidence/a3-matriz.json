@@ -411,6 +411,65 @@
       }
     },
     {
+      "cenario": "queda-recover-escala-e-a-retomada-resolve",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "concluída: cobrado; pedido atendível",
+          "saida": 0
+        }
+      ],
+      "leitura": "a recuperação escala (o provedor responde 409 aos reenvios); a retomada resolve pelo tratador, sem duração na fita: as duas concluem",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "cobrado_e_atendivel"
+      },
+      "passos": [
+        {
+          "passo": "run --kill-at sent:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        },
+        {
+          "passo": "resume",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 5,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 0,
+        "programa": "terminou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
       "cenario": "provedor-fora-do-ar-na-reconciliacao",
       "conciliacoes": [
         {
