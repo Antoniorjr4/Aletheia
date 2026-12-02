@@ -8,6 +8,9 @@ restaurado. Não rode em paralelo com outra compilação; rode DEPOIS de `cargo 
 rede. O documento de saída registra o commit testado e se a árvore estava limpa.
 
     python3 bench/agent01/mutacoes_a3.py [--out bench/agent01/mutacoes_a3.json] [--so E-1,M-2] [--ancoras]
+
+As rodadas inteiras ficam versionadas: `mutacoes_a3_rodada1.json` (f01dae0, 34/37),
+`mutacoes_a3_rodada2.json` (aa4c7c4, 49/50) e `mutacoes_a3.json` (a última).
 """
 import json, os, subprocess, sys
 
@@ -52,11 +55,15 @@ MUTATIONS = [
      "            if k not in intencoes and False:\n                raise OutraExecucao(f\"WAL incompleto: a fita registra"),
     ("E-14 a resposta no journal com o fechamento só pela recuperação passa", EST,
      "            if quer and fechou and quer not in evidencias.get(k, set()):", "            if False:"),
+    ("E-15 o journal não é ligado à fita pela duração das chamadas", EST,
+     "        ligar_journal_a_fita(journal, fita)", "        pass"),
     # ---- relacao.py
     ("R-7 a fita não é exigida", REL,
      '    if fita is None and exigir_fita and any(e.get("kind") == "intent" for e in wal[1:]):', "    if False:"),
     ("R-8 o estorno de outra cobrança é aceito", REL,
      "        if alvo is None or (cobrada is not None and alvo != cobrada):", "        if False:"),
+    ("R-9 os journals não são ligados à fita", REL,
+     '            estado.ligar_journal_a_fita(j, fita, f"journal {i}")', "            pass"),
     ("R-1 identificadores contraditórios: fica o primeiro", REL,
      "        if len(achados) > 1:", "        if len(achados) > 1 and False:"),
     ("R-2 a fita do `recover` não é lida", REL,
@@ -102,6 +109,12 @@ MUTATIONS = [
      '        if cobranca_aplicada and v[1] == "sem_cobranca":', "        if False:"),
     ("M-15 a execução interrompida conclui a missão", MIS,
      '    if obr["programa"] == "interrompido" and m[1]:', "    if False:"),
+    ("M-16 a conciliação que vale pode ser de antes dos registros de agora", MIS,
+     "        if sorted(regs or []) != atuais:", "        if False:"),
+    ("M-17 o veredito não é conferido contra o evento", MIS,
+     '    if veredito not in POR_EVENTO[inicio["event"]]:', "    if False:"),
+    ("M-18 a fita da conciliação não é exigida", MIS,
+     "    if cfita is None:\n        raise OutraExecucao(\"a fita da conciliação", "    if False:\n        raise OutraExecucao(\"a fita da conciliação"),
     # ---- o programa de conciliação
     ("P-1 o vínculo não confere a relação", PRG,
      '      s.binds("payments", customer, order, amount, currency, payment),', "      true,"),

@@ -48,15 +48,18 @@ Uma operação conta como **aplicada** quando o WAL a fecha com qualquer estado 
 `failed` (hoje só existe `done`; um estado novo não é lido como "não aplicada").
 
 A ligação entre os arquivos é uma corrente: o WAL e a fita pelo identificador da execução
-(`run`) e pelo programa; a fita e o journal pelo resultado de cada operação com chave; o WAL e o
-journal pelas chaves, pelos argumentos e pela evidência de cada fechamento.
+(`run`) e pelo programa; a fita e o journal por cada chamada de ferramenta ao vivo (a mesma
+ferramenta, a mesma chave, a mesma duração medida em microssegundos, na mesma ordem) e pelo
+resultado de cada operação com chave; o WAL e o journal pelas chaves, pelos argumentos e pela
+evidência de cada fechamento.
 
 Limites:
-  * o journal não traz o identificador da execução. **Dois journals de execuções do mesmo pedido,
-    com o mesmo `run` (`--run-id` repetido), os mesmos argumentos e os mesmos resultados, não são
-    distinguíveis** (mudar o journal de todos os programas ficou fora da A3, por decisão de 01/12).
-    Sem `--run-id`, o `athc` sorteia um, e a fita de outra execução é recusada. Use um journal por
-    execução (`--journal`), nunca o padrão compartilhado;
+  * o journal não traz o identificador da execução (mudar o journal de todos os programas ficou
+    fora da A3, por decisão de 01/12). O que fica sem ligação: (a) um journal sem nenhuma chamada
+    ao vivo (uma retomada que só reexecutou a fita) não se liga à fita; (b) a fita e o journal de
+    OUTRA execução, trocados juntos, ao lado deste WAL, se as duas execuções têm o mesmo `run`
+    (`--run-id` repetido) e o mesmo programa. Sem `--run-id`, o `athc` sorteia um, e (b) não
+    acontece. Use um journal por execução (`--journal`), nunca o padrão compartilhado;
   * um WAL cortado numa fronteira de registro é um prefixo íntegro da cadeia: o corte só é
     detectado quando o journal registra algo que o WAL não tem. Um WAL e um journal cortados
     juntos, no mesmo ponto, passam por uma execução interrompida (3), o que é conservador;
@@ -140,6 +143,36 @@ def conferir_fita(wal, fita):
         if len(vs) > 1:
             raise OutraExecucao(f"fita contraditória: a operação {k} tem os resultados {sorted(vs)}")
     return {k: next(iter(vs)) for k, vs in vals.items() if vs}, set(vals)
+
+
+def ligar_journal_a_fita(journal, fita, nome="journal"):
+    """Cada chamada de ferramenta AO VIVO do journal tem o seu retorno na fita, na mesma ordem,
+    com a mesma ferramenta, a mesma chave e a mesma duração medida (`latency` no journal, `dt_us`
+    na fita; o mesmo processo grava os dois). A duração é medida em microssegundos: o journal de
+    outra execução não casa com esta fita. As reexecuções da retomada (`replayed`, `resumed`)
+    não geram retorno novo e não entram."""
+    rets = [
+        (d.get("tool"), d.get("key"), d.get("dt_us"))
+        for d in (e.get("detail", {}) for e in fita[1:] if e.get("kind") == "ret")
+    ]
+    i = 0
+    for e in journal:
+        if e.get("kind") != "tool":
+            continue
+        d = e.get("detail", {})
+        lat = d.get("latency")
+        if not isinstance(lat, (int, float)):
+            raise OutraExecucao(f"{nome}: chamada sem duração registrada ({d.get('tool')})")
+        quer = round(lat * 1e6)
+        while i < len(rets) and not (
+            rets[i][0] == d.get("tool") and rets[i][1] == d.get("key") and isinstance(rets[i][2], int) and abs(rets[i][2] - quer) <= 1
+        ):
+            i += 1
+        if i == len(rets):
+            raise OutraExecucao(
+                f"{nome} de outra execução: a chamada a `{d.get('tool')}` não tem o retorno correspondente na fita"
+            )
+        i += 1
 
 
 def conferir_chaves(wal, journal, terminou, fita=None):
@@ -226,6 +259,8 @@ def estado(wal, journal, fita=None, exigir_fita=False):
     if fita is None and exigir_fita and tem_operacao:
         raise OutraExecucao("a fita da execução (`<wal>.tape`) é exigida: o WAL tem operações com chave")
     fita_conferida = conferir_fita(wal, fita) if fita is not None else None
+    if fita is not None:
+        ligar_journal_a_fita(journal, fita)
     cabeca = wal[0]["detail"]
     inicio = journal[0] if journal and journal[0]["kind"] == "start" else None
     if inicio is None or any(inicio["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):

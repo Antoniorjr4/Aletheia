@@ -58,19 +58,26 @@ def mint(k):
     return {"kind": "mint", "detail": {"key": k}}
 
 
-def tool(k, result="pi_sim_000001", args=None):
-    return {"kind": "tool", "detail": {"key": k, "args": args or ARGS[k], "commit": True, "result": result}}
+TOOL = {"k1": "charge", "k2": "refund"}
+LAT = {"k1": 0.002114092, "k2": 0.001402516}
+
+
+def tool(k, result="pi_sim_000001", args=None, latency=None):
+    return {"kind": "tool", "detail": {"key": k, "tool": TOOL[k], "args": args or ARGS[k], "commit": True, "result": result,
+                                       "latency": latency if latency is not None else LAT[k]}}
 
 
 def transfer(k):
     return {"kind": "transfer", "detail": {"key": k, "tool": "charge"}}
 
 
-def tape(values, run="r"):
-    """A fita de retomada: a origem e, para cada operação, o valor e o retorno."""
+def tape(values, run="r", lat=None):
+    """A fita de retomada: a origem e, para cada operação, o valor e o retorno (com a duração)."""
+    lat = lat or LAT
     es = [{"kind": "origin", "detail": {"run": run}}]
     for k, v in values.items():
-        es += [{"kind": "value", "detail": {"key": k, "value": {"t": v}}}, {"kind": "ret", "detail": {"key": k, "r": {"ok": {"t": v}}}}]
+        es += [{"kind": "value", "detail": {"key": k, "value": {"t": v}}},
+               {"kind": "ret", "detail": {"key": k, "tool": TOOL[k], "dt_us": round(lat[k] * 1e6), "r": {"ok": {"t": v}}}}]
     return chain(es)
 
 
@@ -249,6 +256,14 @@ class Estado(unittest.TestCase):
         # a fita sem a operação que o journal executou
         with self.assertRaises(mod.OutraExecucao):
             mod.estado(wal, journal, tape({}))
+        # o journal de outra execução com o MESMO resultado: a duração medida não casa
+        mesmo = chain([START, mint("k1"), tool("k1", latency=0.003), END])
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(wal, mesmo, tape({"k1": "pi_sim_000001"}))
+        self.assertIn("outra execução", str(c.exception))
+        # um journal sem nenhuma chamada ao vivo não se liga à fita (limite declarado)
+        so_reexecucao = chain([START, mint("k1"), {"kind": "resumed", "detail": {"key": "k1", "outcome": "done", "tool": "charge"}}, END])
+        self.assertEqual(mod.estado(wal, so_reexecucao, tape({"k1": "pi_sim_000001"}))[0], 0)
         # a fita contraditória
         t = tape({"k1": "pi_sim_000001"})
         t = chain([{"kind": x["kind"], "detail": x["detail"]} for x in t] + [{"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_x"}}}])

@@ -74,24 +74,45 @@ def execucao(wal, journal):
     return chain([HEAD] + wal), [chain([START] + journal)]
 
 
-def conc(event="settle", args=(PI,), result="concluída: cobrado; pedido atendível", reads=None, rows=(ROW,), agent="Conciliador", end=True, keyed=False, program=None):
-    head = {"kind": "run", "detail": {"agent": agent, "event": event, "args": list(args), "run": "c", "program": program or missao.CONCILIADOR}}
-    start = {"kind": "start", "detail": {"agent": agent, "event": event, "args": list(args)}}
-    lidas = reads if reads is not None else {
-        "charge_customer": "cus_ACME", "charge_order": "pedido-1001", "charge_amount": 12000, "charge_currency": "brl",
-    }
-    j = [start]
-    for t, v in lidas.items():
-        j.append(ev("tool", key=None, tool=t, args=[{"cap": ["Pay.Read"]}, args[0]], commit=False, result=v))
-        if t == "charge_amount" and rows is not None:
-            j.append(ev("snapshot", inventories={"payments": list(rows)}))
-    wal = [head]
-    if keyed:
-        wal += [ev("intent", key="k1", tool="refund", args=[CAP, PI, "k1"]), ev("close", key="k1", status="done", evidence="reply")]
-        j += [ev("mint", key="k1"), ev("tool", key="k1", tool="refund", args=[CAP, PI, "k1"], commit=True, result="re_x")]
-    if end:
-        j.append(ev("end", aborted_by_handler=False, result=result) if result is not None else ev("abort", code="R0601"))
-    return chain(wal), chain(j)
+class Conc:
+    """Uma conciliação fabricada: WAL, journal e fita, montados quando os registros da execução
+    original (as cabeças das cadeias) são conhecidos."""
+
+    def __init__(self, event="settle", args=(PI,), result="concluída: cobrado; pedido atendível", reads=None,
+                 rows=(ROW,), agent="Conciliador", end=True, keyed=False, program=None, regs=None, tape=True,
+                 tape_run="c", lat_shift=0):
+        self.__dict__.update(locals())
+        del self.__dict__["self"]
+
+    def make(self, atuais):
+        program = self.program or missao.CONCILIADOR
+        head = {"kind": "run", "detail": {"agent": self.agent, "event": self.event, "args": list(self.args), "run": "c", "program": program}}
+        start = {"kind": "start", "detail": {"agent": self.agent, "event": self.event, "args": list(self.args)}}
+        lidas = self.reads if self.reads is not None else {
+            "charge_customer": "cus_ACME", "charge_order": "pedido-1001", "charge_amount": 12000, "charge_currency": "brl",
+        }
+        j, rets = [start], []
+        for n, (t, v) in enumerate(lidas.items()):
+            lat = 0.0012 + n * 0.0001
+            j.append(ev("tool", key=None, tool=t, args=[{"cap": ["Pay.Read"]}, self.args[0]], commit=False, result=v, latency=lat))
+            rets.append(ev("ret", key=None, tool=t, dt_us=round(lat * 1e6) + self.lat_shift, r={"ok": {"t": v}}))
+            if t == "charge_amount" and self.rows is not None:
+                regs = atuais if self.regs is None else list(self.regs)
+                j.append(ev("snapshot", inventories={"payments": list(self.rows), "registros": regs}))
+        wal = [head]
+        if self.keyed:
+            wal += [ev("intent", key="k1", tool="refund", args=[CAP, PI, "k1"]), ev("close", key="k1", status="done", evidence="reply")]
+            j += [ev("mint", key="k1"), ev("tool", key="k1", tool="refund", args=[CAP, PI, "k1"], commit=True, result="re_x", latency=0.002)]
+            rets.append(ev("value", key="k1", value={"t": "re_x"}))
+            rets.append(ev("ret", key="k1", tool="refund", dt_us=2000, r={"ok": {"t": "re_x"}}))
+        if self.end:
+            j.append(ev("end", aborted_by_handler=False, result=self.result) if self.result is not None else ev("abort", code="R0601"))
+        fita = chain([ev("origin", run=self.tape_run, program=program)] + rets) if self.tape else None
+        return chain(wal), chain(j), fita
+
+
+def conc(**k):
+    return Conc(**k)
 
 
 class Relacao(unittest.TestCase):
@@ -159,7 +180,8 @@ class Relacao(unittest.TestCase):
 class Missao(unittest.TestCase):
     def run_(self, wal, journal, concs=(), fita=None):
         w, js = execucao(wal, journal)
-        return missao.missao(w, js, list(concs), fita)
+        atuais = relacao.cabecas(w, js, fita)
+        return missao.missao(w, js, [c.make(atuais) for c in concs], fita)
 
     def situacao(self, *a, **k):
         saida, doc = self.run_(*a, **k)
@@ -208,12 +230,54 @@ class Missao(unittest.TestCase):
                 if m.split(":")[0] in ("concluída", "não concluída", "sem cobrança", "pendente", "desconhecida", "divergente", "estorno registrado"):
                     literais.add(m)
         self.assertEqual(literais, set(missao.VEREDITOS))
-        # (a cobrança transferida com o identificador observado: nenhum veredito é desmentido pelo WAL)
-        wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("escalate", key="k1", reason="transferred")]
-        j = [ev("mint", key="k1"), ev("timeout_unknown", key="k1", observed={"id": PI}), ev("transfer", key="k1", tool="charge"), HANDLER]
-        for v, (sit, concl) in missao.VEREDITOS.items():
-            saida, doc = self.run_(wal, j, [conc(result=v)])
-            self.assertEqual((saida, doc["missao"]["situacao"]), (0 if concl else 3, sit), v)
+        # e o que cada handler devolve é o que `POR_EVENTO` diz (o corpo de cada `on`)
+        partes = re.split(r"\n  on (\w+)\(", src)
+        for ev_name, corpo in zip(partes[1::2], partes[2::2]):
+            do_handler = {m for m in re.findall(r'"([^"]*:[^"]*)"', corpo) if m in missao.VEREDITOS}
+            self.assertEqual(do_handler, missao.POR_EVENTO[ev_name], ev_name)
+        self.assertEqual(set(missao.POR_EVENTO["settle"]) | set(missao.POR_EVENTO["settle_refund"]), set(missao.VEREDITOS))
+        # (a cobrança e o estorno transferidos com os identificadores observados: nenhum veredito é
+        # desmentido pelo WAL)
+        wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("escalate", key="k1", reason="transferred"),
+               ev("intent", key="k2", tool="refund", args=REFUND_ARGS), ev("escalate", key="k2", reason="transferred")]
+        j = [ev("mint", key="k1"), ev("timeout_unknown", key="k1", observed={"id": PI}), ev("mint", key="k2"),
+             ev("timeout_unknown", key="k2", observed={"id": RE}), ev("transfer", key="k2", tool="refund"), HANDLER]
+        for event, args in (("settle", (PI,)), ("settle_refund", (PI, RE))):
+            for v in missao.POR_EVENTO[event]:
+                sit, concl = missao.VEREDITOS[v]
+                saida, doc = self.run_(wal, j, [conc(event=event, args=args, result=v)])
+                self.assertEqual((saida, doc["missao"]["situacao"]), (0 if concl else 3, sit), v)
+            # um veredito do outro evento é recusado
+            outro = next(iter(set(missao.VEREDITOS) - missao.POR_EVENTO[event]))
+            with self.assertRaises(OutraExecucao):
+                self.run_(wal, j, [conc(event=event, args=args, result=outro)])
+
+    def test_a_conciliacao_que_vale_e_a_dos_registros_de_agora(self):
+        # ALTA-1 da segunda rodada: a conciliação feita antes de a execução mudar (retomada,
+        # recuperação) não vale, qualquer que seja o desfecho do estorno
+        wal, j = charged()
+        velha = conc(regs=["wal:velho"])
+        with self.assertRaises(OutraExecucao) as c:
+            self.run_(wal, j + [END], [velha])
+        self.assertIn("outro estado dos registros", str(c.exception))
+        with self.assertRaises(OutraExecucao):
+            self.run_(wal, j + [END], [conc(), velha])
+        # uma anterior, de antes, superada pela última, feita agora
+        self.assertEqual(self.situacao(wal, j + [END], [velha, conc()]), (0, "cobrado_e_atendivel"))
+        # sem a fotografia (`registros` ausente) também não vale
+        with self.assertRaises(OutraExecucao):
+            self.run_(wal, j + [END], [conc(regs=[])])
+
+    def test_a_conciliacao_e_a_execucao_do_programa(self):
+        # MÉDIA-2 da segunda rodada: o journal (que traz o veredito) ligado à fita e ao WAL dela
+        wal, j = charged()
+        for nome, c in {
+            "sem fita": conc(tape=False),
+            "fita de outra execução": conc(tape_run="outra"),
+            "journal que não casa com a fita": conc(lat_shift=50),
+        }.items():
+            with self.assertRaises(OutraExecucao, msg=nome):
+                self.run_(wal, j + [END], [c])
 
     def test_vale_a_ultima_conciliacao(self):
         wal, j = charged()

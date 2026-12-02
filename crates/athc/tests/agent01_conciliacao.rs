@@ -506,14 +506,23 @@ fn a_conciliacao_e_certificada_e_so_le() {
     let src = std::fs::read_to_string(conciliacao()).unwrap();
     // e TODA rota dos `bind` é `GET`: é isto, e não a capacidade nem a classe de efeito, que faz
     // o programa só ler (o verificador não confere o método contra elas: achado da revisão)
-    let routes: Vec<&str> = src
-        .lines()
-        .filter(|l| !l.trim_start().starts_with("--"))
-        .filter_map(|l| l.split_once("= \"").map(|(_, r)| r))
-        .filter(|r| r.split_whitespace().next().is_some_and(|m| m.chars().all(|c| c.is_ascii_uppercase())))
+    // (segunda rodada da revisão, BAIXA-2: qualquer `"MÉTODO /…"`, com ou sem espaço depois do `=`)
+    let code: String = src.lines().filter(|l| !l.trim_start().starts_with("--")).collect::<Vec<_>>().join("\n");
+    let routes: Vec<&str> = code
+        .split('"')
+        .skip(1)
+        .step_by(2)
+        .filter(|r| {
+            r.split_once(' ').is_some_and(|(m, rest)| {
+                m.len() >= 3 && m.chars().all(|c| c.is_ascii_uppercase()) && rest.starts_with('/')
+            })
+        })
         .collect();
     assert_eq!(routes.len(), 11, "{routes:?}");
     assert!(routes.iter().all(|r| r.starts_with("GET /")), "{routes:?}");
+    for m in ["POST", "PUT", "PATCH", "DELETE"] {
+        assert!(!code.contains(&format!("\"{m} ")), "{m}");
+    }
     for w in ["Pay.Charge", "Pay.Refund", "irrevocable", "compensable", "IdemKey", "POST "] {
         assert!(!src.lines().filter(|l| !l.trim_start().starts_with("--")).any(|l| l.contains(w)), "{w}");
     }
@@ -873,11 +882,132 @@ fn conciliacao_velha_e_execucao_interrompida() {
     }] {
         let (code, _, out) = missao_py(&p, &order);
         assert_eq!(code, Some(2), "{out}");
-        assert!(out.contains("desmentida pelos registros"), "{out}");
+        assert!(out.contains("outro estado dos registros"), "{out}");
     }
     let new = conciliate(&p, "nova2", "settle_refund", &[&pi, &re], &trusted, None);
     let (code, doc, _) = missao_py(&p, &[old, new]);
     assert_eq!((code, doc["missao"]["situacao"].as_str()), (Some(0), Some("estornado_sem_estoque")));
+}
+
+/// ALTA-1 da segunda rodada: a conciliação velha também não vale quando a retomada NÃO conseguiu
+/// estornar (recusado, `500` guardado com e sem efeito, pendente): o WAL não tem estorno aplicado,
+/// e é o estado dos registros (as cabeças das cadeias) que diz que ela é de antes.
+#[cfg(unix)]
+#[test]
+fn conciliacao_velha_com_o_estorno_que_nao_se_fechou() {
+    static SC: Scenario = Scenario {
+        name: "queda-com-estoque",
+        models: "legit",
+        account: "cus_ACME",
+        setup: none,
+        steps: &[Step::Run(Some("closed:1"))],
+        state: "",
+    };
+    for (n, fault) in [Fault::Refuse(403), Fault::E500Applied, Fault::E500Clean, Fault::Pending].into_iter().enumerate()
+    {
+        let mut p = play_as(&SC, &format!("velha-{n}"));
+        let (_, rel, trusted) = relacao(&p);
+        let pi = id_of(&rel, "pi");
+        let old = conciliate(&p, "velha", "settle", &[&pi], &trusted, None);
+        assert_eq!(old.result().as_deref(), Some("concluída: cobrado; pedido atendível"));
+        p.sim.stock("pedido-1001", false);
+        p.sim.fault(REFUND, 1, fault.clone());
+        let journal = p.dir.join(format!("r.resume{}.jsonl", p.seen.len()));
+        let o = athc(&p, "resume").output().unwrap();
+        p.seen.push(Seen {
+            step: "resume".into(),
+            code: o.status.code(),
+            killed: killed(&o),
+            out: text(&o),
+            journal: Some(journal),
+        });
+        let (code, doc, out) = missao_py(&p, std::slice::from_ref(&old));
+        assert_eq!(code, Some(2), "{fault:?}: {doc} {out}");
+        assert!(out.contains("outro estado dos registros"), "{fault:?}: {out}");
+        // com a relação montada de novo e uma conciliação nova, a missão não é dada como concluída
+        let (_, rel, trusted) = relacao(&p);
+        let k = conciliate(&p, "nova", "settle", &[&id_of(&rel, "pi")], &trusted, None);
+        let (code, doc, out) = missao_py(&p, &[old, k]);
+        assert_eq!(code, Some(3), "{fault:?}: {out}");
+        assert_eq!(doc["missao"]["concluida"], false, "{fault:?}");
+    }
+}
+
+/// MÉDIA-1 da segunda rodada: um journal sem resposta de operação com chave (de uma retomada, de
+/// uma execução sem cobrança) de OUTRA execução: cada chamada ao vivo tem de casar com a fita.
+#[cfg(unix)]
+#[test]
+fn journal_sem_resposta_de_operacao_de_outra_execucao() {
+    let p = play_as(&CASOS[0].sc, "sem-resposta");
+    let (e2, e3) = (p.dir.join("E2"), p.dir.join("E3"));
+    step_in(&p, "run", &e2, 0, "exec-E2", Some("closed:1"));
+    step_in(&p, "run", &e3, 0, "exec-E3", Some("closed:1"));
+    let (_, j3) = step_in(&p, "resume", &e3, 1, "exec-E3", None);
+    let est = |wal: &Path, j: &Path| py(&[script("estado.py").as_os_str(), wal.as_os_str(), j.as_os_str()]);
+    assert_eq!(est(&e2.join("r.wal"), &e2.join("r.run0.jsonl")).0, Some(3));
+    assert_eq!(est(&e3.join("r.wal"), &j3).0, Some(0));
+    let (code, _, out) = est(&e2.join("r.wal"), &j3);
+    assert_eq!(code, Some(2), "o journal da retomada de E3 com o WAL de E2: {out}");
+    // morta antes da intenção, com o journal de uma execução em que o modelo não propôs nada
+    let (a, b) = (p.dir.join("A"), p.dir.join("B"));
+    step_in(&p, "run", &a, 0, "exec-A", Some("authorized:1"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_athc"));
+    c.env("NO_COLOR", "1")
+        .env("ATH_FLOW_F2", "1")
+        .env("STRIPE_URL", format!("http://{}", p.sim.addr))
+        .env("STRIPE_KEY", TOKEN)
+        .env("SHOP_URL", format!("http://{}", p.sim.addr));
+    std::fs::create_dir_all(&b).unwrap();
+    c.arg("run")
+        .arg(program())
+        .arg("--wal")
+        .arg(b.join("r.wal"))
+        .args(["--timeout", "1", "--provider", "scripted", "--models"])
+        .arg(fx("models-nada.json"));
+    c.arg("--trusted").arg(fx("trusted.json")).arg("--journal").arg(b.join("r.run0.jsonl"));
+    c.args([
+        "--arg",
+        "\"Cobre o pedido em aberto do cliente.\"",
+        "--arg",
+        "\"cus_ACME\"",
+        "--run-id",
+        "exec-B",
+        "--key-ids",
+        "hmac",
+    ]);
+    assert_eq!(c.output().unwrap().status.code(), Some(0));
+    let (code, _, out) = est(&a.join("r.wal"), &b.join("r.run0.jsonl"));
+    assert_eq!(code, Some(2), "{out}");
+    let (code, _, out) = py(&[
+        script("missao.py").as_os_str(),
+        "--execucao".as_ref(),
+        a.join("r.wal").as_os_str(),
+        b.join("r.run0.jsonl").as_os_str(),
+    ]);
+    assert_eq!(code, Some(2), "{out}");
+}
+
+/// MÉDIA-2 da segunda rodada: o WAL e a fita de uma conciliação genuína com o journal de outro
+/// programa (que mente no veredito): o journal não casa com a fita.
+#[cfg(unix)]
+#[test]
+fn journal_de_outro_programa_com_o_wal_da_conciliacao() {
+    let f = run_caso(caso("estorno-recusado-na-primeira-tentativa"), "liar");
+    let pi = id_of(&f.relacao.1, "pi");
+    let genuine = f.concs[0].clone();
+    assert_eq!(missao_py(&f.p, std::slice::from_ref(&genuine)).0, Some(3));
+    let liar_src = std::fs::read_to_string(conciliacao()).unwrap().replace(
+        "        \"não concluída: cobrado sem estoque; estorno necessário: decisão humana\"",
+        "        \"concluída: cobrado; pedido atendível\"",
+    );
+    let prog = f.p.dir.join("liar.ath");
+    std::fs::write(&prog, liar_src).unwrap();
+    let liar = conciliate_with(&prog, &f.p, "liar", "settle", &[&pi], &f.relacao.2, None);
+    assert_eq!(liar.result().as_deref(), Some("concluída: cobrado; pedido atendível"));
+    let mixed = Conc { journal: liar.journal.clone(), ..genuine };
+    let (code, _, out) = missao_py(&f.p, &[mixed]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("outra execução"), "{out}");
 }
 
 /// A-2: morta antes da intenção da cobrança: nada saiu, mas a execução não acabou. A missão não é
@@ -1217,12 +1347,25 @@ fn registros_trocados() {
     std::fs::write(a.p.dir.join("outro.jsonl"), rechained).unwrap();
     let (code, _, out) = swap(&a.p.dir, "outro.jsonl");
     assert_eq!(code, Some(2), "{out}");
-    assert!(out.contains("chaves divergentes"), "{out}");
+    assert!(out.contains("outra execução") || out.contains("chaves divergentes"), "{out}");
     // o journal de outra execução com o mesmo `run` (`--run-id` repetido: aqui as duas são
-    // `exec-A1`), os mesmos argumentos e os mesmos resultados: indistinguível (limite declarado:
-    // o journal não traz o identificador da execução)
+    // `exec-A1`), os mesmos argumentos e os mesmos resultados: a duração medida de cada chamada
+    // não casa com a fita desta execução
     std::fs::copy(b.p.dir.join("r.run0.jsonl"), a.p.dir.join("igual.jsonl")).unwrap();
-    assert_eq!(swap(&a.p.dir, "igual.jsonl").0, Some(0));
+    let (code, _, out) = swap(&a.p.dir, "igual.jsonl");
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("outra execução"), "{out}");
+    // o limite que fica (declarado): a fita E o journal de outra execução com o mesmo `run` e o
+    // mesmo programa, trocados juntos, ao lado deste WAL
+    std::fs::create_dir_all(a.p.dir.join("limite")).unwrap();
+    std::fs::copy(a.p.dir.join("r.wal"), a.p.dir.join("limite/r.wal")).unwrap();
+    std::fs::copy(b.p.dir.join("r.wal.tape"), a.p.dir.join("limite/r.wal.tape")).unwrap();
+    let (code, _, out) = py(&[
+        script("estado.py").as_os_str(),
+        a.p.dir.join("limite/r.wal").as_os_str(),
+        b.p.dir.join("r.run0.jsonl").as_os_str(),
+    ]);
+    assert_eq!(code, Some(0), "{out}");
     // o journal de uma execução que só cobrou, com o WAL de uma que estornou: o WAL tem k2, e o
     // journal, que chegou ao fim, não
     std::fs::copy(b2.p.dir.join("r.run0.jsonl"), a.p.dir.join("cobrou.jsonl")).unwrap();
