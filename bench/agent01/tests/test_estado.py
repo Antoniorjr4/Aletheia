@@ -253,6 +253,14 @@ class Estado(unittest.TestCase):
         # a fita registra uma operação que o WAL não tem (WAL e journal cortados juntos)
         with self.assertRaises(mod.OutraExecucao):
             mod.estado(chain([HEAD]), chain([START]), tape({"k1": "pi_sim_000001"}))
+        # a queda entre o journal e a fita (o retorno não chegou à fita; o valor, gravado antes do
+        # `close`, sim): o journal de outra execução, com outro resultado para k1, passa pela folga
+        # da ligação por passo, e só o valor da fita o recusa
+        so_valor_k1 = chain([{"kind": "origin", "detail": {"run": "r"}}, {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}}])
+        self.assertEqual(mod.estado(wal, chain([START] + ran("k1")), so_valor_k1)[0], 3)
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(wal, chain([START, mint("k1"), tool("k1", "pi_sim_000004")]), so_valor_k1)
+        self.assertIn("um resultado no journal e outro na fita", str(c.exception))
         # a fita com o valor (da recuperação) de uma operação que o WAL não tem: só esta
         # conferência pega (não há retorno ao vivo para a ligação por passo)
         so_valor = chain([{"kind": "origin", "detail": {"run": "r"}}, {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}}])
