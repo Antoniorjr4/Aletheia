@@ -59,7 +59,10 @@ Limites:
   * o journal não traz o identificador da execução (mudar o journal de todos os programas ficou
     fora da A3, por decisão de 01/12). A ligação journal × fita é por conteúdo, e por isso tem
     limites: (a) dois passos sem nenhuma chamada ao vivo bem-sucedida (só reexecução da fita, ou
-    abortados antes da primeira resposta) não se distinguem; (b) a duração é medida em
+    abortados antes da primeira resposta) não se distinguem, a não ser pela reexecução, que é
+    conferida contra o WAL e a fita (`conferir_reexecucao`, e o desfecho de cada chave em
+    `conferir_chaves`); a 5ª revisão mediu o que sobra: 388 em ~33,5 milhões de trocas de
+    journal com efeito não conservador, todas 3 → 1 com o WAL já registrando a recusa; (b) a duração é medida em
     microssegundos e repete: o journal de outra execução cujo passo teve exatamente as mesmas
     chamadas, com os mesmos valores e as mesmas durações, passa. Com UMA chamada no passo, a
     revisão mediu, no provedor local, chance de 1 em 100 a 1 em 400 por par de execuções (no
@@ -68,7 +71,9 @@ Limites:
     pela chave, e a última chamada de um journal interrompido (a folga da queda) não é conferida;
     (c) a fita e o journal de OUTRA execução, trocados juntos
     ao lado deste WAL, passam se as duas têm o mesmo `run` (`--run-id` repetido) e o mesmo
-    programa. Sem `--run-id`, o `athc` sorteia um, e (c) não acontece. Use um journal por execução
+    programa; a fita trocada sozinha, com o mesmo `run` e programa, também passa aqui (o
+    `relacao.py` a recusa pelo journal do primeiro passo). Sem `--run-id`, o `athc` sorteia um, e
+    (c) não acontece. Use um journal por execução
     (`--journal`), nunca o padrão compartilhado;
   * um WAL cortado numa fronteira de registro é um prefixo íntegro da cadeia: o corte só é
     detectado quando o journal registra algo que o WAL não tem. Um WAL e um journal cortados
@@ -235,9 +240,44 @@ def ligar_journal_a_fita(journal, seg, nome="journal"):
             )
 
 
+def _encerra(journal, i):
+    """Depois da entrada `i`, o journal acaba (interrompido), aborta ou cai no tratador."""
+    if i + 1 >= len(journal):
+        return True
+    s = journal[i + 1]
+    return s.get("kind") == "abort" or (s.get("kind") == "end" and bool(s.get("detail", {}).get("aborted_by_handler")))
+
+
+def conferir_reexecucao(journal, fita, passo, nome="journal"):
+    """(quinta rodada) A reexecução da fita no journal do passo `passo` (0: o `run`; n: a n-ésima
+    retomada). O `run` não tem o que reexecutar. Cada chamada sem chave reexecutada é um retorno
+    de um passo anterior da fita (mesma ferramenta e mesmo contador); se esse retorno foi uma
+    recusa, a reexecução a repete, e o journal aborta (ou cai no tratador) logo em seguida."""
+    rets, seg = {}, 0
+    for e in fita[1:]:
+        if e.get("kind") == "resume":
+            seg += 1
+            continue
+        d = e.get("detail", {})
+        if seg < passo and e.get("kind") == "ret" and d.get("key") is None and isinstance(d.get("r"), dict):
+            rets[(d.get("tool"), d.get("n"))] = "ok" in d["r"]
+    for i, e in enumerate(journal):
+        d = e.get("detail", {})
+        if e.get("kind") in ("replayed", "resumed") and passo == 0:
+            raise OutraExecucao(f"{nome} de outra execução: reexecuta a fita no `run`, em que não há o que reexecutar")
+        if e.get("kind") == "replayed" and d.get("key") is None:
+            ok = rets.get((d.get("tool"), d.get("n")))
+            if ok is None:
+                raise OutraExecucao(
+                    f"{nome} de outra execução: reexecuta `{d.get('tool')}` ({d.get('n')}), que a fita não registra antes deste passo"
+                )
+            if not ok and not _encerra(journal, i):
+                raise OutraExecucao(f"{nome} de outra execução: reexecuta a recusa de `{d.get('tool')}` e continua")
+
+
 def conferir_chaves(wal, journal, terminou, fita=None):
     """Chaves e argumentos do journal contra os do WAL (e os resultados contra os da fita)."""
-    intencoes, desfechos, escaladas, evidencias, status = {}, set(), set(), {}, {}
+    intencoes, desfechos, escaladas, evidencias, status, transferidas = {}, set(), set(), {}, {}, set()
     for e in wal[1:]:
         k = _chave(e.get("detail", {}))
         if e["kind"] == "intent":
@@ -254,6 +294,8 @@ def conferir_chaves(wal, journal, terminou, fita=None):
             desfechos.add(k)
             if e["kind"] == "escalate":
                 escaladas.add(k)
+                if e["detail"].get("reason") == "transferred":
+                    transferidas.add(k)
             else:
                 evidencias.setdefault(k, set()).add(e["detail"].get("evidence"))
                 status[k] = e["detail"].get("status")
@@ -270,6 +312,9 @@ def conferir_chaves(wal, journal, terminou, fita=None):
         # (quinta rodada) a retomada repete o desfecho gravado: a operação que o WAL fechou como
         # falha, reexecutada, aborta (ou cai no tratador) logo em seguida; a retomada que a
         # reconcilia (`resumed`) registra o mesmo desfecho do WAL
+        # e a operação transferida ao humano: a retomada repete a transferência (o tratador)
+        if k in transferidas and (e["kind"] == "resumed" or (e["kind"] == "replayed" and not _encerra(journal, i))):
+            raise OutraExecucao(f"chaves divergentes: o WAL transferiu {k} ao humano, e o journal a retoma e continua")
         if e["kind"] == "resumed" and k in status and d.get("outcome") not in (None, status[k]):
             raise OutraExecucao(f"chaves divergentes: a retomada registra {d.get('outcome')!r} para {k}, e o WAL {status[k]!r}")
         if e["kind"] == "replayed" and status.get(k) == "failed" and i + 1 < len(journal):
@@ -334,6 +379,7 @@ def estado(wal, journal, fita=None, exigir_fita=False):
     if fita is not None:
         # o journal dado é o do último passo: casa com o último segmento da fita
         ligar_journal_a_fita(journal, segmentos(fita)[-1])
+        conferir_reexecucao(journal, fita, sum(1 for e in fita if e.get("kind") == "resume"))
     cabeca = wal[0]["detail"]
     inicio = journal[0] if journal and journal[0]["kind"] == "start" else None
     if inicio is None or any(inicio["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):
