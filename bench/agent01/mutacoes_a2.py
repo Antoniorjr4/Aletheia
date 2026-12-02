@@ -141,7 +141,8 @@ MUTATIONS = [
      '                    let _ = write!(self.out, " {:?} {:?})", r.header, r.refused);', '                    let _ = write!(self.out, " {:?})", r.header);'),
 ]
 
-SUITES = ["agent01", "agent01_legado", "agent01_janela", "agent01_provedor"]
+# (A3: a suíte da conciliação também depende do runtime, e entra na rodada)
+SUITES = ["agent01", "agent01_legado", "agent01_janela", "agent01_provedor", "agent01_conciliacao"]
 
 
 def suites():
@@ -172,6 +173,8 @@ def main():
         return
     only = sys.argv[sys.argv.index("--so") + 1].split(",") if "--so" in sys.argv else None
     todo = [m for m in MUTATIONS if only is None or any(m[0].startswith(o + " ") for o in only)]
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    dirty = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     base = suites()
     if base:
         sys.exit(f"as suítes não passam sem mutação: {base}")
@@ -193,12 +196,22 @@ def main():
         print(("detectada " if ok else "SOBREVIVEU ") + name + (f": {', '.join(failed[:4])}" if failed else ""), flush=True)
         results.append({"mutacao": name, "arquivo": path, "detectada": ok, "testes": failed})
     survived = [r["mutacao"] for r in results if not r["detectada"]]
-    doc = {"total": len(results), "detectadas": len(results) - len(survived), "sobreviventes": survived, "mutacoes": results}
+    # (A3, dívida B1 da quarta revisão: o documento diz de que commit é e se a rodada foi inteira)
+    doc = {
+        "commit": commit,
+        "arvore_limpa": dirty == "",
+        "rodada": "integral" if only is None else "parcial (fundida com a anterior)",
+        "suites": SUITES,
+        "total": len(results),
+        "detectadas": len(results) - len(survived),
+        "sobreviventes": survived,
+        "mutacoes": results,
+    }
     if out_path:
         with open(os.path.join(ROOT, out_path), "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
             f.write("\n")
-    print(f"{doc['detectadas']} de {doc['total']} detectadas")
+    print(f"{doc['detectadas']} de {doc['total']} detectadas (commit {commit[:7]}, árvore {'limpa' if not dirty else 'ALTERADA'})")
     sys.exit(1 if survived else 0)
 
 

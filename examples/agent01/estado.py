@@ -10,51 +10,159 @@ saída do `athc`: decide por este, que lê o WAL e o journal do último `athc ru
 O WAL sozinho não basta: ele registra as operações com chave, não o fim do programa. Uma execução
 morta entre a cobrança e o estorno deixa um WAL sem nada em aberto. Por isso o journal é exigido.
 
+Este utilitário responde pela **execução** (as obrigações do WAL e o fim do programa). Se a
+missão de negócio foi concluída (o cliente cobrado por um pedido atendível, ou estornado) é outra
+pergunta, respondida por `missao.py` com a conciliação (`conciliacao.ath`).
+
     0  concluída: o programa chegou ao fim (`end` é a última entrada do journal, sem desvio do
        tratador) e toda operação com chave tem desfecho com evidência
     1  falhou sem efeito: o programa abortou (`abort`), nada ficou em aberto e NENHUMA operação
        com chave foi aplicada
-    3  NÃO concluída, exige um humano ou a retomada. Qualquer um destes:
+    3  NÃO concluída, exige um humano. Qualquer um destes:
          - há obrigação transferida (o efeito pode ter acontecido; conferir no provedor);
          - há intenção sem desfecho, ou o journal não termina em `end`/`abort` (a execução foi
            interrompida; retomar com `athc resume`, não só `athc recover`);
          - o tratador encerrou a execução (`transfer`): mesmo que a obrigação tenha sido fechada
-           depois por `athc recover`, o programa não continuou;
+           depois por `athc recover`, o programa não continuou, e `athc resume` repete o desfecho
+           gravado (não consulta o estoque nem estorna). O que falta é uma decisão humana, com a
+           conciliação (`missao.py`) como insumo;
          - o programa abortou DEPOIS de uma operação aplicada (por exemplo: cobrou, e o estorno
-           foi recusado): o que foi aplicado ficou sem a continuação do programa;
+           foi recusado). `athc resume` repete o aborto; o que foi aplicado ficou sem a
+           continuação do programa;
          - o WAL tem saga aberta, pendente ou com resíduo
-    2  o WAL ou o journal não pôde ser lido, ou o journal não é desta execução (agente, evento
-       ou argumentos diferentes dos do cabeçalho do WAL)
+    2  o WAL ou o journal não pôde ser lido ou não confere: cadeia de hashes quebrada; registro
+       sem os campos esperados; o journal não é desta execução (agente, evento ou argumentos
+       diferentes dos do cabeçalho do WAL); chaves divergentes (uma chave em um e não no outro,
+       ou a mesma chave com argumentos diferentes); WAL incompleto (o journal registra o envio,
+       o desfecho ou a transferência de uma operação que o WAL não tem)
 
 Imprime um JSON. Não altera nada e não fala com ninguém.
 
+Uma operação conta como **aplicada** quando o WAL a fecha com qualquer estado que não seja
+`failed` (hoje só existe `done`; um estado novo não é lido como "não aplicada").
+
 Limites:
   * o journal não traz o identificador da execução. A conferência com o WAL é pelo agente, pelo
-    evento e pelos argumentos: dois pedidos idênticos não são distinguidos. Use um journal por
-    execução (`--journal`), nunca o padrão compartilhado;
+    evento, pelos argumentos, pelas chaves e pelos argumentos de cada operação. **Dois journals de
+    execuções do mesmo pedido, com o mesmo desfecho, não são distinguíveis** sem o identificador
+    da execução no journal (mudar o journal de todos os programas ficou fora da A3, por decisão
+    de 01/12). Use um journal por execução (`--journal`), nunca o padrão compartilhado;
+  * um WAL cortado numa fronteira de registro é um prefixo íntegro da cadeia: o corte só é
+    detectado quando o journal registra algo que o WAL não tem. Um WAL e um journal cortados
+    juntos, no mesmo ponto, passam por uma execução interrompida (3), o que é conservador;
   * este utilitário lê o que o agente registrou. Ele não vê o que o agente não sabe (por exemplo,
     uma cobrança duplicada por um relógio local errado: `docs/AGENT-01.md`, riscos residuais).
 """
-import json
+import os
 import sys
 
+_AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(_AQUI, "..", "..", "runtimes", "python"))
 
-def linhas(path):
-    with open(path, encoding="utf-8") as f:
-        return [json.loads(l) for l in f.read().split("\n") if l.strip()]
+from aletheia_runtime import blake3, canon  # noqa: E402  (a mesma cadeia do runtime Python)
+
+GENESIS = "0" * 64
+
+# entradas do journal que mostram uma operação com chave chegando ao WAL
+_COM_INTENCAO = ("tool", "resolved", "timeout_unknown", "reconcile", "transfer", "resumed", "window_blocked")
 
 
 class OutraExecucao(Exception):
     pass
 
 
+def linhas(path):
+    with open(path, encoding="utf-8") as f:
+        texto = f.read()
+    return [canon.loads(l) for l in texto.split("\n") if l.strip()]
+
+
+def cadeia(entradas, nome):
+    """Confere o encadeamento BLAKE3 (o mesmo do ARX e do runtime Python)."""
+    prev = GENESIS
+    for i, e in enumerate(entradas):
+        if not isinstance(e, dict) or "hash" not in e or "kind" not in e:
+            raise OutraExecucao(f"{nome}: o registro {i} não tem `kind` e `hash`")
+        corpo = {k: v for k, v in e.items() if k != "hash"}
+        if corpo.get("prev") != prev:
+            raise OutraExecucao(f"{nome}: o registro {i} não continua a cadeia (`prev`)")
+        if blake3.hexdigest(canon.dumps(corpo).encode("utf-8")) != e["hash"]:
+            raise OutraExecucao(f"{nome}: o hash do registro {i} não confere com o conteúdo")
+        if not isinstance(e.get("detail", {}), dict):
+            raise OutraExecucao(f"{nome}: o registro {i} tem `detail` que não é um objeto")
+        prev = e["hash"]
+
+
+def _chave(d):
+    k = d.get("key")
+    return k if isinstance(k, str) and k else None
+
+
+def conferir_chaves(wal, journal, terminou):
+    """Chaves e argumentos do journal contra os do WAL."""
+    intencoes, desfechos, escaladas = {}, set(), set()
+    for e in wal[1:]:
+        k = _chave(e.get("detail", {}))
+        if e["kind"] == "intent":
+            if k is None:
+                raise OutraExecucao("WAL: intenção sem chave")
+            if k in intencoes:
+                raise OutraExecucao(f"WAL: a chave {k} tem duas intenções")
+            intencoes[k] = e["detail"].get("args")
+        elif e["kind"] in ("close", "escalate"):
+            if k is None:
+                raise OutraExecucao(f"WAL: `{e['kind']}` sem chave")
+            if k not in intencoes:
+                raise OutraExecucao(f"WAL: desfecho da chave {k} sem intenção antes dele")
+            desfechos.add(k)
+            if e["kind"] == "escalate":
+                escaladas.add(k)
+    cunhadas, usadas = set(), {}
+    for e in journal:
+        d = e.get("detail", {})
+        k = _chave(d)
+        if k is None:
+            continue
+        if e["kind"] == "mint":
+            cunhadas.add(k)
+        elif e["kind"] in _COM_INTENCAO:
+            usadas.setdefault(k, []).append(e)
+    for k, es in usadas.items():
+        if k not in intencoes:
+            raise OutraExecucao(
+                f"WAL incompleto ou de outra execução: o journal registra a operação {k}, que o WAL não tem"
+            )
+        for e in es:
+            d = e["detail"]
+            if e["kind"] == "tool" and canon.dumps(d.get("args")) != canon.dumps(intencoes[k]):
+                raise OutraExecucao(f"chaves divergentes: a operação {k} tem outros argumentos no journal e no WAL")
+            fechou = (e["kind"] == "tool" and "result" in d) or (
+                e["kind"] in ("resolved", "resumed") and d.get("status", d.get("outcome")) is not None
+            )
+            if fechou and k not in desfechos:
+                raise OutraExecucao(f"WAL incompleto: o journal registra o desfecho de {k}, e o WAL não")
+            if e["kind"] == "transfer" and k not in escaladas:
+                raise OutraExecucao(f"WAL incompleto: o journal registra a transferência de {k}, e o WAL não")
+    if terminou:
+        # o journal de um `run` ou `resume` que chegou ao fim percorre o programa inteiro: toda
+        # operação do WAL foi cunhada nele (a retomada cunha de novo as chaves já gravadas)
+        for k in intencoes:
+            if k not in cunhadas:
+                raise OutraExecucao(f"chaves divergentes: a operação {k} do WAL não aparece no journal")
+
+
 def estado(wal, journal):
     if not wal or wal[0].get("kind") not in ("run", "run-keyids1"):
         raise OutraExecucao("o WAL não começa pelo cabeçalho de uma execução")
+    cadeia(wal, "WAL")
+    cadeia(journal, "journal")
     cabeca = wal[0]["detail"]
-    inicio = next((e for e in journal if e["kind"] == "start"), None)
+    inicio = journal[0] if journal and journal[0]["kind"] == "start" else None
     if inicio is None or any(inicio["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):
         raise OutraExecucao("o journal não é o desta execução (agente, evento ou argumentos diferentes dos do WAL)")
+    ultimo = journal[-1]
+    terminou = ultimo["kind"] in ("end", "abort")
+    conferir_chaves(wal, journal, terminou)
     transferidas, abertas, motivo, aplicadas = [], [], {}, []
     sagas, residuo = set(), False
     for e in wal[1:]:
@@ -65,7 +173,7 @@ def estado(wal, journal):
         elif e["kind"] == "close":
             abertas = [x for x in abertas if x != k]
             transferidas = [x for x in transferidas if x != k]
-            if d.get("status") == "done" and k not in aplicadas:
+            if d.get("status") != "failed" and k not in aplicadas:
                 aplicadas.append(k)
         elif e["kind"] == "escalate":
             abertas = [x for x in abertas if x != k]
@@ -79,8 +187,7 @@ def estado(wal, journal):
             residuo = residuo or bool(d.get("residual"))
         elif e["kind"] == "saga_pending":
             residuo = True
-    ultimo = journal[-1] if journal else None
-    if ultimo is None or ultimo["kind"] not in ("end", "abort"):
+    if not terminou:
         programa = "interrompido"
     elif ultimo["kind"] == "abort":
         programa = "abortou"
@@ -106,12 +213,15 @@ def estado(wal, journal):
 
 
 def main():
+    if len(sys.argv) != 3:
+        print(canon.dumps({"erro": "uso: estado.py <wal> <journal>"}))
+        return 2
     try:
         saida, r = estado(linhas(sys.argv[1]), linhas(sys.argv[2]))
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, OutraExecucao) as e:
-        print(json.dumps({"erro": str(e)}, ensure_ascii=False))
+        print(canon.dumps({"erro": str(e)}))
         return 2
-    print(json.dumps(r, ensure_ascii=False))
+    print(canon.dumps(r))
     return saida
 
 

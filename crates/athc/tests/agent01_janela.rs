@@ -42,7 +42,12 @@ const LIMIT: i64 = 82_800;
 static NOW: AtomicI64 = AtomicI64::new(0);
 static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// Quantas vezes o runtime leu o relógio de parede (A3, dívida B5: o relatório da A2 dizia que,
+/// sem janela declarada, o relógio não é lido, e nenhum teste contava as leituras).
+static READS: AtomicI64 = AtomicI64::new(0);
+
 fn clock() -> Option<u64> {
+    READS.fetch_add(1, Ordering::SeqCst);
     u64::try_from(NOW.load(Ordering::SeqCst)).ok()
 }
 
@@ -139,7 +144,9 @@ fn kinds(j: &[Json]) -> Vec<&str> {
 fn sem_janela_declarada_nada_muda() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     for (tag, now, jump) in [("sem-a", -1, 0), ("sem-b", 1_000, 365 * 86_400), ("sem-c", 1_000_000, -999_999)] {
+        READS.store(0, Ordering::SeqCst);
         let r = run(tag, now, |log| H { window: None, jump, slow: 0, resend: Err(false), log });
+        assert_eq!(READS.load(Ordering::SeqCst), 0, "{tag}: o relógio foi lido sem janela declarada");
         assert_eq!(r.result.as_deref(), Ok("\"transferida\""), "{tag}");
         assert_eq!(r.log, vec!["call pay", "resend pay", "resend pay", "resend pay"], "{tag}");
         assert!(intent(&r)["detail"].get("at").is_none(), "{tag}: {}", intent(&r));
@@ -155,7 +162,10 @@ fn sem_janela_declarada_nada_muda() {
 #[test]
 fn a_intencao_grava_o_instante_anterior_ao_envio() {
     let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    READS.store(0, Ordering::SeqCst);
     let r = run("at", 5_000, |log| H { window: Some(DAY), jump: 600, slow: 0, resend: Ok("pago"), log });
+    // (o contador está ligado: com a janela declarada, o relógio é lido)
+    assert!(READS.load(Ordering::SeqCst) > 0);
     assert_eq!(r.result.as_deref(), Ok("\"feito\""));
     assert_eq!(intent(&r)["detail"]["at"], 5_000);
     assert_eq!(r.log, vec!["call pay", "resend pay"]);
@@ -408,4 +418,85 @@ fn o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal() {
     let new = arx.recover_with(3, false);
     assert!(log.borrow().is_empty(), "{:?}", log.borrow());
     assert!(new[0]["detail"]["reason"].as_str().unwrap().contains("(9000)"), "{new:?}");
+}
+
+/// Um host que **observa**: devolve em `observed()` o que guarda (consumido na leitura), como o
+/// `bind` faz depois de uma resposta classificada como desconhecida. O host `H` acima não observa
+/// nada, e por isso as asserções de `observed` ausente nos testes acima não exercitavam o filtro
+/// `tries > 0` da recuperação (achado M3 da quarta revisão).
+struct Observing {
+    inner: H,
+    seen: Option<Json>,
+    /// o que o host passa a observar a cada reenvio
+    on_resend: Option<Json>,
+}
+
+impl Host for Observing {
+    fn call(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.inner.call(tool, args)
+    }
+    fn resend(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        if let Some(o) = &self.on_resend {
+            self.seen = Some(o.clone());
+        }
+        self.inner.resend(tool, args)
+    }
+    fn window(&self, tool: &str) -> Option<u64> {
+        self.inner.window(tool)
+    }
+    fn observed(&mut self) -> Option<Json> {
+        self.seen.take()
+    }
+    fn summary(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// **A3, dívida M3.** A escalada da recuperação leva o `observed` só quando houve reenvio nesta
+/// passagem. Sem reenvio (janela bloqueada, combustível zero), um `observed` que o host ainda
+/// guarde (de outra operação, de antes) não é anexado à obrigação; com reenvio, o da última
+/// resposta é.
+#[test]
+fn o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let det =
+        intent(&run("obs-origem", 5_000, |log| H { window: Some(DAY), jump: 0, slow: 0, resend: Err(false), log }))
+            ["detail"]
+            .clone();
+    let stale = serde_json::json!({ "status": 200, "state": "alheio", "id": "pi_de_outra_operacao" });
+    let fresh = serde_json::json!({ "status": 500, "stored": true, "resend": true });
+    // (agora, combustível, escalada antes?, reenvios esperados, observed esperado)
+    type Case<'a> = (&'a str, i64, u32, bool, usize, Option<&'a Json>);
+    let cases: [Case; 4] = [
+        ("bloqueada-pela-janela", 5_000 + LIMIT + 1, 3, false, 0, None),
+        ("sem-combustivel", 5_001, 0, false, 0, None),
+        ("reenviou", 5_001, 3, false, 3, Some(&fresh)),
+        ("reenviou-escalada", 5_001, 2, true, 2, Some(&fresh)),
+    ];
+    for (name, now, fuel, escalated, sends, want) in cases {
+        let c = athc::compile(SRC).unwrap();
+        let p = wal_path(&format!("obs-{name}"));
+        {
+            let mut w = arx::wal::Wal::open(p.clone()).unwrap();
+            w.append(1.0, "intent", det.clone());
+            if escalated {
+                w.append(2.0, "escalate", serde_json::json!({ "key": "k1", "reason": "transferred" }));
+            }
+        }
+        let log: Log = Rc::new(RefCell::new(Vec::new()));
+        NOW.store(now, Ordering::SeqCst);
+        let h = Observing {
+            inner: H { window: Some(DAY), jump: 0, slow: 0, resend: Err(false), log: log.clone() },
+            seen: Some(stale.clone()),
+            on_resend: Some(fresh.clone()),
+        };
+        let mut arx = Arx::new(&c.module, Box::new(h), Box::new(M));
+        arx.wall = clock;
+        arx.wal = Some(arx::wal::Wal::open(p).unwrap());
+        let new = arx.recover_with(fuel, escalated);
+        assert_eq!(log.borrow().len(), sends, "{name}: {:?}", log.borrow());
+        assert_eq!(new.len(), 1, "{name}: {new:?}");
+        assert_eq!(new[0]["kind"], "escalate", "{name}");
+        assert_eq!(new[0]["detail"].get("observed"), want, "{name}: {new:?}");
+    }
 }

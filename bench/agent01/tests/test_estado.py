@@ -1,18 +1,29 @@
-"""Regressões de `examples/agent01/estado.py` (Λgent-01, A2; revisão independente, N1 e R3-1/R3-2).
+"""Regressões de `examples/agent01/estado.py` (Λgent-01, A2 e A3).
 
 O utilitário decide se uma execução do agente está concluída. Errar para "concluída" é o defeito
-grave: cada caso aqui é um WAL e um journal mínimos, escritos à mão, com o código esperado.
+grave: cada caso aqui é um WAL e um journal mínimos, escritos à mão, com o código esperado. Desde a
+A3 os dois arquivos são encadeados por BLAKE3 (como os que o ARX grava) e o journal tem de citar
+as mesmas chaves que o WAL: os casos montam a cadeia e as entradas `mint`/`tool` correspondentes.
+Os pares produzidos por execuções reais estão nos testes Rust (`agent01.rs`, `agent01_conciliacao.rs`).
 """
 
+import copy
 import importlib.util
 import os
+import sys
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("estado", os.path.join(HERE, "..", "..", "..", "examples", "agent01", "estado.py"))
+ROOT = os.path.join(HERE, "..", "..", "..")
+sys.path.insert(0, os.path.join(ROOT, "runtimes", "python"))
+from aletheia_runtime import blake3, canon  # noqa: E402
+
+spec = importlib.util.spec_from_file_location("estado", os.path.join(ROOT, "examples", "agent01", "estado.py"))
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 
+CAP = {"cap": ["Pay.Charge", "Pay.Read", "Pay.Refund"]}
+ARGS = {"k1": [CAP, "cus_ACME", 12000, "pedido-1001", "k1"], "k2": [CAP, "pi_sim_000001", "k2"]}
 HEAD = {"kind": "run-keyids1", "detail": {"agent": "Cobrador", "event": "bill", "args": ["pedido", "cus_ACME"], "run": "r"}}
 START = {"kind": "start", "detail": {"agent": "Cobrador", "event": "bill", "args": ["pedido", "cus_ACME"]}}
 END = {"kind": "end", "detail": {"aborted_by_handler": False, "result": "cobrado"}}
@@ -20,8 +31,19 @@ HANDLER = {"kind": "end", "detail": {"aborted_by_handler": True, "result": "pend
 ABORT = {"kind": "abort", "detail": {"code": "R0600"}}
 
 
-def intent(k):
-    return {"kind": "intent", "detail": {"key": k, "tool": "charge"}}
+def chain(entries):
+    """Encadeia como o ARX: `seq`, `prev` e `hash` (BLAKE3 do corpo canônico)."""
+    out, prev = [], "0" * 64
+    for i, e in enumerate(entries):
+        body = {"seq": i, "t": 0.0, "kind": e["kind"], "detail": copy.deepcopy(e["detail"]), "prev": prev}
+        body["hash"] = blake3.hexdigest(canon.dumps(body).encode("utf-8"))
+        prev = body["hash"]
+        out.append(body)
+    return out
+
+
+def intent(k, args=None):
+    return {"kind": "intent", "detail": {"key": k, "tool": "charge" if k == "k1" else "refund", "args": args or ARGS[k]}}
 
 
 def close(k, status="done"):
@@ -32,66 +54,201 @@ def escalate(k, reason="transferred"):
     return {"kind": "escalate", "detail": {"key": k, "reason": reason}}
 
 
+def mint(k):
+    return {"kind": "mint", "detail": {"key": k}}
+
+
+def tool(k, result="pi_sim_000001", args=None):
+    return {"kind": "tool", "detail": {"key": k, "args": args or ARGS[k], "commit": True, "result": result}}
+
+
+def transfer(k):
+    return {"kind": "transfer", "detail": {"key": k, "tool": "charge"}}
+
+
+def ran(*ks):
+    """O journal de um passo que cunhou e executou as chaves `ks`, com resposta."""
+    out = []
+    for k in ks:
+        out += [mint(k), tool(k)]
+    return out
+
+
 class Estado(unittest.TestCase):
+    def doc(self, wal, journal):
+        return mod.estado(chain([HEAD] + wal), chain([START] + journal))
+
     def saida(self, wal, journal):
-        return mod.estado([HEAD] + wal, journal)[0]
+        return self.doc(wal, journal)[0]
+
+    def erro(self, wal, journal, trecho):
+        with self.assertRaises(mod.OutraExecucao) as c:
+            self.doc(wal, journal)
+        self.assertIn(trecho, str(c.exception))
 
     def test_concluida(self):
-        self.assertEqual(self.saida([intent("k1"), close("k1")], [START, END]), 0)
-        self.assertEqual(self.saida([], [START, END]), 0)
-        self.assertEqual(self.saida([intent("k1"), close("k1"), intent("k2"), close("k2")], [START, END]), 0)
+        self.assertEqual(self.saida([intent("k1"), close("k1")], ran("k1") + [END]), 0)
+        self.assertEqual(self.saida([], [END]), 0)
+        self.assertEqual(
+            self.saida([intent("k1"), close("k1"), intent("k2"), close("k2")], ran("k1", "k2") + [END]), 0
+        )
 
     def test_falhou_sem_efeito(self):
-        self.assertEqual(self.saida([intent("k1"), close("k1", "failed")], [START, ABORT]), 1)
-        self.assertEqual(self.saida([], [START, ABORT]), 1)
+        self.assertEqual(self.saida([intent("k1"), close("k1", "failed")], [mint("k1"), ABORT]), 1)
+        self.assertEqual(self.saida([], [ABORT]), 1)
 
     def test_abortou_depois_de_uma_operacao_aplicada(self):
         # cobrou; o estorno foi recusado; o programa abortou: o cliente está cobrado (R3-1)
         wal = [intent("k1"), close("k1"), intent("k2"), close("k2", "failed")]
-        saida, doc = mod.estado([HEAD] + wal, [START, ABORT])
+        saida, doc = self.doc(wal, ran("k1") + [mint("k2"), ABORT])
         self.assertEqual((saida, doc["aplicadas"], doc["programa"]), (3, ["k1"], "abortou"))
-        self.assertEqual(self.saida([intent("k1"), close("k1")], [START, ABORT]), 3)
+        self.assertEqual(self.saida([intent("k1"), close("k1")], ran("k1") + [ABORT]), 3)
+
+    def test_aplicada_e_todo_estado_que_nao_e_failed(self):
+        # B4 (quarta revisão): um estado futuro de fechamento não pode cair em "não aplicada"
+        saida, doc = self.doc([intent("k1"), close("k1", "settled")], [mint("k1"), ABORT])
+        self.assertEqual((saida, doc["aplicadas"]), (3, ["k1"]))
+        saida, doc = self.doc([intent("k1"), close("k1", "failed")], [mint("k1"), ABORT])
+        self.assertEqual((saida, doc["aplicadas"]), (1, []))
 
     def test_interrompida(self):
         # morta entre a cobrança e o estorno: nada em aberto no WAL, journal sem fim (N1)
-        self.assertEqual(self.saida([intent("k1"), close("k1")], [START]), 3)
-        self.assertEqual(self.saida([intent("k1")], [START]), 3)
-        self.assertEqual(self.saida([], [START]), 3)
+        self.assertEqual(self.saida([intent("k1"), close("k1")], ran("k1")), 3)
+        self.assertEqual(self.saida([intent("k1")], [mint("k1")]), 3)
+        self.assertEqual(self.saida([], []), 3)
         # o fim tem de ser a ÚLTIMA entrada: um `end` seguido de mais entradas não é o fim
-        self.assertEqual(self.saida([intent("k1"), close("k1")], [START, END, {"kind": "tool", "detail": {}}]), 3)
-        self.assertEqual(self.saida([intent("k1"), close("k1")], [START, END, START]), 3)
+        self.assertEqual(self.saida([intent("k1"), close("k1")], ran("k1") + [END, {"kind": "note", "detail": {}}]), 3)
+        self.assertEqual(self.saida([intent("k1"), close("k1")], ran("k1") + [END, START]), 3)
+        # retomada interrompida antes de cunhar de novo uma chave do WAL: não é divergência
+        self.assertEqual(self.saida([intent("k1"), close("k1"), intent("k2")], ran("k1")), 3)
 
     def test_transferida(self):
-        self.assertEqual(self.saida([intent("k1"), escalate("k1")], [START, HANDLER]), 3)
-        self.assertEqual(self.saida([intent("k1"), escalate("k1", "window: x")], [START, HANDLER]), 3)
+        j = [mint("k1"), transfer("k1"), HANDLER]
+        self.assertEqual(self.saida([intent("k1"), escalate("k1")], j), 3)
+        self.assertEqual(self.saida([intent("k1"), escalate("k1", "window: x")], j), 3)
         # fechada depois por `recover`: a obrigação some, mas o programa parou no tratador
-        self.assertEqual(self.saida([intent("k1"), escalate("k1"), close("k1")], [START, HANDLER]), 3)
+        self.assertEqual(self.saida([intent("k1"), escalate("k1"), close("k1")], j), 3)
         # um `recover` posterior ao fim do programa escalou algo
-        self.assertEqual(self.saida([intent("k1"), close("k1"), intent("k2"), escalate("k2", "sem resposta conclusiva")], [START, END]), 3)
+        wal = [intent("k1"), close("k1"), intent("k2"), escalate("k2", "sem resposta conclusiva")]
+        self.assertEqual(self.saida(wal, ran("k1") + [mint("k2"), END]), 3)
         # reescalada depois de fechada
-        self.assertEqual(self.saida([intent("k1"), escalate("k1"), close("k1"), escalate("k1")], [START, END]), 3)
+        wal = [intent("k1"), escalate("k1"), close("k1"), escalate("k1")]
+        self.assertEqual(self.saida(wal, [mint("k1"), END]), 3)
 
     def test_sagas(self):
         begin = {"kind": "saga_begin", "detail": {"saga": 1}}
-        self.assertEqual(self.saida([begin, intent("k1"), close("k1")], [START, END]), 3)
-        self.assertEqual(self.saida([begin, {"kind": "saga_end", "detail": {"saga": 1, "residual": 2}}], [START, END]), 3)
-        self.assertEqual(self.saida([{"kind": "saga_pending", "detail": {"saga": 1}}], [START, END]), 3)
-        self.assertEqual(self.saida([begin, {"kind": "saga_end", "detail": {"saga": 1, "residual": 0}}], [START, END]), 0)
+        self.assertEqual(self.saida([begin, intent("k1"), close("k1")], ran("k1") + [END]), 3)
+        self.assertEqual(self.saida([begin, {"kind": "saga_end", "detail": {"saga": 1, "residual": 2}}], [END]), 3)
+        self.assertEqual(self.saida([{"kind": "saga_pending", "detail": {"saga": 1}}], [END]), 3)
+        self.assertEqual(self.saida([begin, {"kind": "saga_end", "detail": {"saga": 1, "residual": 0}}], [END]), 0)
 
     def test_journal_de_outra_execucao(self):
+        wal = chain([HEAD, intent("k1"), close("k1")])
         for outro in (
             {"agent": "Cobrador", "event": "bill", "args": ["pedido", "cus_BETA"]},
             {"agent": "Outro", "event": "bill", "args": ["pedido", "cus_ACME"]},
             {"agent": "Cobrador", "event": "pay", "args": ["pedido", "cus_ACME"]},
         ):
             with self.assertRaises(mod.OutraExecucao):
-                mod.estado([HEAD, intent("k1"), close("k1")], [{"kind": "start", "detail": outro}, END])
+                mod.estado(wal, chain([{"kind": "start", "detail": outro}] + ran("k1") + [END]))
         with self.assertRaises(mod.OutraExecucao):
-            mod.estado([HEAD], [END])
+            mod.estado(chain([HEAD]), chain([END]))
         with self.assertRaises(mod.OutraExecucao):
-            mod.estado([], [START, END])
+            mod.estado([], chain([START, END]))
         with self.assertRaises(mod.OutraExecucao):
-            mod.estado([intent("k1"), close("k1")], [START, END])
+            mod.estado(chain([intent("k1"), close("k1")]), chain([START, END]))
+        # o `start` tem de ser a primeira entrada
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, chain([mint("k1"), START, tool("k1"), END]))
+
+    # ------------------------------------------------------------------ A3, item 5
+
+    def test_cadeia_de_hashes(self):
+        wal = chain([HEAD, intent("k1"), close("k1")])
+        journal = chain([START] + ran("k1") + [END])
+        self.assertEqual(mod.estado(wal, journal)[0], 0)
+        # conteúdo adulterado, com o hash antigo
+        w = copy.deepcopy(wal)
+        w[2]["detail"]["status"] = "failed"
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(w, journal)
+        j = copy.deepcopy(journal)
+        j[-1]["detail"]["aborted_by_handler"] = True
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, j)
+        # um registro do meio retirado: o seguinte não continua a cadeia
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado([wal[0], wal[2]], journal)
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal[:2] + journal[3:])
+        # dois registros trocados de lugar
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado([wal[0], wal[2], wal[1]], journal)
+        # registro sem `hash`
+        w = copy.deepcopy(wal)
+        del w[1]["hash"]
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(w, journal)
+        # a cadeia refeita do zero passa (o hash não é assinatura: limite declarado no relatório)
+        self.assertEqual(mod.estado(chain([HEAD, intent("k1"), close("k1")]), journal)[0], 0)
+
+    def test_wal_cortado_e_detectado_pelo_journal(self):
+        # M2 (quarta revisão): o WAL cortado numa fronteira de registro é um prefixo íntegro.
+        # O journal registra a resposta de k2; o WAL não tem o desfecho
+        self.erro([intent("k1"), close("k1"), intent("k2")], ran("k1", "k2") + [END], "WAL incompleto")
+        # nem a intenção
+        self.erro([intent("k1"), close("k1")], ran("k1", "k2") + [END], "WAL incompleto")
+        # o journal registra a transferência; o WAL não tem a escalada
+        self.erro([intent("k1")], [mint("k1"), transfer("k1"), HANDLER], "WAL incompleto")
+        # a retomada registrou o desfecho (`resumed`); o WAL perdeu o `close`
+        resumed = {"kind": "resumed", "detail": {"key": "k1", "outcome": "done", "tool": "charge"}}
+        self.erro([intent("k1")], [mint("k1"), resumed, END], "WAL incompleto")
+        # o WAL inteiro cortado depois do cabeçalho, com um journal que executou a cobrança
+        self.erro([], ran("k1") + [END], "WAL incompleto")
+
+    def test_chaves_divergentes(self):
+        # a operação do WAL não aparece num journal que chegou ao fim
+        self.erro([intent("k1"), close("k1"), intent("k2"), close("k2")], ran("k1") + [END], "chaves divergentes")
+        # a mesma chave com outros argumentos (o estorno de outra cobrança)
+        outro = [CAP, "pi_sim_000004", "k2"]
+        j = ran("k1") + [mint("k2"), tool("k2", "re_sim_000006", outro), END]
+        self.erro([intent("k1"), close("k1"), intent("k2"), close("k2")], j, "chaves divergentes")
+
+    def test_limite_journal_de_outra_execucao_com_o_mesmo_desfecho(self):
+        # M1 (quarta revisão), limite declarado: duas execuções do mesmo pedido que cobraram com
+        # os mesmos argumentos e terminaram igual produzem journals indistinguíveis aqui. O
+        # resultado do outro journal pode até ser outro identificador: o WAL não guarda o
+        # resultado, e o journal não traz o identificador da execução.
+        wal = [intent("k1"), close("k1")]
+        outro = [mint("k1"), tool("k1", "pi_sim_000004"), END]
+        self.assertEqual(self.saida(wal, outro), 0)
+
+    def test_registros_malformados(self):
+        with self.assertRaises(mod.OutraExecucao):
+            self.doc([{"kind": "intent", "detail": {"tool": "charge"}}], [END])
+        with self.assertRaises(mod.OutraExecucao):
+            self.doc([close("k1")], [END])
+        with self.assertRaises(mod.OutraExecucao):
+            self.doc([intent("k1"), intent("k1")], [mint("k1"), END])
+
+    def test_linha_main(self):
+        import subprocess
+        import tempfile
+
+        script = os.path.join(ROOT, "examples", "agent01", "estado.py")
+        with tempfile.TemporaryDirectory() as d:
+            w, j = os.path.join(d, "r.wal"), os.path.join(d, "r.jsonl")
+            for path, es in ((w, chain([HEAD, intent("k1"), close("k1")])), (j, chain([START] + ran("k1") + [END]))):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("".join(canon.dumps(e) + "\n" for e in es))
+            r = subprocess.run([sys.executable, script, w, j], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            with open(j, "a", encoding="utf-8") as f:
+                f.write('{"rasgado": ')
+            r = subprocess.run([sys.executable, script, w, j], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout)
+            r = subprocess.run([sys.executable, script, w], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout)
 
 
 if __name__ == "__main__":

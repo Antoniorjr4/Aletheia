@@ -1,24 +1,44 @@
 # Λgent-01
 
-Agente de cobrança com estorno explícito, escrito contra o contrato documentado da Stripe API v1.
-**Offline:** o provedor é local (`crates/athc/tests/agent01/stripe_sim.rs`) e o modelo é
-roteirizado. Nada aqui fala com a Stripe, usa credencial ou paga inferência.
+Agente de cobrança com estorno explícito, escrito contra o contrato documentado da Stripe API v1,
+e a conciliação que confere a missão de negócio depois de uma execução. **Offline:** o provedor é
+local (`crates/athc/tests/agent01/stripe_sim.rs`) e o modelo é roteirizado. Nada aqui fala com a
+Stripe, usa credencial ou paga inferência.
 
 O relatório, as lacunas (L1 a L7), os riscos residuais e o que não é afirmado estão em
-`docs/AGENT-01.md`. **Nenhuma versão da API foi validada: não aponte este programa para a Stripe,
-nem em sandbox, antes da fase A4.**
+`docs/AGENT-01.md` (seções 1 a 8: A1; seção 9: A2; seção 10: A3). **Nenhuma versão da API foi
+validada: não aponte estes programas para a Stripe, nem em sandbox, antes da fase A4.**
 
 | arquivo | o que é |
 | --- | --- |
-| `cobranca.ath` | o programa, certificado com `ATH_FLOW_F2=1`; o `bind` declara o contrato do provedor (A2) |
-| `estado.py` | lê o WAL e diz se a execução terminou ou deixou obrigação para um humano (0 ou 3). `athc run` sai com 0 nos dois casos |
-| `fixtures/trusted.json` | a fotografia confiável: clientes, limite, pedidos em aberto |
+| `cobranca.ath` | o agente: cobra e, sem estoque, estorna. Certificado com `ATH_FLOW_F2=1`; o `bind` declara o contrato do provedor (A2) |
+| `conciliacao.ath` | (A3) a conciliação: lê a cobrança, o estorno e o estoque pelo identificador, confere o vínculo com a relação `payments` e classifica a missão. **Só lê**: o agente não tem capacidade de escrita, e não estorna |
+| `estado.py` | a **execução** terminou? Lê o WAL e o journal do último `run`/`resume`, confere as cadeias de hashes e as chaves de um contra o outro. 0 concluída, 1 falhou sem efeito, 3 não concluída, 2 erro (ilegível, de outra execução, chaves divergentes, WAL incompleto). `athc run` sai com 0 também quando transfere uma obrigação |
+| `relacao.py` | (A3) monta a linha de `payments` (cliente, pedido, valor, moeda, identificador) a partir dos registros da execução original (WAL, fita, journals) |
+| `missao.py` | (A3) os dois eixos: as **obrigações** (o juízo de `estado.py`) e a **missão** (a última conciliação conferida contra os registros). 0 missão concluída, 3 não concluída, 2 erro |
+| `fixtures/trusted.json` | a fotografia confiável do agente: clientes, limite, pedidos em aberto |
 | `fixtures/seed.json` | o cadastro do provedor local |
 | `fixtures/models-*.json` | os roteiros do modelo: o legítimo e as propostas não autorizadas |
-| `evidence/a2-cenarios.json` | o resumo determinístico dos 41 cenários com o contrato declarado, conferido por teste |
+| `evidence/a3-matriz.json` | (A3) a matriz recuperação × missão de 18 casos, conferida por teste |
+| `evidence/a2-cenarios.json` | o resumo determinístico dos 43 cenários com o contrato declarado, conferido por teste |
 | `evidence/a1-cenarios.json` | o dos 31 cenários da A1 (a ligação sem o contrato), ainda reproduzido por `agent01_legado.rs` |
+
+Depois de uma execução (diretório `d`, journals de cada passo):
+
+```
+python3 examples/agent01/estado.py d/r.wal d/r.run0.jsonl            # a execução
+python3 examples/agent01/relacao.py --moeda brl --saida d/payments.json d/r.wal d/r.run0.jsonl
+athc run examples/agent01/conciliacao.ath --on settle --arg '"pi_…"' \
+    --trusted d/payments.json --wal d/c.wal --journal d/c.jsonl        # com STRIPE_URL, STRIPE_KEY, SHOP_URL
+python3 examples/agent01/missao.py --execucao d/r.wal d/r.run0.jsonl --conciliacao d/c.wal d/c.jsonl
+```
+
+Se a missão não foi concluída (por exemplo, cobrado sem estoque), a decisão de estornar é de um
+humano: a conciliação não tem como estornar (decisão de 01/12/2026, opção C).
 
 ```
 ATH_FLOW_F2=1 athc check examples/agent01/cobranca.ath
-cargo test -p athc --test agent01 --test agent01_legado --test agent01_janela --test agent01_provedor
+ATH_FLOW_F2=1 athc check examples/agent01/conciliacao.ath
+cargo test -p athc --test agent01 --test agent01_legado --test agent01_janela --test agent01_provedor --test agent01_conciliacao
+python3 -m unittest discover -s bench/agent01/tests
 ```

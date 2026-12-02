@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Λgent-01 (A3): a relação confiável `payments`, montada dos registros da execução original.
+
+    python3 examples/agent01/relacao.py --moeda brl --saida payments.json execução.wal journal.jsonl [journal.jsonl …]
+
+A conciliação (`conciliacao.ath`) recebe o identificador da cobrança de um humano, como dado não
+confiável, e só o liga a um pedido se o objeto lido do provedor (cliente, pedido, valor, moeda)
+for uma linha desta relação, junto com o identificador. Este utilitário monta a linha a partir do
+que a execução original registrou, e de nada mais:
+
+  * cliente, pedido e valor: os argumentos da intenção da cobrança (`charge`) no WAL;
+  * a moeda: a constante do contrato (`charge.send` em `cobranca.ath`), dada por `--moeda`;
+  * o identificador `pi_…`: a resposta da cobrança no journal, o `observed.id` de uma resposta
+    desconhecida (journal ou WAL), ou o valor que `athc recover` gravou na fita (`<wal>.tape`).
+
+**A confiança na relação é a confiança nesses registros** (decisão de 01/12): as cadeias de hashes
+do WAL, da fita e dos journals são conferidas, e cada journal tem de ser desta execução; mas um
+registro reescrito com a cadeia refeita não é detectado (o hash não é assinatura).
+
+Sem identificador registrado (por exemplo, `500` guardado na cobrança) não há linha a montar: a
+API não consulta por chave (L5), e a missão fica desconhecida, para um humano com o painel do
+provedor. Dois identificadores diferentes para a mesma operação são uma contradição e um erro.
+
+Saída: a fotografia `{"inventories": {"payments": [linha]}}` em `--saida`, e um JSON com a linha e
+os identificadores no stdout. Código: 0 linha montada; 3 nada a montar (sem cobrança registrada,
+ou sem identificador); 2 registros ilegíveis, de outra execução ou contraditórios.
+"""
+import argparse
+import os
+import sys
+
+_AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, _AQUI)
+
+import estado  # noqa: E402
+from estado import OutraExecucao, canon  # noqa: E402
+
+COBRANCA, ESTORNO = "charge", "refund"
+
+
+def ler(path):
+    return estado.linhas(path)
+
+
+def registros(wal, journals, fita=None):
+    """O que a execução registrou sobre a cobrança e o estorno, com os identificadores."""
+    if not wal or wal[0].get("kind") not in ("run", "run-keyids1"):
+        raise OutraExecucao("o WAL não começa pelo cabeçalho de uma execução")
+    estado.cadeia(wal, "WAL")
+    cabeca = wal[0]["detail"]
+    for i, j in enumerate(journals):
+        estado.cadeia(j, f"journal {i}")
+        if not j or j[0]["kind"] != "start" or any(j[0]["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):
+            raise OutraExecucao(f"o journal {i} não é desta execução")
+    if fita:
+        estado.cadeia(fita, "fita")
+        origem = fita[0]["detail"] if fita[0]["kind"] == "origin" else {}
+        if origem.get("run") != cabeca.get("run") or origem.get("program") != cabeca.get("program"):
+            raise OutraExecucao("a fita não é desta execução")
+    ops = {}
+    for e in wal[1:]:
+        d = e.get("detail", {})
+        if e["kind"] == "intent" and d.get("tool") in (COBRANCA, ESTORNO) and d.get("tool") not in ops:
+            ops[d["tool"]] = (d.get("key"), d.get("args"))
+    ids = {}
+
+    def achou(k, v, fonte):
+        if isinstance(k, str) and isinstance(v, str) and v:
+            ids.setdefault(k, {}).setdefault(v, []).append(fonte)
+
+    for i, j in enumerate(journals):
+        for e in j:
+            d = e.get("detail", {})
+            k = d.get("key")
+            if e["kind"] == "tool" and isinstance(d.get("result"), str):
+                achou(k, d["result"], f"journal {i}: resposta")
+            obs = d.get("observed")
+            if isinstance(obs, dict):
+                achou(k, obs.get("id"), f"journal {i}: observed.id")
+    for e in wal[1:]:
+        obs = e.get("detail", {}).get("observed")
+        if isinstance(obs, dict):
+            achou(e["detail"].get("key"), obs.get("id"), "WAL: observed.id")
+    for e in fita or []:
+        d = e.get("detail", {})
+        if e["kind"] == "value" and isinstance(d.get("value"), dict):
+            achou(d.get("key"), d["value"].get("t"), "fita: valor da recuperação")
+        if e["kind"] == "ret" and isinstance(d.get("r"), dict) and isinstance(d["r"].get("ok"), dict):
+            achou(d.get("key"), d["r"]["ok"].get("t"), "fita: resposta")
+
+    def unico(tool):
+        if tool not in ops:
+            return None, []
+        k = ops[tool][0]
+        achados = ids.get(k, {})
+        if len(achados) > 1:
+            raise OutraExecucao(f"registros contraditórios: {tool} ({k}) tem os identificadores {sorted(achados)}")
+        return next(iter(achados.items()), (None, []))
+
+    out = {"cobranca": None, "estorno": None}
+    if COBRANCA in ops:
+        k, args = ops[COBRANCA]
+        if not (isinstance(args, list) and len(args) == 5):
+            raise OutraExecucao("a intenção da cobrança não tem os argumentos de `charge`")
+        pid, fontes = unico(COBRANCA)
+        out["cobranca"] = {"chave": k, "cliente": args[1], "valor": args[2], "pedido": args[3], "id": pid, "fontes": fontes}
+    if ESTORNO in ops:
+        k, args = ops[ESTORNO]
+        rid, fontes = unico(ESTORNO)
+        alvo = args[1] if isinstance(args, list) and len(args) == 3 else None
+        out["estorno"] = {"chave": k, "da_cobranca": alvo, "id": rid, "fontes": fontes}
+    return out
+
+
+def linha(r, moeda):
+    c = r["cobranca"]
+    return "|".join([str(c["cliente"]), str(c["pedido"]), str(c["valor"]), moeda, str(c["id"])])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--moeda", required=True)
+    ap.add_argument("--saida", required=True)
+    ap.add_argument("wal")
+    ap.add_argument("journals", nargs="+")
+    a = ap.parse_args()
+    try:
+        fita = ler(a.wal + ".tape") if os.path.exists(a.wal + ".tape") else None
+        r = registros(ler(a.wal), [ler(j) for j in a.journals], fita)
+    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, OutraExecucao) as e:
+        print(canon.dumps({"erro": str(e)}))
+        return 2
+    if r["cobranca"] is None:
+        print(canon.dumps({"linha": None, "motivo": "nenhuma cobrança registrada: nada a conciliar"}))
+        return 3
+    if r["cobranca"]["id"] is None:
+        print(canon.dumps({"linha": None, "motivo": "sem identificador registrado: a missão é desconhecida (L5)", "registros": r}))
+        return 3
+    row = linha(r, a.moeda)
+    with open(a.saida, "w", encoding="utf-8") as f:
+        f.write(canon.dumps({"inventories": {"payments": [row]}}) + "\n")
+    print(canon.dumps({"linha": row, "payment": r["cobranca"]["id"], "refund": (r["estorno"] or {}).get("id"), "registros": r}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

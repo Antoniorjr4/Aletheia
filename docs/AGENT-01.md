@@ -8,15 +8,16 @@ entregou, o que ficou em aberto e o que **não** é afirmado.
 | --- | --- | --- |
 | A0 | levantamento documental, viabilidade, contratos | entregue em 01/12/2026 |
 | A1 | programa certificado, provedor local, testes offline | entregue em 01/12/2026 (seções 1 a 8) |
-| A2 | contrato do provedor no `bind` e guarda de janela | **implementada em 01/12/2026 (seção 9); aguarda decisão de merge** |
-| A3 | quedas e retomadas com a ligação nova | não autorizada |
+| A2 | contrato do provedor no `bind` e guarda de janela | integrada em 01/12/2026 (seção 9; `main` = `9345265`) |
+| A3 | consulta por identificador, pendentes, recuperação × missão (opção C) | **implementada em 02/12/2026 (seção 10); aguarda revisão e decisão de merge** |
 | A4 | sandbox real, workflow manual, modelo roteirizado | não autorizada |
 | A5 | modelo da Groq, teto proposto de US$ 3,00 | não autorizada |
 | A6 | relatório e revisão final | não autorizada |
 
 **Como ler.** As seções 1 a 8 são o relatório da A1, como foi entregue: descrevem a ligação
 **sem** o contrato declarado, e continuam verdadeiras para ela (`agent01_legado.rs`). A seção 9 é
-a A2: o que mudou, os sete contraexemplos corrigidos e o que continua em aberto.
+a A2: o que mudou, os sete contraexemplos corrigidos e o que continua em aberto. A seção 10 é a
+A3: a diferença entre recuperar uma obrigação e concluir a missão de negócio.
 
 Regras em vigor na A1 (decisão do Antonio de 01/12): tudo offline, sem credenciais, sem
 pagamentos, sem chamada à Stripe, sem inferência paga; nenhuma mudança no runtime, no `chk`, no
@@ -597,3 +598,143 @@ obrigação lê o journal.
 
 O que a revisão não cobriu, por declaração dela: as quedas com concessões executadas de fato (só
 por leitura); o ramo temporal em execução; a fidelidade do provedor local à Stripe; o CI.
+
+## 10. A3: recuperar uma obrigação não é concluir a missão
+
+Autorizada pelo Antonio em 01/12/2026 (23h36), offline, com sete pontos. Antes de implementar, o
+caminho central (o estado lido do provedor decidindo o estorno) foi submetido ao verificador e
+**recusado**; a implementação parou e a causa foi apresentada. Decisão de 01/12 (23h55 e 23h59):
+**opção C** (a conciliação consulta, acompanha os pendentes e classifica a missão, **sem
+estornar**); a extensão da linguagem que permitiria decidir com dado externo é uma **fase A**
+própria, com análise de impacto antes de qualquer código; a variante D (estorno decidido só por
+dado declarado confiável) foi testada e **não aprovada**. Os programas submetidos (p1 a p6, d1 a
+d3) e a análise estão no documento `claude/agent-01-a3-bloqueio.md` (projeto).
+
+Sem mudança em `chk`, Lean, teoremas, axiomas, hipóteses, `lifecycle`, sagas, semântica de
+autorização ou formato do journal. `K0008`/`K0009`, F₂ e HMAC como estavam. Duas mudanças fora de
+testes e utilitários: a mensagem de `athc recover` (dívida B6) e o provedor local (código de teste).
+
+### 10.1 A causa da parada (item 2)
+
+Em Aletheia, só `refine … by P` concede `Endorsed`, e só sobre um rascunho de `infer` (`E0023`;
+na semântica formal, `Ex.refine` só avalia `.draft m vs`). Uma política chamada diretamente
+devolve o rótulo mínimo dos argumentos. O objeto lido do provedor e o identificador dado pelo
+humano são `Untrusted` e não vêm de um modelo: nenhuma construção os leva a `Endorsed`, e o
+estorno decidido ou parametrizado por eles é recusado (D15, `E0412`). Dois achados que ficam para
+a fase A: **a leitura externa não pode nem impedir o efeito** (um `if` sobre ela antes do
+`commit` rebaixa o contexto) e **o vínculo não é exigido pelo verificador** (o programa sem a
+conferência com a relação também é certificado, quando o identificador é declarado confiável).
+
+### 10.2 O que foi feito
+
+| peça | o que é |
+| --- | --- |
+| `examples/agent01/conciliacao.ath` | agente `Conciliador`, só com `Pay.Read` e `Shop.Read`: `settle(payment)` e `settle_refund(payment, refund)`. Lê por identificador (cliente, pedido, valor, moeda, estado; `charge.amount_refunded`; o estorno), confere o vínculo, acompanha o estado não final com até três leituras e devolve uma classificação literal. Certificado sob F₂; sem chave, sem `infer` |
+| o vínculo (item 1) | `Linked(Link {…})`: `s.binds("payments", cliente, pedido, valor, moeda, identificador)` sobre o que o **provedor** respondeu para o identificador informado. Sem a linha inteira, nada mais é lido (nem estado, nem estoque) e a missão é "desconhecida". Chamada com dado `Untrusted`, a política classifica; não decide |
+| `examples/agent01/relacao.py` | monta a linha de `payments` dos registros da execução original: cliente, pedido e valor da intenção da cobrança no WAL; o identificador da resposta (journal), do `observed.id` (journal ou WAL) ou do valor que `recover` gravou na fita; a moeda é a constante do contrato (`--moeda`). Confere as cadeias e que cada registro é desta execução; dois identificadores para a mesma operação são erro |
+| `examples/agent01/missao.py` | os dois eixos. Obrigações: o juízo de `estado.py`. Missão: a última conciliação, **conferida contra os registros** (é do `Conciliador`, só leu, consultou o identificador registrado, usou a relação com a linha desses registros, e o que leu é o pedido da intenção, ou então declarou "desconhecida"); sem conciliação, "não conferida"; sem identificador, "desconhecida". Sem conciliação, só duas missões saem do WAL: nenhuma intenção de cobrança, ou a cobrança recusada na primeira resposta |
+| `examples/agent01/estado.py` (item 5) | confere as duas cadeias BLAKE3 (a do runtime Python), exige o `start` como primeira entrada, e confere as chaves: operação do journal que o WAL não tem, desfecho ou transferência registrados no journal sem o correspondente no WAL (WAL incompleto), a mesma chave com outros argumentos, e operação do WAL ausente de um journal que chegou ao fim. Tudo isso é código 2. Aplicada passa a ser todo fechamento que não é `failed` (B4). Formato do journal inalterado |
+| provedor local | `GET /v1/charges/{id}` e o objeto `charge` (com `amount_refunded`, `refunded`); estados que mudam depois da criação (`set_status`: o cliente autentica, cancela; o estorno conclui ou falha), na hora ou na `n`-ésima leitura (`status_on_read`); contagem de leituras |
+
+**Desvios do plano, aceitos em 01/12:** `await` só existe dentro de `atomic` (`E0601`) e o relógio
+dele é o da execução; sem saga, o acompanhamento é por até três leituras por conciliação, sem
+espera real entre elas, e conciliações repetidas pelo operador. Um `bind` lê um campo por rota:
+cinco `GET` ao mesmo objeto (cliente, pedido, valor e moeda não mudam depois da criação; o estado
+muda).
+
+### 10.3 A matriz recuperação × missão
+
+18 casos em `crates/athc/tests/agent01_conciliacao.rs`; o resumo em
+`examples/agent01/evidence/a3-matriz.json`, conferido por teste. Cada caso: a execução original,
+`athc recover`, `estado.py`, `relacao.py`, as conciliações (com o provedor mudando entre elas
+quando o caso pede) e `missao.py`.
+
+| caso | `recover` | `estado.py` | conciliações | missão |
+| --- | --- | --- | --- | --- |
+| cobrado | 0 | 0 | concluída: cobrado | **concluída** |
+| estornado | 0 | 0 | estorno registrado → (`settle_refund`) estornado | **concluída** |
+| o modelo não propõe cobrança | 0 | 0 | — | sem cobrança (WAL) |
+| cartão recusado (`402`) | 0 | 1 | — | sem cobrança (WAL) |
+| **queda entre cobrança e estorno, só `recover`** | **0** | 3 | cobrado sem estoque | **não concluída** |
+| queda e `athc resume` | 0 | 0 | estornado | concluída |
+| estorno recusado na primeira tentativa | 0 | 3 | cobrado sem estoque | **não concluída** |
+| **`409`, transferida e fechada por `recover --retry-escalated`** | 0 | 3 | cobrado, atendível | **concluída** |
+| provedor fora do ar na reconciliação, fechada depois | 0 | 3 | cobrado, atendível | **concluída** |
+| **`requires_action`, o cliente autentica depois** | 3 | 3 | pendente → cobrado | **concluída** |
+| **`requires_action`, cancelado** | 3 | 3 | pendente → sem cobrança | **concluída sem efeito** |
+| `requires_action`, ainda pendente | 3 | 3 | pendente → pendente | pendente |
+| **estorno `pending`, efetivado depois** | 3 | 3 | pendente → estornado | **concluída** |
+| estorno `pending`, efetivado entre duas leituras da mesma conciliação | 3 | 3 | estornado | concluída |
+| estorno `pending` que falha | 3 | 3 | o estorno não se efetivou | não concluída |
+| **`500` guardado na cobrança, com efeito** | 3 | 3 | — (sem identificador) | **desconhecida** (o cliente foi cobrado) |
+| `500` guardado na cobrança, sem efeito | 3 | 3 | — | desconhecida (nada foi cobrado) |
+| `500` guardado no estorno | 3 | 3 | estorno registrado | estorno a confirmar (sem o identificador do estorno) |
+
+Os casos em negrito são o resultado: **obrigação fechada, missão não concluída** (o `recover`
+sai com 0 e o cliente está cobrado por um pedido sem estoque); **obrigação transferida, missão
+concluída** (com ou sem efeito); **obrigação transferida, missão desconhecida**, em que os dois
+`500` continuam indistinguíveis e nada é escolhido entre eles.
+
+### 10.4 Validação
+
+| | resultado |
+| --- | --- |
+| `agent01_conciliacao.rs` | 13 testes: certificação e "só lê"; a conciliação não tem como estornar (sem capacidade: `E0502`; com capacidade, decidido pela leitura: `E0412`, D15); a matriz; as divergências; acompanhamento limitado (seis leituras do estado em duas conciliações; o estado que muda na segunda leitura); o vínculo exige a linha inteira (só cliente e valor, outra moeda, outro valor, outro cliente, outro identificador, relação vazia: "desconhecida", sem ler estado nem estoque); identificador errado (de outro cliente, de outro pedido, inexistente); provedor fora do ar na conciliação; conciliações repetidas e simultâneas (mesma resposta, nenhuma escrita); dois estornos simultâneos no provedor local; registros trocados; a evidência; o achado da aridade (10.6) |
+| `bench/agent01/tests/test_estado.py` | 14 testes (os 7 da A2, com as entradas encadeadas e as chaves no journal, e 7 novos: cadeia, WAL cortado, chaves divergentes, o limite M1, registros malformados, B4, a linha de comando) |
+| `bench/agent01/tests/test_missao.py` | 16 testes de `relacao.py` e `missao.py` |
+| `agent01.rs` | o teste da evidência roda o `estado.py` novo nos 43 cenários reais da A2: mesmos códigos, nenhum erro de cadeia ou de chave |
+| `agent01_janela.rs` | `observed` com um host que observa (M3) e a contagem das leituras do relógio (B5) |
+| mutações | `bench/agent01/mutacoes_a3.json` (utilitários, programa, provedor) e as 51 da A2 numa rodada inteira, com o commit gravado (`mutacoes_a2.json`, B1) |
+| corpus | `conciliacao.ath` no inventário dos posteriores (os dois handlers certificados); 713 vereditos históricos e 713 raízes do Codex inalterados |
+| gasto com API | US$ 0,00 |
+
+### 10.5 Concorrência (item 4)
+
+**A Stripe permite estornos parciais múltiplos.** No provedor local, dois estornos independentes
+do mesmo pagamento, com chaves diferentes, ao mesmo tempo: integral × integral, o segundo é
+recusado (`charge_already_refunded`); parcial × parcial com saldo, os dois passam; sem saldo, o
+segundo é recusado (`amount_too_large`). **Isto registra o provedor local; não é prova de
+deduplicação.** Nada na linguagem impede duas execuções independentes de estornar: não há
+mecanismo compartilhado confiável entre execuções. Na opção C a conciliação não escreve, e duas
+conciliações simultâneas do mesmo pedido leem e respondem o mesmo, sem nenhuma escrita no
+provedor (teste). A decisão humana de estornar fica fora do sistema e herda esse risco.
+
+### 10.6 Achado novo, não corrigido: política de três ou mais parâmetros
+
+O verificador aceita chamar diretamente uma política de três ou mais parâmetros; o ARX liga só
+os dois primeiros (o segundo é o da forma `keeping` com estado) e aborta com `R0100` ao ler o
+terceiro; o runtime Python tem o mesmo limite (`call_policy`). É falha fechada (nada é decidido
+com a variável ausente), mas é divergência entre o verificador e os dois runtimes, e afeta a
+análise da variante D (o `Bound` de cinco parâmetros teria abortado na execução). A conciliação
+passa a tupla num registro. Corrigir é mudar os runtimes: fica para decisão. O teste
+`achado_politica_de_varios_parametros_chamada_diretamente` trava o comportamento de hoje.
+
+### 10.7 Dívidas da quarta revisão
+
+| | achado | o que foi feito |
+| --- | --- | --- |
+| M1 | `estado.py` aceitava o journal de outra execução do mesmo pedido | detectado quando os argumentos de alguma operação diferem (o estorno de outra cobrança) ou quando as chaves não batem. **Limite declarado:** com o mesmo desfecho e os mesmos argumentos, os dois journals não se distinguem sem o identificador da execução no journal (mudança de formato fora da A3, por decisão). Teste do limite |
+| M2 | WAL com registros faltando | cadeias conferidas; WAL cortado detectado quando o journal registra o que o WAL não tem. Um WAL e um journal cortados juntos, no mesmo ponto, passam por execução interrompida (3), o lado conservador |
+| M3 | `observed` sem teste que exercitasse o filtro | host que observa; a mutação que tira o filtro agora é detectada |
+| B1 | `mutacoes_a2.json` fundido, sem commit | rodada inteira, com o commit e o estado da árvore no documento; o script grava isso sempre |
+| B2 | README desatualizado | reescrito |
+| B3 | a docstring de `estado.py` sugeria que a retomada resolve | corrigida: depois de transferência ou de aborto, `athc resume` repete o desfecho gravado |
+| B4 | aplicada só com `done` | tudo que não é `failed` |
+| B5 | testes que cobrem menos que o texto | o texto exato do revisor não foi preservado; reauditado: as asserções de `observed` ausente eram vazias (host que não observa: M3) e "o relógio não é lido sem janela" não era contado (agora é). A conferir pela revisão independente |
+| B6 | duas frases imprecisas no `recover` | "nada pendente" passa a "nada pendente no WAL", dizendo que isso não diz se o programa chegou ao fim; a escalada sem resposta conclusiva não promete mais que `--retry-escalated` resolve (uma resposta guardada volta igual). Mesma ressalva de B5 quanto ao texto do revisor |
+
+### 10.8 O que não é afirmado, e os riscos que continuam
+
+- **Ninguém estorna automaticamente uma missão não concluída.** A conciliação classifica; a
+  decisão é humana (opção C). A decisão automática depende da fase A.
+- **A confiança no identificador é a confiança nos registros da execução original.** As cadeias
+  são conferidas, mas um hash não é assinatura: registros reescritos com a cadeia refeita passam.
+- **O acompanhamento não espera.** Três leituras seguidas por conciliação; esperar é repetir a
+  conciliação mais tarde.
+- **`amount_refunded` e estorno pendente.** A documentação não diz se um estorno `pending` já
+  conta em `amount_refunded`; o provedor local conta. Por isso a conciliação pela cobrança nunca
+  declara "estornado": pede o identificador do estorno.
+- **Sem identificador, missão desconhecida** (`500` guardado na cobrança, L5).
+- Continuam: relógio do executor; compensação explícita; ausência de deduplicação global entre
+  execuções independentes do mesmo pedido; `s.binds` não consumida; nada observado na Stripe;
+  nenhuma versão da API validada; o achado 10.6.
