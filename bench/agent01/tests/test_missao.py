@@ -177,6 +177,29 @@ class Relacao(unittest.TestCase):
         with self.assertRaises(OutraExecucao):
             relacao.registros(w, [quebrada])
 
+    def test_cada_journal_e_ligado_ao_seu_passo(self):
+        # um journal que não é o último (o do `run`, antes de uma retomada) só é conferido aqui:
+        # `estado.py` liga o último. O de outra execução tem outras durações
+        def nota(dt):
+            return ev("tool", key=None, tool="customer_note", args=[], latency=dt / 1e6, result="ficha")
+
+        def ret(dt):
+            return ev("ret", key=None, tool="customer_note", dt_us=dt, r={"ok": {"t": "ficha"}})
+
+        w = chain([HEAD])
+        fita = chain([ev("origin", run="r", program="p"), ret(1452), ret(1730), ev("resume"), ret(1600)])
+        run0 = chain([START, nota(1452), nota(1730)])
+        resume1 = chain([START, nota(1600), END])
+        self.assertEqual(relacao.registros(w, [run0, resume1], fita), {"cobranca": None, "estorno": None})
+        outro = chain([START, nota(1453), nota(1730)])
+        with self.assertRaises(OutraExecucao) as c:
+            relacao.registros(w, [outro, resume1], fita)
+        self.assertIn("journal 0", str(c.exception))
+        # só o journal do `run`, sem o da retomada: casaria com o primeiro passo, mas não é tudo
+        with self.assertRaises(OutraExecucao) as c:
+            relacao.registros(w, [run0], fita)
+        self.assertIn("dê todos", str(c.exception))
+
 
 class Missao(unittest.TestCase):
     def run_(self, wal, journal, concs=(), fita=None):

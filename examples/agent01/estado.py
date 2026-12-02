@@ -88,7 +88,7 @@ from aletheia_runtime import blake3, canon  # noqa: E402  (a mesma cadeia do run
 GENESIS = "0" * 64
 
 # entradas do journal que mostram uma operação com chave chegando ao WAL
-_COM_INTENCAO = ("tool", "tool_failed", "resolved", "timeout_unknown", "reconcile", "transfer", "resumed", "window_blocked")
+_COM_INTENCAO = ("tool", "tool_failed", "resolved", "timeout_unknown", "reconcile", "transfer", "resumed", "window_blocked", "replayed")
 
 
 class OutraExecucao(Exception):
@@ -237,7 +237,7 @@ def ligar_journal_a_fita(journal, seg, nome="journal"):
 
 def conferir_chaves(wal, journal, terminou, fita=None):
     """Chaves e argumentos do journal contra os do WAL (e os resultados contra os da fita)."""
-    intencoes, desfechos, escaladas, evidencias = {}, set(), set(), {}
+    intencoes, desfechos, escaladas, evidencias, status = {}, set(), set(), {}, {}
     for e in wal[1:]:
         k = _chave(e.get("detail", {}))
         if e["kind"] == "intent":
@@ -256,8 +256,9 @@ def conferir_chaves(wal, journal, terminou, fita=None):
                 escaladas.add(k)
             else:
                 evidencias.setdefault(k, set()).add(e["detail"].get("evidence"))
+                status[k] = e["detail"].get("status")
     cunhadas, usadas = set(), {}
-    for e in journal:
+    for i, e in enumerate(journal):
         d = e.get("detail", {})
         k = _chave(d)
         if k is None:
@@ -266,6 +267,17 @@ def conferir_chaves(wal, journal, terminou, fita=None):
             cunhadas.add(k)
         elif e["kind"] in _COM_INTENCAO:
             usadas.setdefault(k, []).append(e)
+        # (quinta rodada) a retomada repete o desfecho gravado: a operação que o WAL fechou como
+        # falha, reexecutada, aborta (ou cai no tratador) logo em seguida; a retomada que a
+        # reconcilia (`resumed`) registra o mesmo desfecho do WAL
+        if e["kind"] == "resumed" and k in status and d.get("outcome") not in (None, status[k]):
+            raise OutraExecucao(f"chaves divergentes: a retomada registra {d.get('outcome')!r} para {k}, e o WAL {status[k]!r}")
+        if e["kind"] == "replayed" and status.get(k) == "failed" and i + 1 < len(journal):
+            seguinte = journal[i + 1]
+            if not (seguinte["kind"] == "abort" or (seguinte["kind"] == "end" and seguinte["detail"].get("aborted_by_handler"))):
+                raise OutraExecucao(
+                    f"chaves divergentes: o WAL fecha {k} como falha, e o journal reexecuta a operação e continua"
+                )
     for k, es in usadas.items():
         if k not in intencoes:
             raise OutraExecucao(

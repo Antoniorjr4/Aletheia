@@ -1114,6 +1114,41 @@ fn resposta_fora_do_tipo_nao_e_registro_de_outra_execucao() {
     assert_eq!((code, doc["missao"]["situacao"].as_str()), (Some(0), Some("sem_cobranca")), "{out}");
 }
 
+/// MÉDIA-1 da quinta rodada (limite (a), efeito não conservador): o journal de uma retomada só
+/// de reexecução, de outra execução, que reexecuta a cobrança e chega ao fim, com o WAL e a fita
+/// de uma execução em que a cobrança foi recusada (o WAL a fecha como falha) e a retomada abortou.
+#[cfg(unix)]
+#[test]
+fn reexecucao_de_outra_execucao_com_a_cobranca_recusada() {
+    let p = play_as(&CASOS[0].sc, "reexec");
+    let (x, y) = (p.dir.join("X"), p.dir.join("Y"));
+    // X: a cobrança recusada (403), morta depois de fechá-la no WAL; a retomada repete a recusa
+    let next = p.sim.posts().iter().filter(|e| e["path"] == "/v1/payment_intents").count() as u64 + 1;
+    p.sim.fault(CHARGE, next, Fault::Refuse(403));
+    step_in(&p, "run", &x, 0, "exec-X", Some("closed:1"));
+    let (_, jx) = step_in(&p, "resume", &x, 1, "exec-X", None);
+    let est = |j: &Path| py(&[script("estado.py").as_os_str(), x.join("r.wal").as_os_str(), j.as_os_str()]);
+    let (code, _, out) = est(&jx);
+    assert_eq!(code, Some(1), "{out}");
+    // Y: cobrou e terminou; a retomada de uma execução que terminou só reexecuta
+    let (code, _) = step_in(&p, "run", &y, 0, "exec-Y", None);
+    assert_eq!(code, Some(0));
+    let (_, jy) = step_in(&p, "resume", &y, 1, "exec-Y", None);
+    let ky = jsonl(&jy);
+    assert!(ky.iter().any(|e| e["kind"] == "replayed" && e["detail"]["key"] == "k1"), "{ky:?}");
+    assert!(!ky.iter().any(|e| e["kind"] == "tool"), "{ky:?}");
+    let (code, _, out) = est(&jy);
+    assert_eq!(code, Some(2), "{out}");
+    let (code, _, out) = py(&[
+        script("missao.py").as_os_str(),
+        "--execucao".as_ref(),
+        x.join("r.wal").as_os_str(),
+        x.join("r.run0.jsonl").as_os_str(),
+        jy.as_os_str(),
+    ]);
+    assert_eq!(code, Some(2), "{out}");
+}
+
 /// MÉDIA-D da terceira rodada: a queda entre o journal (a chamada gravada) e a fita (o retorno
 /// ainda não gravado). Emulada pelos prefixos dos três arquivos de uma execução real; depois,
 /// a retomada real. Nenhum utilitário pode recusar esses registros.

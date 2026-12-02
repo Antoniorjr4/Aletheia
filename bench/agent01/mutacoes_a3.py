@@ -74,6 +74,12 @@ MUTATIONS = [
      "seg[i][0] == tool and seg[i][1] == key and seg[i][2] == dt and seg[i][3])"),
     ("E-22 os retornos recusados entram no sentido inverso", EST,
      "        if ok and j not in usados and", "        if j not in usados and"),
+    ("E-23 a operação que o WAL fecha como falha pode ser reexecutada e continuar", EST,
+     '            if not (seguinte["kind"] == "abort" or', '            if False and not (seguinte["kind"] == "abort" or'),
+    ("E-24 o desfecho da retomada (`resumed`) não é conferido contra o do WAL", EST,
+     '        if e["kind"] == "resumed" and k in status and', '        if False and e["kind"] == "resumed" and k in status and'),
+    ("E-25 a operação reexecutada não precisa estar no WAL", EST,
+     '"transfer", "resumed", "window_blocked", "replayed")', '"transfer", "resumed", "window_blocked")'),
     # ---- relacao.py
     ("R-7 a fita não é exigida", REL,
      '    if fita is None and exigir_fita and any(e.get("kind") == "intent" for e in wal[1:]):', "    if False:"),
