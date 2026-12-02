@@ -1,0 +1,1123 @@
+{
+  "_": "Λgent-01, A3 (opção C): a matriz recuperação × missão. Gerada por `cargo test -p athc --test agent01_conciliacao evidencia_da_matriz` com AGENT01_EVIDENCE=write. Provedor local em modo estrito, modelo roteirizado. Não é observação da Stripe.",
+  "casos": [
+    {
+      "cenario": "cobrado",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "concluída: cobrado; pedido atendível",
+          "saida": 0
+        }
+      ],
+      "leitura": "as duas concordam: execução concluída, missão concluída",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "cobrado_e_atendivel"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 1,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 0,
+        "programa": "terminou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "estornado",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "estorno registrado: confirmar pelo identificador do estorno",
+          "saida": 0
+        },
+        {
+          "evento": "settle_refund",
+          "resultado": "concluída: estornado; pedido sem estoque",
+          "saida": 0
+        }
+      ],
+      "leitura": "as duas concordam; a conciliação pela cobrança só vê o valor estornado e pede o identificador do estorno para confirmar",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "estornado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 2,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1",
+          "k2"
+        ],
+        "athc_recover": 0,
+        "estado_py": 0,
+        "programa": "terminou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "modelo-nada",
+      "conciliacoes": [],
+      "leitura": "nenhuma intenção de cobrança no WAL: nada saiu do processo",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "sem_cobranca"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "nenhuma operação executada: o plano não propõe cobrança",
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 0,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 0,
+        "estado_py": 0,
+        "programa": "terminou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": null,
+        "refund": null,
+        "saida": 3
+      }
+    },
+    {
+      "cenario": "cartao-recusado-402",
+      "conciliacoes": [],
+      "leitura": "a recusa na primeira resposta é a evidência: falhou sem efeito, sem cobrança",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "sem_cobranca"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0600",
+          "saida": 1
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 9900,
+            "id": "pi_sim_000001",
+            "status": "requires_payment_method"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 1,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 0,
+        "estado_py": 1,
+        "programa": "abortou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": null,
+        "refund": null,
+        "saida": 3
+      }
+    },
+    {
+      "cenario": "queda-entre-a-cobranca-e-o-estorno-so-recover",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "não concluída: cobrado sem estoque; estorno necessário: decisão humana",
+          "saida": 0
+        }
+      ],
+      "leitura": "OBRIGAÇÃO FECHADA COMO APLICADA, MISSÃO NÃO CONCLUÍDA: `athc recover` não tem o que fazer (sai com 0); o cliente está cobrado por um pedido sem estoque",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "cobrado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run --kill-at closed:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 1,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 3,
+        "programa": "interrompido",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "queda-entre-a-cobranca-e-o-estorno-e-retomada",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "estorno registrado: confirmar pelo identificador do estorno",
+          "saida": 0
+        },
+        {
+          "evento": "settle_refund",
+          "resultado": "concluída: estornado; pedido sem estoque",
+          "saida": 0
+        }
+      ],
+      "leitura": "a retomada do programa conclui as duas",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "estornado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run --kill-at closed:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "resume",
+          "resultado": "estornado",
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 2,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1",
+          "k2"
+        ],
+        "athc_recover": 0,
+        "estado_py": 0,
+        "programa": "terminou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "estorno-recusado-na-primeira-tentativa",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "não concluída: cobrado sem estoque; estorno necessário: decisão humana",
+          "saida": 0
+        }
+      ],
+      "leitura": "aborto depois de efeito aplicado: `athc resume` repetiria o aborto; a missão não foi concluída",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "cobrado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "abortado R0600",
+          "saida": 1
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 2,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 3,
+        "programa": "abortou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L2-409-chave-em-execucao",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "concluída: cobrado; pedido atendível",
+          "saida": 0
+        }
+      ],
+      "leitura": "OBRIGAÇÃO TRANSFERIDA E FECHADA DEPOIS, PROGRAMA PARADO, MISSÃO CONCLUÍDA: o estoque havia, e o identificador veio da fita do `recover`",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "cobrado_e_atendivel"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 5,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "queda-recover-escala-e-a-retomada-resolve",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "concluída: cobrado; pedido atendível",
+          "saida": 0
+        }
+      ],
+      "leitura": "a recuperação escala (o provedor responde 409 aos reenvios); a retomada resolve pelo tratador, sem duração na fita: as duas concluem",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "cobrado_e_atendivel"
+      },
+      "passos": [
+        {
+          "passo": "run --kill-at sent:1",
+          "resultado": null,
+          "saida": "SIGKILL"
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        },
+        {
+          "passo": "resume",
+          "resultado": "cobrado",
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 5,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 0,
+        "programa": "terminou",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "provedor-fora-do-ar-na-reconciliacao",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "concluída: cobrado; pedido atendível",
+          "saida": 0
+        }
+      ],
+      "leitura": "obrigação transferida e fechada depois; missão concluída",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "cobrado_e_atendivel"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 0
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 5,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 0,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": []
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-requires-action-autenticado-depois",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "pendente: a cobrança não chegou a estado final",
+          "saida": 0
+        },
+        {
+          "evento": "settle",
+          "resultado": "concluída: cobrado; pedido atendível",
+          "saida": 0
+        }
+      ],
+      "leitura": "OBRIGAÇÃO TRANSFERIDA, MISSÃO CONCLUÍDA: o cliente autenticou depois; a primeira conciliação diz pendente, a segunda, cobrado",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "cobrado_e_atendivel"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 9900,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 9900,
+        "escritas": 4,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k1"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_3DS|pedido-4001|9900|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-requires-action-cancelado",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "pendente: a cobrança não chegou a estado final",
+          "saida": 0
+        },
+        {
+          "evento": "settle",
+          "resultado": "sem cobrança: a cobrança foi cancelada",
+          "saida": 0
+        }
+      ],
+      "leitura": "OBRIGAÇÃO TRANSFERIDA, MISSÃO CONCLUÍDA SEM EFEITO: o pagamento foi cancelado, nenhum dinheiro saiu",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "sem_cobranca"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 9900,
+            "id": "pi_sim_000001",
+            "status": "canceled"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 4,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k1"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_3DS|pedido-4001|9900|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-requires-action-ainda-pendente",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "pendente: a cobrança não chegou a estado final",
+          "saida": 0
+        },
+        {
+          "evento": "settle",
+          "resultado": "pendente: a cobrança não chegou a estado final",
+          "saida": 0
+        }
+      ],
+      "leitura": "obrigação transferida; missão pendente depois de duas conciliações (seis leituras do estado): nada é declarado",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "pendente"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 9900,
+            "id": "pi_sim_000001",
+            "status": "requires_action"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 4,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k1"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_3DS|pedido-4001|9900|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-estorno-pendente-efetivado-depois",
+      "conciliacoes": [
+        {
+          "evento": "settle_refund",
+          "resultado": "pendente: o estorno não chegou a estado final",
+          "saida": 0
+        },
+        {
+          "evento": "settle_refund",
+          "resultado": "concluída: estornado; pedido sem estoque",
+          "saida": 0
+        }
+      ],
+      "leitura": "OBRIGAÇÃO TRANSFERIDA, MISSÃO CONCLUÍDA: o estorno pendente se efetivou depois",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "estornado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 8,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k2"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-estorno-pendente-efetivado-durante-o-acompanhamento",
+      "conciliacoes": [
+        {
+          "evento": "settle_refund",
+          "resultado": "concluída: estornado; pedido sem estoque",
+          "saida": 0
+        }
+      ],
+      "leitura": "a segunda leitura do estado, na mesma conciliação, já vê o estorno concluído",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "estornado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 8,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k2"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-estorno-pendente-efetivado-na-terceira-leitura",
+      "conciliacoes": [
+        {
+          "evento": "settle_refund",
+          "resultado": "concluída: estornado; pedido sem estoque",
+          "saida": 0
+        }
+      ],
+      "leitura": "a terceira (e última) leitura do estado, na mesma conciliação, vê o estorno concluído",
+      "missao_py": {
+        "concluida": true,
+        "saida": 0,
+        "situacao": "estornado_sem_estoque"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 8,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k2"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "L7-estorno-pendente-que-falha",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "não concluída: cobrado sem estoque; estorno necessário: decisão humana",
+          "saida": 0
+        },
+        {
+          "evento": "settle_refund",
+          "resultado": "não concluída: o estorno não se efetivou; cobrado sem estoque; estorno necessário: decisão humana",
+          "saida": 0
+        }
+      ],
+      "leitura": "obrigação transferida; o estorno falhou no provedor: pela cobrança, nada foi estornado (cobrado sem estoque); pelo estorno, não se efetivou. Decisão humana",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "estorno_nao_efetivado"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 8,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "failed"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k2"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": "re_sim_000003",
+        "saida": 0
+      }
+    },
+    {
+      "cenario": "500-guardado-com-efeito",
+      "conciliacoes": [],
+      "leitura": "OBRIGAÇÃO TRANSFERIDA, MISSÃO DESCONHECIDA: sem identificador, nada a consultar (L5); o cliente FOI cobrado",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "desconhecida"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 12000,
+        "escritas": 7,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k1"
+        ]
+      },
+      "relacao_py": {
+        "linha": null,
+        "refund": null,
+        "saida": 3
+      }
+    },
+    {
+      "cenario": "500-guardado-sem-efeito",
+      "conciliacoes": [],
+      "leitura": "idêntico ao anterior no que o agente registra; aqui nada foi cobrado. A missão não escolhe entre os dois",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "desconhecida"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 7,
+        "estornos": []
+      },
+      "recuperacao": {
+        "aplicadas": [],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k1"
+        ]
+      },
+      "relacao_py": {
+        "linha": null,
+        "refund": null,
+        "saida": 3
+      }
+    },
+    {
+      "cenario": "500-guardado-no-estorno",
+      "conciliacoes": [
+        {
+          "evento": "settle",
+          "resultado": "estorno registrado: confirmar pelo identificador do estorno",
+          "saida": 0
+        }
+      ],
+      "leitura": "a cobrança tem identificador, o estorno não: a conciliação vê o valor estornado no provedor, mas não confirma o estado do estorno",
+      "missao_py": {
+        "concluida": false,
+        "saida": 3,
+        "situacao": "estorno_a_confirmar"
+      },
+      "passos": [
+        {
+          "passo": "run",
+          "resultado": "pendente: obrigação transferida",
+          "saida": 0
+        },
+        {
+          "passo": "recover --retry-escalated",
+          "resultado": null,
+          "saida": 3
+        }
+      ],
+      "provedor": {
+        "cobrancas": [
+          {
+            "amount": 12000,
+            "id": "pi_sim_000001",
+            "status": "succeeded"
+          }
+        ],
+        "dinheiro_que_saiu_do_cliente": 0,
+        "escritas": 8,
+        "estornos": [
+          {
+            "amount": 12000,
+            "id": "re_sim_000003",
+            "status": "succeeded"
+          }
+        ]
+      },
+      "recuperacao": {
+        "aplicadas": [
+          "k1"
+        ],
+        "athc_recover": 3,
+        "estado_py": 3,
+        "programa": "encerrado pelo tratador",
+        "transferidas": [
+          "k2"
+        ]
+      },
+      "relacao_py": {
+        "linha": "cus_ACME|pedido-1001|12000|brl|pi_sim_000001",
+        "refund": null,
+        "saida": 0
+      }
+    }
+  ],
+  "contrato": {
+    "fonte": "documentação pública da Stripe API v1, lida em 2026-12-01",
+    "stripe_version": null,
+    "validado_no_sandbox": false
+  },
+  "programas": [
+    "examples/agent01/cobranca.ath",
+    "examples/agent01/conciliacao.ath"
+  ]
+}

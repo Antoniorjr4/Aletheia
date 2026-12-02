@@ -119,8 +119,8 @@ uso:
       --retry-escalated
                   tenta de novo as operações escaladas cujo provedor tem protocolo (o serviço
                   estava fora do ar, ou o programa transferiu a obrigação); opaque continua escalada
-      saída: 0 nada pendente · 3 há operações que exigem intervenção · 2 erro (WAL ilegível,
-      corrompido, ausente ou de outro programa)
+      saída: 0 nada pendente no WAL (não diz se o programa chegou ao fim) · 3 há operações que
+      exigem intervenção · 2 erro (WAL ilegível, corrompido, ausente ou de outro programa)
   athc emit <arquivo.ath> --target py [--out programa.py]
       emite o programa para Python sobre o aletheia_runtime (segunda realização da semântica do ARX)";
 
@@ -2022,7 +2022,10 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
                 // Λgent-01, A2: a guarda da janela bloqueou o reenvio; reenviar de novo não é a saída
                 println!("    {k}: reenvio bloqueado pela janela de idempotência na última recuperação ({why}) — o efeito pode ter acontecido; confira no provedor. `--retry-escalated` só reenvia dentro da janela");
             } else {
-                println!("    {k}: escalada sem resposta conclusiva — tente `athc recover --retry-escalated` com o provedor no ar");
+                // Λgent-01, A3 (dívida B6 da quarta revisão): reenviar só resolve se o provedor
+                // estava fora do ar; uma resposta guardada (um `500`, um estado de negócio não
+                // final) volta igual a cada reenvio com a mesma chave
+                println!("    {k}: escalada sem resposta conclusiva — `athc recover --retry-escalated` reenvia com a mesma chave (dentro da janela, se declarada); se o provedor devolver a mesma resposta guardada, ela se repete e a obrigação continua escalada: confira no provedor");
             }
         }
         for s in &sagas {
@@ -2033,7 +2036,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
         }
     } else {
         println!(
-            "{} nada pendente: toda intenção tem desfecho com evidência e nenhuma saga ficou aberta",
+            "{} nada pendente no WAL: toda intenção tem desfecho com evidência e nenhuma saga ficou aberta. Isto não diz se o programa chegou ao fim: o WAL registra as operações com chave, não o programa (o journal registra; uma execução interrompida continua com `athc resume`)",
             st.green("✓")
         );
     }
