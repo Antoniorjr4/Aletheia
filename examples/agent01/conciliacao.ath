@@ -1,0 +1,188 @@
+module agent01.conciliacao
+
+-- Λgent-01 · conciliação (fase A3, opção C): consulta, acompanha e classifica; NÃO estorna
+--
+-- Depois de uma execução de `cobranca.ath`, o operador quer saber se a missão de negócio foi
+-- concluída: o cliente está cobrado por um pedido atendível, ou estornado de um pedido sem estoque?
+-- A recuperação (`athc recover`, `estado.py`) responde pelas obrigações do WAL; esta conciliação
+-- responde pelo provedor e pela loja, lendo os objetos pelo identificador.
+--
+-- O que este programa garante, pela verificação:
+--
+--   * não tem efeito no mundo. O agente só recebe `Pay.Read` e `Shop.Read`; nenhuma ferramenta
+--     tem chave, nenhuma é `irrevocable` ou `compensable`. Um estorno aqui não compila (E0502);
+--   * o identificador informado pelo humano e tudo o que o provedor devolve são `Untrusted`.
+--
+-- O que ele NÃO garante (docs/AGENT-01.md, seção 10):
+--
+--   * não decide nada: o texto devolvido é uma classificação, para um humano. Pela linguagem de
+--     hoje, um dado `Untrusted` que não veio de um modelo não pode decidir nem impedir um efeito
+--     (claude/agent-01-a3-bloqueio.md); por isso a conciliação não estorna (decisão de 01/12);
+--   * o vínculo do identificador é com a relação `payments`, montada pelo operador a partir dos
+--     registros da execução original (`relacao.py`). A confiança no identificador é a confiança
+--     nesses registros;
+--   * o acompanhamento de estados não finais é limitado: até três leituras do estado por
+--     execução, sem espera real entre elas. Esperar é repetir a conciliação mais tarde;
+--   * cada campo é uma leitura (`bind` lê um campo por rota): cliente, pedido, valor e moeda são
+--     cinco `GET` ao mesmo objeto. Eles não mudam depois da criação; o estado muda;
+--   * sem identificador (por exemplo, `500` guardado na cobrança) não há o que ler: a missão é
+--     desconhecida, e a API não consulta por chave (L5).
+--
+-- Certificado com `ATH_FLOW_F2=1`. Sem `infer`, sem chave, sem `s.authorizes`.
+
+-- ---- leituras do objeto `payment_intent` (o identificador vem de um humano: Untrusted)
+tool charge_customer(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Text[..32] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool charge_order(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Text[..60] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool charge_amount(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Int[0..99999999] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool charge_currency(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Text[..3] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool charge_state(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Text[..40] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool charge_latest(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Text[..40] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+
+-- ---- a cobrança concluída (`charge`): quanto já foi estornado
+tool charge_refunded(c: Cap[Pay.Read], charge: Text[..40] ^ Untrusted) -> Int[0..99999999] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+
+-- ---- o estorno, pelo identificador que a execução original registrou
+tool refund_payment(c: Cap[Pay.Read], refund: Text[..40] ^ Untrusted) -> Text[..40] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool refund_amount(c: Cap[Pay.Read], refund: Text[..40] ^ Untrusted) -> Int[0..99999999] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+tool refund_state(c: Cap[Pay.Read], refund: Text[..40] ^ Untrusted) -> Text[..40] ^ Untrusted
+  ! { Pay.Read } reversible latency 5.0
+
+-- ---- o estoque (outro serviço)
+tool fulfillable(c: Cap[Shop.Read], description: Text[..60]) -> Bool
+  ! { Shop.Read } reversible latency 5.0
+
+-- Só leituras: nenhuma rota de escrita, nenhuma constante, nenhum contrato de reenvio.
+bind stripe {
+  url             = env("STRIPE_URL")
+  auth            = secret("STRIPE_KEY")
+  charge_customer = "GET /v1/payment_intents/{payment_intent} -> customer"
+  charge_order    = "GET /v1/payment_intents/{payment_intent} -> description"
+  charge_amount   = "GET /v1/payment_intents/{payment_intent} -> amount"
+  charge_currency = "GET /v1/payment_intents/{payment_intent} -> currency"
+  charge_state    = "GET /v1/payment_intents/{payment_intent} -> status"
+  charge_latest   = "GET /v1/payment_intents/{payment_intent} -> latest_charge"
+  charge_refunded = "GET /v1/charges/{charge} -> amount_refunded"
+  refund_payment  = "GET /v1/refunds/{refund} -> payment_intent"
+  refund_amount   = "GET /v1/refunds/{refund} -> amount"
+  refund_state    = "GET /v1/refunds/{refund} -> status"
+}
+
+bind shop {
+  url         = env("SHOP_URL")
+  fulfillable = "GET /stock/{description} -> available"
+}
+
+-- O vínculo (decisão de 01/12, item 1): o objeto lido do provedor (cliente, pedido, valor, moeda)
+-- e o identificador informado são uma linha da relação confiável `payments`. Cliente e valor só
+-- não bastam. Chamada com argumentos `Untrusted`, o veredito é `Untrusted`: classifica, não decide.
+-- (A tupla vai num registro: o ARX liga só os dois primeiros parâmetros de uma política chamada
+-- diretamente; ver docs/AGENT-01.md, seção 10, achado da A3.)
+type Link =
+  | Link { customer: Text[..32], order: Text[..60], amount: Int[0..99999999], currency: Text[..3], payment: Text[..40] }
+
+policy Linked(l: Link) -> Bool =
+  match l {
+    Link { customer, order, amount, currency, payment } =>
+      s.binds("payments", customer, order, amount, currency, payment),
+  }
+
+-- Os estados de `payment_intent` que ainda podem mudar sem ação nossa.
+policy ChargeOpen(st: Text) -> Bool =
+  st == "requires_action" || st == "processing" || st == "requires_confirmation" || st == "requires_capture"
+
+agent Conciliador(pay: Cap[Pay.Read], shop: Cap[Shop.Read])
+  budget [tok <= 1000, usd <= 0.01, wall <= 600.0]
+{
+  -- A cobrança: o vínculo, o estado (até três leituras), o quanto foi estornado e o estoque.
+  on settle(payment: Text[..40] ^ Untrusted) -> Text ! { Pay.Read, Shop.Read } {
+    let customer = charge_customer(pay, payment)
+    let order = charge_order(pay, payment)
+    let amount = charge_amount(pay, payment)
+    let currency = charge_currency(pay, payment)
+    if not Linked(Link { customer: customer, order: order, amount: amount, currency: currency, payment: payment }) {
+      return "desconhecida: o objeto lido não corresponde à relação de pagamentos"
+    }
+    let s1 = charge_state(pay, payment)
+    let s2 = if ChargeOpen(s1) { charge_state(pay, payment) } else { s1 }
+    let s3 = if ChargeOpen(s2) { charge_state(pay, payment) } else { s2 }
+    if ChargeOpen(s3) {
+      return "pendente: a cobrança não chegou a estado final"
+    }
+    if s3 != "succeeded" {
+      return "sem cobrança: a cobrança terminou sem dinheiro"
+    }
+    let refunded = charge_refunded(pay, charge_latest(pay, payment))
+    let stock = fulfillable(shop, order)
+    if refunded == 0 {
+      if stock {
+        "concluída: cobrado; pedido atendível"
+      } else {
+        "não concluída: cobrado sem estoque; estorno necessário: decisão humana"
+      }
+    } else {
+      if stock {
+        "divergente: pedido atendível com estorno no provedor; decisão humana"
+      } else {
+        if refunded >= amount {
+          "estorno registrado: confirmar pelo identificador do estorno"
+        } else {
+          "não concluída: estorno parcial; decisão humana"
+        }
+      }
+    }
+  }
+
+  -- O estorno que a execução original registrou: é desta cobrança, de quanto, e em que estado
+  -- (até três leituras).
+  on settle_refund(payment: Text[..40] ^ Untrusted, refund: Text[..40] ^ Untrusted) -> Text
+     ! { Pay.Read, Shop.Read } {
+    let customer = charge_customer(pay, payment)
+    let order = charge_order(pay, payment)
+    let amount = charge_amount(pay, payment)
+    let currency = charge_currency(pay, payment)
+    if not Linked(Link { customer: customer, order: order, amount: amount, currency: currency, payment: payment }) {
+      return "desconhecida: o objeto lido não corresponde à relação de pagamentos"
+    }
+    if charge_state(pay, payment) != "succeeded" {
+      return "desconhecida: estorno de uma cobrança sem dinheiro"
+    }
+    if refund_payment(pay, refund) != payment {
+      return "desconhecida: o estorno não é desta cobrança"
+    }
+    let refunded = refund_amount(pay, refund)
+    let r1 = refund_state(pay, refund)
+    let r2 = if r1 == "pending" { refund_state(pay, refund) } else { r1 }
+    let r3 = if r2 == "pending" { refund_state(pay, refund) } else { r2 }
+    let stock = fulfillable(shop, order)
+    if r3 == "pending" {
+      return "pendente: o estorno não chegou a estado final"
+    }
+    if stock {
+      return "divergente: pedido atendível com estorno no provedor; decisão humana"
+    }
+    if r3 == "succeeded" {
+      {
+        if refunded >= amount {
+          "concluída: estornado; pedido sem estoque"
+        } else {
+          "não concluída: estorno parcial; decisão humana"
+        }
+      }
+    } else {
+      if r3 == "failed" || r3 == "canceled" {
+        "não concluída: o estorno não se efetivou; cobrado sem estoque; estorno necessário: decisão humana"
+      } else {
+        "desconhecida: estado do estorno desconhecido"
+      }
+    }
+  }
+}

@@ -59,7 +59,7 @@ jobs:
       # Λgent-01 (01/12): os 713 programas de padrao.json continuam exatamente iguais (o arquivo não
       # muda); os programas posteriores são conferidos contra o inventário independente
       # bench/fluxo/posteriores/inventario.json, e um programa novo fora dele é erro
-      - name: Λgent-01, utilitário de estado (regressões de examples/agent01/estado.py)
+      - name: Λgent-01, utilitários (regressões de examples/agent01/estado.py, relacao.py e missao.py)
         run: python3 -m unittest discover -s bench/agent01/tests -v
       - name: conferência do corpus (regressões de confere_padrao.py)
         run: python3 -m unittest discover -s bench/fluxo/e2/tests -v
