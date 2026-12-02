@@ -128,6 +128,19 @@ class Relacao(unittest.TestCase):
         with self.assertRaises(OutraExecucao):
             relacao.registros(w, js)
 
+    def test_estorno_de_outra_cobranca(self):
+        # B-4 da revisão da A3: o alvo do estorno no WAL tem de ser a cobrança registrada
+        cw, cj = charged()
+        outro = [CAP, "pi_sim_000004", "k2"]
+        rw = [ev("intent", key="k2", tool="refund", args=outro), ev("close", key="k2", status="done", evidence="reply")]
+        rj = [ev("mint", key="k2"), ev("tool", key="k2", tool="refund", args=outro, commit=True, result=RE)]
+        w, js = execucao(cw + rw, cj + rj + [END])
+        with self.assertRaises(OutraExecucao):
+            relacao.registros(w, js)
+        rw, rj = refunded()
+        w, js = execucao(cw + rw, cj + rj + [END])
+        self.assertEqual(relacao.registros(w, js)["estorno"]["id"], RE)
+
     def test_registros_de_outra_execucao(self):
         wal, j = charged()
         w, js = execucao(wal, j + [END])

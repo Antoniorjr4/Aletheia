@@ -1,10 +1,12 @@
 {
- "commit": "0a6ee8f7981d74f6f07a68ff92c21e3b9e3fcbb8",
+ "commit": "aa4c7c4abe922ad88595ef1d015e5cc5d591c3cc",
  "arvore_limpa": true,
  "rodada": "integral",
- "total": 37,
- "detectadas": 37,
- "sobreviventes": [],
+ "total": 50,
+ "detectadas": 49,
+ "sobreviventes": [
+  "R-8 o estorno de outra cobrança é aceito"
+ ],
  "mutacoes": [
   {
    "mutacao": "E-1 a cadeia de hashes não é conferida",
@@ -40,8 +42,7 @@
    "arquivo": "examples/agent01/estado.py",
    "detectada": true,
    "testes": [
-    "test_chaves_divergentes",
-    "registros_trocados"
+    "test_chaves_divergentes"
    ]
   },
   {
@@ -86,6 +87,64 @@
    ]
   },
   {
+   "mutacao": "E-10 a fita não é exigida",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_fita",
+    "test_linha_main"
+   ]
+  },
+  {
+   "mutacao": "E-11 a fita de outra execução é aceita",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_fita",
+    "test_fita_exigida_e_de_outra_execucao",
+    "test_registros_de_outra_execucao",
+    "registros_de_outra_execucao_do_mesmo_pedido"
+   ]
+  },
+  {
+   "mutacao": "E-12 o resultado do journal não é conferido contra a fita",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_fita"
+   ]
+  },
+  {
+   "mutacao": "E-13 a operação da fita que o WAL não tem passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_fita"
+   ]
+  },
+  {
+   "mutacao": "E-14 a resposta no journal com o fechamento só pela recuperação passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_resposta_no_journal_e_fechamento_so_pela_recuperacao"
+   ]
+  },
+  {
+   "mutacao": "R-7 a fita não é exigida",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "registros_de_outra_execucao_do_mesmo_pedido"
+   ]
+  },
+  {
+   "mutacao": "R-8 o estorno de outra cobrança é aceito",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": false,
+   "testes": []
+  },
+  {
    "mutacao": "R-1 identificadores contraditórios: fica o primeiro",
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
@@ -98,14 +157,17 @@
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
+    "test_os_dois_eixos_sao_separados",
     "test_identificador_de_cada_fonte",
+    "achado_leitura_declarada_ligada_a_uma_escrita",
     "as_divergencias_entre_recuperacao_e_missao",
     "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
     "conciliacoes_repetidas_e_simultaneas",
     "estorno_parcial_nao_conclui_a_missao",
     "identificador_errado",
-    "o_vinculo_exige_a_linha_inteira",
     "evidencia_da_matriz",
+    "o_vinculo_exige_a_linha_inteira",
     "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
@@ -114,10 +176,12 @@
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
+    "test_todo_veredito_do_programa",
     "test_contradicao_e_erro",
     "test_identificador_de_cada_fonte",
     "acompanhamento_limitado_de_pendentes",
     "as_divergencias_entre_recuperacao_e_missao",
+    "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
     "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
@@ -139,11 +203,12 @@
    ]
   },
   {
-   "mutacao": "R-6 a fita de outra execução é aceita",
+   "mutacao": "R-6 a fita não é conferida (cadeia, execução, contradição)",
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
-    "test_registros_de_outra_execucao"
+    "test_registros_de_outra_execucao",
+    "registros_de_outra_execucao_do_mesmo_pedido"
    ]
   },
   {
@@ -177,9 +242,11 @@
    "arquivo": "examples/agent01/missao.py",
    "detectada": true,
    "testes": [
+    "test_conciliacao_desmentida_pelos_registros",
     "test_vale_a_ultima_conciliacao",
     "as_divergencias_entre_recuperacao_e_missao",
     "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
     "evidencia_da_matriz",
     "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
@@ -231,6 +298,7 @@
    "detectada": true,
    "testes": [
     "test_vale_a_ultima_conciliacao",
+    "estados_que_nao_sao_finais_nao_concluem",
     "recuperar_a_obrigacao_nao_e_concluir_a_missao",
     "evidencia_da_matriz"
    ]
@@ -248,13 +316,58 @@
    ]
   },
   {
+   "mutacao": "M-12 a conciliação de outro programa é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_de_outro_programa",
+    "achado_leitura_declarada_ligada_a_uma_escrita"
+   ]
+  },
+  {
+   "mutacao": "M-13 a conciliação desmentida pelo estorno aplicado é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_desmentida_pelos_registros",
+    "conciliacao_velha_e_execucao_interrompida"
+   ]
+  },
+  {
+   "mutacao": "M-14 a conciliação desmentida pela cobrança aplicada é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_desmentida_pelos_registros"
+   ]
+  },
+  {
+   "mutacao": "M-15 a execução interrompida conclui a missão",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_execucao_interrompida_nao_conclui",
+    "conciliacao_velha_e_execucao_interrompida",
+    "morta_antes_da_intencao_nao_conclui_a_missao"
+   ]
+  },
+  {
    "mutacao": "P-1 o vínculo não confere a relação",
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
     "achado_politica_de_varios_parametros_chamada_diretamente",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "evidencia_da_matriz",
     "identificador_errado",
-    "o_vinculo_exige_a_linha_inteira"
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "o_vinculo_exige_a_linha_inteira",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -262,7 +375,17 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
-    "achado_politica_de_varios_parametros_chamada_diretamente"
+    "achado_politica_de_varios_parametros_chamada_diretamente",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "evidencia_da_matriz",
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -270,7 +393,16 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
-    "acompanhamento_limitado_de_pendentes"
+    "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_velha_e_execucao_interrompida",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "evidencia_da_matriz",
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -278,10 +410,16 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
-    "acompanhamento_limitado_de_pendentes",
     "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_velha_e_execucao_interrompida",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
-    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "identificador_errado",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -289,9 +427,16 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
     "acompanhamento_limitado_de_pendentes",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
-    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -299,7 +444,17 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
-    "estorno_parcial_nao_conclui_a_missao"
+    "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "estorno_parcial_nao_conclui_a_missao",
+    "evidencia_da_matriz",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "identificador_errado",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -308,10 +463,16 @@
    "detectada": true,
    "testes": [
     "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
     "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
     "o_vinculo_exige_a_linha_inteira",
-    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+    "registros_trocados"
    ]
   },
   {
@@ -319,9 +480,51 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
+    "as_divergencias_entre_recuperacao_e_missao",
     "acompanhamento_limitado_de_pendentes",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
-    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "P-9 `requires_payment_method` volta a ser fim",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "as_divergencias_entre_recuperacao_e_missao",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "evidencia_da_matriz",
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "P-10 estado desconhecido vira sem cobrança",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "test_todo_veredito_do_programa",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "acompanhamento_limitado_de_pendentes",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "evidencia_da_matriz",
+    "identificador_errado",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
