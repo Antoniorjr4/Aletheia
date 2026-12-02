@@ -261,9 +261,25 @@ class Estado(unittest.TestCase):
         with self.assertRaises(mod.OutraExecucao) as c:
             mod.estado(wal, mesmo, tape({"k1": "pi_sim_000001"}))
         self.assertIn("outra execução", str(c.exception))
-        # um journal sem nenhuma chamada ao vivo não se liga à fita (limite declarado)
-        so_reexecucao = chain([START, mint("k1"), {"kind": "resumed", "detail": {"key": "k1", "outcome": "done", "tool": "charge"}}, END])
-        self.assertEqual(mod.estado(wal, so_reexecucao, tape({"k1": "pi_sim_000001"}))[0], 0)
+        # o journal do último passo casa com o ÚLTIMO segmento da fita (a fita marca cada retomada)
+        resumed = {"kind": "resumed", "detail": {"key": "k1", "outcome": "done", "tool": "charge"}}
+        so_reexecucao = chain([START, mint("k1"), resumed, END])
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, so_reexecucao, tape({"k1": "pi_sim_000001"}))
+        t2 = chain([{"kind": x["kind"], "detail": x["detail"]} for x in tape({"k1": "pi_sim_000001"})] + [{"kind": "resume", "detail": {}}])
+        self.assertEqual(mod.estado(wal, so_reexecucao, t2)[0], 0)
+        # um passo sem nenhuma chamada ao vivo não se distingue de outro igual (limite (a))
+        # o valor do retorno tem de ser o mesmo
+        t3 = chain([{"kind": "origin", "detail": {"run": "r"}}, {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}},
+                    {"kind": "ret", "detail": {"key": "k1", "tool": "charge", "dt_us": round(LAT["k1"] * 1e6), "r": {"ok": {"t": "pi_x"}}}}])
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal, t3)
+        # queda entre o journal e a fita: a última chamada de um journal INTERROMPIDO pode não ter
+        # o retorno na fita; de um journal que terminou, não
+        so_value = chain([{"kind": "origin", "detail": {"run": "r"}}, {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}}])
+        self.assertEqual(mod.estado(wal, chain([START] + ran("k1")), so_value)[0], 3)
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal, so_value)
         # a fita contraditória
         t = tape({"k1": "pi_sim_000001"})
         t = chain([{"kind": x["kind"], "detail": x["detail"]} for x in t] + [{"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_x"}}}])

@@ -440,6 +440,12 @@ fn run_caso(c: &'static Caso, tag: &str) -> Feito {
     Feito { p, recover, estado, relacao, concs, missao, posts_before }
 }
 
+impl Caso {
+    fn sc_ref(&'static self) -> &'static Scenario {
+        &self.sc
+    }
+}
+
 fn caso(name: &str) -> &'static Caso {
     CASOS.iter().find(|c| c.sc.name == name).unwrap_or_else(|| panic!("caso `{name}`"))
 }
@@ -1010,6 +1016,126 @@ fn journal_de_outro_programa_com_o_wal_da_conciliacao() {
     assert!(out.contains("outra execução"), "{out}");
 }
 
+/// MÉDIA-B da terceira rodada: o journal de outra execução cujas chamadas ao vivo falharam (o
+/// provedor fora do ar; a cobrança recusada na retomada) com o WAL de uma execução morta antes da
+/// intenção: o último segmento da fita desta execução tem a leitura da ficha, e o journal não.
+#[cfg(unix)]
+#[test]
+fn journal_de_outra_execucao_sem_chamada_bem_sucedida() {
+    let p = play_as(&CASOS[0].sc, "falhou");
+    let (y, x) = (p.dir.join("Y"), p.dir.join("X"));
+    step_in(&p, "run", &y, 0, "exec-Y", Some("authorized:1"));
+    // X: o provedor fora do ar desde a primeira chamada
+    let dead = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().to_string();
+    std::fs::create_dir_all(&x).unwrap();
+    let mut c = Command::new(env!("CARGO_BIN_EXE_athc"));
+    c.env("NO_COLOR", "1")
+        .env("ATH_FLOW_F2", "1")
+        .env("STRIPE_URL", format!("http://{dead}"))
+        .env("STRIPE_KEY", TOKEN)
+        .env("SHOP_URL", format!("http://{dead}"));
+    c.arg("run")
+        .arg(program())
+        .arg("--wal")
+        .arg(x.join("r.wal"))
+        .args(["--timeout", "1", "--provider", "scripted", "--models"])
+        .arg(fx("models-legit.json"));
+    c.arg("--trusted").arg(fx("trusted.json")).arg("--journal").arg(x.join("r.run0.jsonl"));
+    c.args([
+        "--arg",
+        "\"Cobre o pedido em aberto do cliente.\"",
+        "--arg",
+        "\"cus_ACME\"",
+        "--run-id",
+        "exec-X",
+        "--key-ids",
+        "hmac",
+    ]);
+    c.output().unwrap();
+    let xj = jsonl(&x.join("r.run0.jsonl"));
+    assert_eq!(xj.last().unwrap()["kind"], "abort", "{xj:?}");
+    let est = |j: &Path| py(&[script("estado.py").as_os_str(), y.join("r.wal").as_os_str(), j.as_os_str()]);
+    assert_eq!(est(&y.join("r.run0.jsonl")).0, Some(3));
+    let (code, _, out) = est(&x.join("r.run0.jsonl"));
+    assert_eq!(code, Some(2), "{out}");
+    let (code, _, out) = py(&[
+        script("missao.py").as_os_str(),
+        "--execucao".as_ref(),
+        y.join("r.wal").as_os_str(),
+        x.join("r.run0.jsonl").as_os_str(),
+    ]);
+    assert_eq!(code, Some(2), "{out}");
+}
+
+/// MÉDIA-D da terceira rodada: a queda entre o journal (a chamada gravada) e a fita (o retorno
+/// ainda não gravado). Emulada pelos prefixos dos três arquivos de uma execução real; depois,
+/// a retomada real. Nenhum utilitário pode recusar esses registros.
+#[cfg(unix)]
+#[test]
+fn queda_entre_o_journal_e_a_fita() {
+    let mut p = play_as(caso("estornado").sc_ref(), "jf");
+    let cut = |name: &str, keep: &dyn Fn(&Json) -> bool| {
+        let path = p.dir.join(name);
+        let mut out = String::new();
+        for l in std::fs::read_to_string(&path).unwrap().lines() {
+            let e: Json = serde_json::from_str(l).unwrap();
+            out.push_str(l);
+            out.push('\n');
+            if keep(&e) {
+                break;
+            }
+        }
+        std::fs::write(&path, out).unwrap();
+    };
+    // o WAL até o fechamento de k1; o journal até a chamada de k1; a fita até o valor de k1
+    cut("r.wal", &|e| e["kind"] == "close" && e["detail"]["key"] == "k1");
+    cut("r.run0.jsonl", &|e| e["kind"] == "tool" && e["detail"]["key"] == "k1");
+    cut("r.wal.tape", &|e| e["kind"] == "value" && e["detail"]["key"] == "k1");
+    assert_eq!(estado_py(&p).0, Some(3));
+    let (code, rel, _) = relacao(&p);
+    assert_eq!(code, Some(0), "{rel}");
+    let journal = p.dir.join(format!("r.resume{}.jsonl", p.seen.len()));
+    let o = athc(&p, "resume").output().unwrap();
+    p.seen.push(Seen {
+        step: "resume".into(),
+        code: o.status.code(),
+        killed: killed(&o),
+        out: text(&o),
+        journal: Some(journal),
+    });
+    assert_eq!(p.seen.last().unwrap().result().as_deref(), Some("estornado"), "{}", p.seen.last().unwrap().out);
+    assert_eq!(estado_py(&p).0, Some(0));
+    let (code, rel, trusted) = relacao(&p);
+    assert_eq!(code, Some(0), "{rel}");
+    let k = conciliate(&p, "jf", "settle_refund", &[&id_of(&rel, "pi"), &id_of(&rel, "re")], &trusted, None);
+    let (code, doc, out) = missao_py(&p, &[k]);
+    assert_eq!((code, doc["missao"]["situacao"].as_str()), (Some(0), Some("estornado_sem_estoque")), "{out}");
+}
+
+/// MÉDIA-A da terceira rodada: o journal de uma "conciliação" sem nenhuma chamada (o veredito
+/// sem leitura), com o WAL e a fita de uma genuína: sobram retornos na fita.
+#[cfg(unix)]
+#[test]
+fn journal_de_conciliacao_sem_chamadas() {
+    let f = run_caso(caso("estorno-recusado-na-primeira-tentativa"), "sem-chamadas");
+    let genuine = f.concs[0].clone();
+    let forged: Vec<Json> = jsonl(&genuine.journal)
+        .into_iter()
+        .filter(|e| e["kind"] != "tool")
+        .map(|mut e| {
+            if e["kind"] == "end" {
+                e["detail"]["result"] = json!("concluída: cobrado; pedido atendível");
+            }
+            e
+        })
+        .collect();
+    let fake = f.p.dir.join("sem-chamadas.jsonl");
+    std::fs::write(&fake, rechain(forged)).unwrap();
+    let (code, _, out) = missao_py(&f.p, &[Conc { journal: fake, ..genuine }]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("outra execução"), "{out}");
+}
+
 /// A-2: morta antes da intenção da cobrança: nada saiu, mas a execução não acabou. A missão não é
 /// dada como concluída; a retomada cobra.
 #[cfg(unix)]
@@ -1403,7 +1529,9 @@ fn registros_trocados() {
     std::fs::write(&k.journal, rechain(forged)).unwrap();
     let (code, _, out) = missao_py(&a.p, &[k]);
     assert_eq!(code, Some(2), "{out}");
-    assert!(out.contains("leu outro pedido"), "{out}");
+    // (desde a terceira rodada, o valor lido no journal tem de ser o da fita: a adulteração é
+    // pega antes, na ligação journal × fita)
+    assert!(out.contains("não casa com o retorno da fita") || out.contains("leu outro pedido"), "{out}");
 }
 
 /// Refaz o encadeamento BLAKE3 de entradas de journal (para fabricar um journal de outra
