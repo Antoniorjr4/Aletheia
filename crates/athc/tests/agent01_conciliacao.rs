@@ -846,7 +846,7 @@ fn conciliacao_velha_e_execucao_interrompida() {
     let pi = id_of(&rel, "pi");
     let old = conciliate(&p, "velha", "settle", &[&pi], &trusted, None);
     assert_eq!(old.result().as_deref(), Some("concluída: cobrado; pedido atendível"));
-    let (code, doc, out) = missao_py(&p, &[old.clone()]);
+    let (code, doc, out) = missao_py(&p, std::slice::from_ref(&old));
     assert_eq!(code, Some(3), "{out}");
     assert_eq!(
         (doc["missao"]["situacao"].as_str(), doc["missao"]["concluida"].as_bool()),
