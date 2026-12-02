@@ -533,7 +533,7 @@
         },
         {
           "evento": "settle",
-          "resultado": "sem cobrança: a cobrança terminou sem dinheiro",
+          "resultado": "sem cobrança: a cobrança foi cancelada",
           "saida": 0
         }
       ],

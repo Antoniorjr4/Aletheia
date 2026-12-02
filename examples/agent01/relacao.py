@@ -14,8 +14,11 @@ que a execução original registrou, e de nada mais:
     desconhecida (journal ou WAL), ou o valor que `athc recover` gravou na fita (`<wal>.tape`).
 
 **A confiança na relação é a confiança nesses registros** (decisão de 01/12): as cadeias de hashes
-do WAL, da fita e dos journals são conferidas, e cada journal tem de ser desta execução; mas um
-registro reescrito com a cadeia refeita não é detectado (o hash não é assinatura).
+do WAL, da fita e dos journals são conferidas; a fita (exigida) tem de ser desta execução (`run`,
+`program`); cada journal, do mesmo agente, evento e argumentos; e um identificador diferente em
+duas fontes é contradição. Um registro reescrito com a cadeia refeita não é detectado (o hash não
+é assinatura), nem um journal de outra execução com o mesmo `run` (`--run-id` repetido) e o mesmo
+resultado (limite de `estado.py`).
 
 Sem identificador registrado (por exemplo, `500` guardado na cobrança) não há linha a montar: a
 API não consulta por chave (L5), e a missão fica desconhecida, para um humano com o painel do
@@ -42,7 +45,7 @@ def ler(path):
     return estado.linhas(path)
 
 
-def registros(wal, journals, fita=None):
+def registros(wal, journals, fita=None, exigir_fita=False):
     """O que a execução registrou sobre a cobrança e o estorno, com os identificadores."""
     if not wal or wal[0].get("kind") not in ("run", "run-keyids1"):
         raise OutraExecucao("o WAL não começa pelo cabeçalho de uma execução")
@@ -52,11 +55,10 @@ def registros(wal, journals, fita=None):
         estado.cadeia(j, f"journal {i}")
         if not j or j[0]["kind"] != "start" or any(j[0]["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):
             raise OutraExecucao(f"o journal {i} não é desta execução")
+    if fita is None and exigir_fita and any(e.get("kind") == "intent" for e in wal[1:]):
+        raise OutraExecucao("a fita da execução (`<wal>.tape`) é exigida: o WAL tem operações com chave")
     if fita:
-        estado.cadeia(fita, "fita")
-        origem = fita[0]["detail"] if fita[0]["kind"] == "origin" else {}
-        if origem.get("run") != cabeca.get("run") or origem.get("program") != cabeca.get("program"):
-            raise OutraExecucao("a fita não é desta execução")
+        estado.conferir_fita(wal, fita)
     ops = {}
     for e in wal[1:]:
         d = e.get("detail", {})
@@ -108,6 +110,9 @@ def registros(wal, journals, fita=None):
         k, args = ops[ESTORNO]
         rid, fontes = unico(ESTORNO)
         alvo = args[1] if isinstance(args, list) and len(args) == 3 else None
+        cobrada = out["cobranca"]["id"] if out["cobranca"] else None
+        if alvo is None or (cobrada is not None and alvo != cobrada):
+            raise OutraExecucao(f"registros contraditórios: o estorno é de {alvo!r}, e a cobrança registrada é {cobrada!r}")
         out["estorno"] = {"chave": k, "da_cobranca": alvo, "id": rid, "fontes": fontes}
     return out
 
@@ -126,7 +131,7 @@ def main():
     a = ap.parse_args()
     try:
         fita = ler(a.wal + ".tape") if os.path.exists(a.wal + ".tape") else None
-        r = registros(ler(a.wal), [ler(j) for j in a.journals], fita)
+        r = registros(ler(a.wal), [ler(j) for j in a.journals], fita, exigir_fita=True)
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, OutraExecucao) as e:
         print(canon.dumps({"erro": str(e)}))
         return 2

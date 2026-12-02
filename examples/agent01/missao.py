@@ -21,16 +21,25 @@ juízo das obrigações. As conciliações vão em ordem cronológica: vale a ú
 
 Cada conciliação é conferida contra os registros da execução original, e uma que não confere é
 erro (2), nunca missão:
-  * é uma execução do `Conciliador` que terminou (abortada ou interrompida conta como "a
-    conciliação não concluiu": missão desconhecida);
+  * é uma execução DESTE programa de conciliação (o hash do Codex no cabeçalho do WAL dela é
+    `CONCILIADOR`; o nome do agente não basta), que terminou (abortada ou interrompida conta como
+    "a conciliação não concluiu": missão desconhecida);
   * o identificador consultado é o que a execução registrou (e o do estorno, em `settle_refund`);
   * a relação `payments` que ela usou tem a linha desses registros (cliente, pedido, valor,
     identificador);
-  * quando ela leu o objeto, o cliente, o pedido e o valor lidos são os da intenção da cobrança.
+  * quando ela leu o objeto, o cliente, o pedido e o valor lidos são os da intenção da cobrança;
+  * o veredito da última (a que vale) não é desmentido pelos registros: com o estorno fechado
+    como aplicado no WAL, uma conciliação que diz que nada foi estornado é anterior a ele (ou de
+    outra execução); com a cobrança fechada como aplicada, uma que diz que não houve cobrança,
+    idem. Uma anterior desmentida foi superada pela última, e não é erro.
+
+**Missão concluída exige a execução parada.** Se o journal do último passo não termina (a
+execução foi interrompida), `athc resume` ainda pode cobrar ou estornar: a missão é informada,
+mas não é dada como concluída.
 
 A missão é derivada sem conciliação em dois casos, pelo que o WAL prova sobre o envio: nenhuma
 intenção de cobrança (nada saiu do processo; a intenção é gravada antes do envio) e a cobrança
-recusada na primeira tentativa, com a resposta do provedor como evidência (`close failed`).
+fechada como não aplicada pela resposta do provedor (`close failed`, sem escalada).
 
 Código: 0 missão concluída (cobrado e atendível; estornado e sem estoque; sem cobrança); 3 missão
 não concluída, pendente, divergente, desconhecida ou não conferida; 2 registros ilegíveis ou que
@@ -51,11 +60,15 @@ import estado  # noqa: E402
 import relacao  # noqa: E402
 from estado import OutraExecucao, canon  # noqa: E402
 
+# O programa de conciliação aceito: a raiz do Codex de `examples/agent01/conciliacao.ath`, que o
+# `athc` grava no cabeçalho do WAL de cada execução. Conferida por teste contra o programa.
+CONCILIADOR = "526151a2fadcf6cd473070ba80f54a79ad858ccbf0cbfd459905d30dbfc9d3ec"
+
 # O veredito do `Conciliador` (`conciliacao.ath`): os literais do programa, nenhum outro.
 VEREDITOS = {
     "concluída: cobrado; pedido atendível": ("cobrado_e_atendivel", True),
     "concluída: estornado; pedido sem estoque": ("estornado_sem_estoque", True),
-    "sem cobrança: a cobrança terminou sem dinheiro": ("sem_cobranca", True),
+    "sem cobrança: a cobrança foi cancelada": ("sem_cobranca", True),
     "não concluída: cobrado sem estoque; estorno necessário: decisão humana": ("cobrado_sem_estoque", False),
     "não concluída: o estorno não se efetivou; cobrado sem estoque; estorno necessário: decisão humana": (
         "estorno_nao_efetivado",
@@ -70,7 +83,11 @@ VEREDITOS = {
     "desconhecida: estorno de uma cobrança sem dinheiro": ("desconhecida", False),
     "desconhecida: o estorno não é desta cobrança": ("desconhecida", False),
     "desconhecida: estado do estorno desconhecido": ("desconhecida", False),
+    "desconhecida: estado da cobrança desconhecido": ("desconhecida", False),
 }
+
+# As situações em que a conciliação leu que nada foi estornado (ou que não houve cobrança).
+_SEM_ESTORNO = ("cobrado_e_atendivel", "cobrado_sem_estoque", "sem_cobranca")
 
 
 def _leituras(journal):
@@ -87,6 +104,8 @@ def conferir_conciliacao(cwal, cjournal, reg):
     """A conciliação é deste pedido? Devolve (veredito, situação, concluída) ou levanta erro."""
     saida, doc = estado.estado(cwal, cjournal)
     inicio = cjournal[0]["detail"]
+    if cwal[0]["detail"].get("program") != CONCILIADOR:
+        raise OutraExecucao("a conciliação não é uma execução de `conciliacao.ath` (outro programa)")
     if inicio.get("agent") != "Conciliador" or inicio.get("event") not in ("settle", "settle_refund"):
         raise OutraExecucao("a conciliação não é uma execução do `Conciliador`")
     if doc["aplicadas"] or doc["transferidas"] or doc["sem_desfecho"]:
@@ -126,11 +145,11 @@ def conferir_conciliacao(cwal, cjournal, reg):
     return veredito, situacao, concluida
 
 
-def missao(wal, journals, conciliacoes, fita=None):
+def missao(wal, journals, conciliacoes, fita=None, exigir_fita=False):
     if not journals:
         raise OutraExecucao("a execução original precisa de pelo menos um journal")
-    saida_obr, obr = estado.estado(wal, journals[-1])
-    reg = relacao.registros(wal, journals, fita)
+    saida_obr, obr = estado.estado(wal, journals[-1], fita, exigir_fita)
+    reg = relacao.registros(wal, journals, fita, exigir_fita)
     obrigacoes = dict(obr, saida=saida_obr)
     c = reg["cobranca"]
     cobranca_falhou = False
@@ -143,15 +162,34 @@ def missao(wal, journals, conciliacoes, fita=None):
         cobranca_falhou = bool(fechos) and all(f.get("status") == "failed" for f in fechos if "status" in f) and all(
             "status" in f for f in fechos
         )
+    def aplicada(k):
+        fs = [e["detail"] for e in wal[1:] if e["kind"] in ("close", "escalate") and e.get("detail", {}).get("key") == k]
+        return bool(fs) and fs[-1].get("status") not in (None, "failed")
+
+    estorno_aplicado = reg["estorno"] is not None and aplicada(reg["estorno"]["chave"])
+    cobranca_aplicada = c is not None and aplicada(c["chave"])
     vistos = []
     for cw, cj in conciliacoes:
         if c is None or c["id"] is None:
             raise OutraExecucao("não há identificador registrado para conciliar")
         vistos.append(conferir_conciliacao(cw, cj, reg))
+    # a que vale é a última; uma anterior desmentida pelo WAL foi superada por ela
+    if vistos:
+        v = vistos[-1]
+        if estorno_aplicado and v[1] in _SEM_ESTORNO:
+            raise OutraExecucao(
+                "a conciliação é desmentida pelos registros: o WAL fecha o estorno como aplicado, e ela diz que nada "
+                "foi estornado (é anterior ao estorno, ou de outra execução); concilie de novo"
+            )
+        if cobranca_aplicada and v[1] == "sem_cobranca":
+            raise OutraExecucao(
+                "a conciliação é desmentida pelos registros: o WAL fecha a cobrança como aplicada, e ela diz que não "
+                "houve cobrança"
+            )
     if c is None:
         m = ("sem_cobranca", True, "WAL: nenhuma intenção de cobrança; nada saiu do processo")
     elif cobranca_falhou and obr["programa"] in ("abortou", "terminou"):
-        m = ("sem_cobranca", True, "WAL: a cobrança foi recusada na primeira resposta do provedor (`close failed`)")
+        m = ("sem_cobranca", True, "WAL: a cobrança foi fechada como não aplicada pela resposta do provedor (`close failed`)")
     elif c["id"] is None:
         m = ("desconhecida", False, "sem identificador registrado: o provedor não pode ser consultado (L5)")
     elif not vistos:
@@ -159,6 +197,9 @@ def missao(wal, journals, conciliacoes, fita=None):
     else:
         veredito, situacao, concluida = vistos[-1]
         m = (situacao, concluida, f"conciliação {len(vistos)}: {veredito}")
+    if obr["programa"] == "interrompido" and m[1]:
+        # (revisão da A3, A-2 e M-5) a execução pode continuar e agir: nada está concluído ainda
+        m = (m[0], False, m[2] + "; a execução está interrompida: `athc resume` ainda pode cobrar ou estornar")
     return (0 if m[1] else 3), {
         "obrigacoes": obrigacoes,
         "missao": {"situacao": m[0], "concluida": m[1], "fonte": m[2], "conciliacoes": len(vistos)},
@@ -181,6 +222,7 @@ def main():
             [estado.linhas(j) for j in a.execucao[1:]],
             [(estado.linhas(cw), estado.linhas(cj)) for cw, cj in a.conciliacao],
             fita,
+            exigir_fita=True,
         )
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, OutraExecucao) as e:
         print(canon.dumps({"erro": str(e)}))

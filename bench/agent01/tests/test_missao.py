@@ -59,13 +59,13 @@ def ev(kind, **d):
 
 def charged(result=PI):
     """WAL e journal de uma cobrança respondida."""
-    wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("close", key="k1", status="done")]
+    wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("close", key="k1", status="done", evidence="reply")]
     j = [ev("mint", key="k1"), ev("tool", key="k1", tool="charge", args=CHARGE_ARGS, commit=True, result=result)]
     return wal, j
 
 
 def refunded(result=RE):
-    wal = [ev("intent", key="k2", tool="refund", args=REFUND_ARGS), ev("close", key="k2", status="done")]
+    wal = [ev("intent", key="k2", tool="refund", args=REFUND_ARGS), ev("close", key="k2", status="done", evidence="reply")]
     j = [ev("mint", key="k2"), ev("tool", key="k2", tool="refund", args=REFUND_ARGS, commit=True, result=result)]
     return wal, j
 
@@ -74,8 +74,8 @@ def execucao(wal, journal):
     return chain([HEAD] + wal), [chain([START] + journal)]
 
 
-def conc(event="settle", args=(PI,), result="concluída: cobrado; pedido atendível", reads=None, rows=(ROW,), agent="Conciliador", end=True, keyed=False):
-    head = {"kind": "run", "detail": {"agent": agent, "event": event, "args": list(args), "run": "c", "program": "q"}}
+def conc(event="settle", args=(PI,), result="concluída: cobrado; pedido atendível", reads=None, rows=(ROW,), agent="Conciliador", end=True, keyed=False, program=None):
+    head = {"kind": "run", "detail": {"agent": agent, "event": event, "args": list(args), "run": "c", "program": program or missao.CONCILIADOR}}
     start = {"kind": "start", "detail": {"agent": agent, "event": event, "args": list(args)}}
     lidas = reads if reads is not None else {
         "charge_customer": "cus_ACME", "charge_order": "pedido-1001", "charge_amount": 12000, "charge_currency": "brl",
@@ -87,7 +87,7 @@ def conc(event="settle", args=(PI,), result="concluída: cobrado; pedido atendí
             j.append(ev("snapshot", inventories={"payments": list(rows)}))
     wal = [head]
     if keyed:
-        wal += [ev("intent", key="k1", tool="refund", args=[CAP, PI, "k1"]), ev("close", key="k1", status="done")]
+        wal += [ev("intent", key="k1", tool="refund", args=[CAP, PI, "k1"]), ev("close", key="k1", status="done", evidence="reply")]
         j += [ev("mint", key="k1"), ev("tool", key="k1", tool="refund", args=[CAP, PI, "k1"], commit=True, result="re_x")]
     if end:
         j.append(ev("end", aborted_by_handler=False, result=result) if result is not None else ev("abort", code="R0601"))
@@ -113,7 +113,7 @@ class Relacao(unittest.TestCase):
         self.assertEqual(relacao.registros(w, js)["cobranca"]["id"], PI)
         # o valor que `recover --retry-escalated` gravou na fita
         fita = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": PI})])
-        w, js = execucao(wal + [ev("close", key="k1", status="done")], [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER])
+        w, js = execucao(wal + [ev("close", key="k1", status="done", evidence="reply")], [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER])
         self.assertEqual(relacao.registros(w, js, fita)["cobranca"]["id"], PI)
 
     def test_sem_identificador(self):
@@ -169,11 +169,15 @@ class Missao(unittest.TestCase):
         self.assertEqual(self.situacao(wal, j + [END]), (3, "nao_conferida"))
 
     def test_os_dois_eixos_sao_separados(self):
-        # interrompida (obrigações: 3) e missão concluída pela conciliação
-        wal, j = charged()
-        saida, doc = self.run_(wal, j, [conc()])
+        # transferida e fechada depois (obrigações: 3) e missão concluída pela conciliação
+        wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("escalate", key="k1", reason="transferred"),
+               ev("close", key="k1", status="done", evidence="recovery:resend")]
+        j = [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER]
+        fita = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": PI})])
+        saida, doc = self.run_(wal, j, [conc()], fita)
         self.assertEqual((saida, doc["obrigacoes"]["saida"], doc["missao"]["situacao"]), (0, 3, "cobrado_e_atendivel"))
         # concluída (obrigações: 0) e missão não concluída
+        wal, j = charged()
         saida, doc = self.run_(wal, j + [END], [conc(result="não concluída: cobrado sem estoque; estorno necessário: decisão humana")])
         self.assertEqual((saida, doc["obrigacoes"]["saida"], doc["missao"]["situacao"]), (3, 0, "cobrado_sem_estoque"))
 
@@ -191,9 +195,11 @@ class Missao(unittest.TestCase):
                 if m.split(":")[0] in ("concluída", "não concluída", "sem cobrança", "pendente", "desconhecida", "divergente", "estorno registrado"):
                     literais.add(m)
         self.assertEqual(literais, set(missao.VEREDITOS))
-        wal, j = charged()
+        # (a cobrança transferida com o identificador observado: nenhum veredito é desmentido pelo WAL)
+        wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("escalate", key="k1", reason="transferred")]
+        j = [ev("mint", key="k1"), ev("timeout_unknown", key="k1", observed={"id": PI}), ev("transfer", key="k1", tool="charge"), HANDLER]
         for v, (sit, concl) in missao.VEREDITOS.items():
-            saida, doc = self.run_(wal, j + [END], [conc(result=v)])
+            saida, doc = self.run_(wal, j, [conc(result=v)])
             self.assertEqual((saida, doc["missao"]["situacao"]), (0 if concl else 3, sit), v)
 
     def test_vale_a_ultima_conciliacao(self):
@@ -229,6 +235,58 @@ class Missao(unittest.TestCase):
         c = conc(reads={"charge_customer": "cus_ACME", "charge_order": "pedido-2001", "charge_amount": 12000},
                  result="desconhecida: o objeto lido não corresponde à relação de pagamentos")
         self.assertEqual(self.situacao(wal, j + [END], [c]), (3, "desconhecida"))
+
+    def test_execucao_interrompida_nao_conclui(self):
+        # A-2 da revisão da A3: morta antes da intenção da cobrança; `athc resume` ainda cobraria
+        saida, doc = self.run_([], [ev("mint", key="k1")])
+        self.assertEqual((saida, doc["missao"]["situacao"], doc["missao"]["concluida"]), (3, "sem_cobranca", False))
+        self.assertIn("interrompida", doc["missao"]["fonte"])
+        # morta depois de cobrar, conciliada "cobrado, atendível": ainda pode estornar se o estoque acabar
+        wal, j = charged()
+        saida, doc = self.run_(wal, j, [conc()])
+        self.assertEqual((saida, doc["missao"]["situacao"], doc["missao"]["concluida"]), (3, "cobrado_e_atendivel", False))
+
+    def test_conciliacao_desmentida_pelos_registros(self):
+        # A-1 da revisão da A3: a conciliação feita antes da retomada que estornou
+        cw, cj = charged()
+        rw, rj = refunded()
+        velha = conc(result="concluída: cobrado; pedido atendível")
+        nova = conc(event="settle_refund", args=(PI, RE), result="concluída: estornado; pedido sem estoque")
+        for ordem in ([velha], [nova, velha]):
+            with self.assertRaises(OutraExecucao):
+                self.run_(cw + rw, cj + rj + [END], ordem)
+        # a velha seguida da nova: a nova vale, e a velha foi superada
+        self.assertEqual(self.situacao(cw + rw, cj + rj + [END], [velha, nova]), (0, "estornado_sem_estoque"))
+        for v in ("não concluída: cobrado sem estoque; estorno necessário: decisão humana", "sem cobrança: a cobrança foi cancelada"):
+            with self.assertRaises(OutraExecucao):
+                self.run_(cw + rw, cj + rj + [END], [conc(result=v)])
+        # a cobrança aplicada, e a conciliação diz que não houve cobrança
+        with self.assertRaises(OutraExecucao):
+            self.run_(cw, cj + [END], [conc(result="sem cobrança: a cobrança foi cancelada")])
+        # o estorno só escalado (não se sabe se aconteceu): "nada estornado" não é desmentido
+        esc = [ev("intent", key="k2", tool="refund", args=REFUND_ARGS), ev("escalate", key="k2", reason="transferred")]
+        jesc = [ev("mint", key="k2"), ev("transfer", key="k2", tool="refund"), HANDLER]
+        v = "não concluída: cobrado sem estoque; estorno necessário: decisão humana"
+        self.assertEqual(self.situacao(cw + esc, cj + jesc, [conc(result=v)]), (3, "cobrado_sem_estoque"))
+
+    def test_conciliacao_de_outro_programa(self):
+        # M-2 da revisão da A3: o nome do agente não basta
+        wal, j = charged()
+        with self.assertRaises(OutraExecucao):
+            self.run_(wal, j + [END], [conc(program="0" * 64)])
+
+    def test_fita_exigida_e_de_outra_execucao(self):
+        wal, j = charged()
+        with self.assertRaises(OutraExecucao):
+            missao.missao(*execucao(wal, j + [END]), [], None, exigir_fita=True)
+        outra = chain([ev("origin", run="outra", program="p"), ev("value", key="k1", value={"t": PI})])
+        with self.assertRaises(OutraExecucao):
+            self.run_(wal, j + [END], [], outra)
+        # a fita com outro identificador para a cobrança
+        b = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": "pi_sim_000004"}),
+                   ev("ret", key="k1", r={"ok": {"t": "pi_sim_000004"}})])
+        with self.assertRaises(OutraExecucao):
+            self.run_(wal, j + [END], [], b)
 
     def test_conciliacao_sem_identificador_registrado(self):
         wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("escalate", key="k1", reason="transferred")]

@@ -629,11 +629,11 @@ conferência com a relação também é certificado, quando o identificador é d
 
 | peça | o que é |
 | --- | --- |
-| `examples/agent01/conciliacao.ath` | agente `Conciliador`, só com `Pay.Read` e `Shop.Read`: `settle(payment)` e `settle_refund(payment, refund)`. Lê por identificador (cliente, pedido, valor, moeda, estado; `charge.amount_refunded`; o estorno), confere o vínculo, acompanha o estado não final com até três leituras e devolve uma classificação literal. Certificado sob F₂; sem chave, sem `infer` |
+| `examples/agent01/conciliacao.ath` | agente `Conciliador`, só com `Pay.Read` e `Shop.Read`: `settle(payment)` e `settle_refund(payment, refund)`. Lê por identificador (cliente, pedido, valor, moeda, estado; `charge.amount_refunded`; o estorno), confere o vínculo, acompanha o estado não final com até três leituras e devolve uma classificação literal. Só `succeeded` e `canceled` são finais; outro estado é pendente ou desconhecido, nunca "sem cobrança". Certificado sob F₂; sem chave, sem `infer`. **Que ele só lê vem de todas as rotas serem `GET`** (conferido por teste): o verificador não confere o método da rota contra a capacidade nem contra a classe de efeito (achado 10.6) |
 | o vínculo (item 1) | `Linked(Link {…})`: `s.binds("payments", cliente, pedido, valor, moeda, identificador)` sobre o que o **provedor** respondeu para o identificador informado. Sem a linha inteira, nada mais é lido (nem estado, nem estoque) e a missão é "desconhecida". Chamada com dado `Untrusted`, a política classifica; não decide |
-| `examples/agent01/relacao.py` | monta a linha de `payments` dos registros da execução original: cliente, pedido e valor da intenção da cobrança no WAL; o identificador da resposta (journal), do `observed.id` (journal ou WAL) ou do valor que `recover` gravou na fita; a moeda é a constante do contrato (`--moeda`). Confere as cadeias e que cada registro é desta execução; dois identificadores para a mesma operação são erro |
-| `examples/agent01/missao.py` | os dois eixos. Obrigações: o juízo de `estado.py`. Missão: a última conciliação, **conferida contra os registros** (é do `Conciliador`, só leu, consultou o identificador registrado, usou a relação com a linha desses registros, e o que leu é o pedido da intenção, ou então declarou "desconhecida"); sem conciliação, "não conferida"; sem identificador, "desconhecida". Sem conciliação, só duas missões saem do WAL: nenhuma intenção de cobrança, ou a cobrança recusada na primeira resposta |
-| `examples/agent01/estado.py` (item 5) | confere as duas cadeias BLAKE3 (a do runtime Python), exige o `start` como primeira entrada, e confere as chaves: operação do journal que o WAL não tem, desfecho ou transferência registrados no journal sem o correspondente no WAL (WAL incompleto), a mesma chave com outros argumentos, e operação do WAL ausente de um journal que chegou ao fim. Tudo isso é código 2. Aplicada passa a ser todo fechamento que não é `failed` (B4). Formato do journal inalterado |
+| `examples/agent01/relacao.py` | monta a linha de `payments` dos registros da execução original: cliente, pedido e valor da intenção da cobrança no WAL; o identificador da resposta (journal), do `observed.id` (journal ou WAL) ou do valor que `recover` gravou na fita; a moeda é a constante do contrato (`--moeda`). Confere as cadeias; **exige a fita** e que ela seja desta execução (`run`, `program`); cada journal tem de ser do mesmo agente, evento e argumentos; dois identificadores para a mesma operação, ou o estorno de outra cobrança, são erro |
+| `examples/agent01/missao.py` | os dois eixos. Obrigações: o juízo de `estado.py`. Missão: a última conciliação, **conferida contra os registros** (é uma execução de `conciliacao.ath`, pelo hash do Codex no WAL dela; só leu; consultou o identificador registrado; usou a relação com a linha desses registros; o que leu é o pedido da intenção, ou então declarou "desconhecida"; e o veredito dela não é desmentido pelo WAL: estorno aplicado × "nada estornado", cobrança aplicada × "sem cobrança"); sem conciliação, "não conferida"; sem identificador, "desconhecida". Sem conciliação, só duas missões saem do WAL: nenhuma intenção de cobrança, ou a cobrança fechada como não aplicada pela resposta do provedor. **Missão concluída exige a execução parada:** com o journal do último passo interrompido, `athc resume` ainda pode cobrar ou estornar, e a missão não é dada como concluída |
+| `examples/agent01/estado.py` (item 5) | confere as cadeias BLAKE3 do WAL, do journal e da fita (a do runtime Python), exige o `start` como primeira entrada, e confere a corrente WAL → fita (`run`, `program`) → journal (o resultado de cada operação) e WAL → journal (chaves, argumentos e a evidência de cada fechamento: a resposta no journal exige o `close` do mesmo processo, `reply` ou `reconcile`, e não só o da recuperação). Erro (2): operação do journal ou da fita que o WAL não tem, desfecho ou transferência no journal sem o correspondente no WAL, a mesma chave com outros argumentos ou outro resultado, operação do WAL ausente de um journal que chegou ao fim, fita ausente (quando há operação com chave) ou de outra execução. Aplicada passa a ser todo fechamento que não é `failed` (B4). Formato do journal inalterado |
 | provedor local | `GET /v1/charges/{id}` e o objeto `charge` (com `amount_refunded`, `refunded`); estados que mudam depois da criação (`set_status`: o cliente autentica, cancela; o estorno conclui ou falha), na hora ou na `n`-ésima leitura (`status_on_read`); contagem de leituras |
 
 **Desvios do plano, aceitos em 01/12:** `await` só existe dentro de `atomic` (`E0601`) e o relógio
@@ -680,9 +680,9 @@ concluída** (com ou sem efeito); **obrigação transferida, missão desconhecid
 
 | | resultado |
 | --- | --- |
-| `agent01_conciliacao.rs` | 14 testes: certificação e "só lê"; a conciliação não tem como estornar (sem capacidade: `E0502`; com capacidade, decidido pela leitura: `E0412`, D15); a matriz; as divergências; acompanhamento limitado (seis leituras do estado em duas conciliações; o estado que muda na segunda leitura); o vínculo exige a linha inteira (só cliente e valor, outra moeda, outro valor, outro cliente, outro identificador, relação vazia: "desconhecida", sem ler estado nem estoque); identificador errado (de outro cliente, de outro pedido, inexistente); provedor fora do ar na conciliação; conciliações repetidas e simultâneas (mesma resposta, nenhuma escrita); dois estornos simultâneos no provedor local; estornos parciais; registros trocados; a evidência; o achado da aridade (10.6) |
-| `bench/agent01/tests/test_estado.py` | 14 testes (os 7 da A2, com as entradas encadeadas e as chaves no journal, e 7 novos: cadeia, WAL cortado, chaves divergentes, o limite M1, registros malformados, B4, a linha de comando) |
-| `bench/agent01/tests/test_missao.py` | 16 testes de `relacao.py` e `missao.py` |
+| `agent01_conciliacao.rs` | 20 testes: certificação e "só lê"; a conciliação não tem como estornar (sem capacidade: `E0502`; com capacidade, decidido pela leitura: `E0412`, D15); a matriz; as divergências; acompanhamento limitado (seis leituras do estado em duas conciliações; o estado que muda na segunda leitura); o vínculo exige a linha inteira (só cliente e valor, outra moeda, outro valor, outro cliente, outro identificador, relação vazia: "desconhecida", sem ler estado nem estoque); identificador errado (de outro cliente, de outro pedido, inexistente); provedor fora do ar na conciliação; conciliações repetidas e simultâneas (mesma resposta, nenhuma escrita); dois estornos simultâneos no provedor local; estornos parciais; registros trocados; registros de outra execução do mesmo pedido, no mesmo provedor (journal, fita); a conciliação velha e a execução interrompida; morta antes da intenção; estados que não são finais; o hash do programa em `missao.py`; a evidência; os dois achados de 10.6 |
+| `bench/agent01/tests/test_estado.py` | 16 testes (os 7 da A2, com as entradas encadeadas, as chaves no journal e a evidência dos fechamentos, e 9 novos: cadeia, WAL cortado, chaves divergentes, a fita, a resposta com fechamento só pela recuperação, o limite M1, registros malformados, B4, a linha de comando) |
+| `bench/agent01/tests/test_missao.py` | 20 testes de `relacao.py` e `missao.py` |
 | `agent01.rs` | o teste da evidência roda o `estado.py` novo nos 43 cenários reais da A2: mesmos códigos, nenhum erro de cadeia ou de chave |
 | `agent01_janela.rs` | `observed` com um host que observa (M3) e a contagem das leituras do relógio (B5) |
 | mutações da A3 (`bench/agent01/mutacoes_a3.py`): 9 de `estado.py`, 6 de `relacao.py`, 11 de `missao.py`, 8 do programa, 3 do provedor | na primeira rodada inteira (sobre `f01dae0`), 34 de 37; sobreviveram o estorno parcial contado como integral, uma leitura só do estado do estorno e o estorno que falha sem voltar a contar na `charge`: eram lacunas de teste, fechadas (`estorno_parcial_nao_conclui_a_missao`, o caso da terceira leitura, a conciliação pela cobrança depois da falha). A rodada inteira seguinte, sobre `0a6ee8f`, árvore limpa: **37 de 37** (`mutacoes_a3.json`) |
@@ -697,11 +697,25 @@ do mesmo pagamento, com chaves diferentes, ao mesmo tempo: integral × integral,
 recusado (`charge_already_refunded`); parcial × parcial com saldo, os dois passam; sem saldo, o
 segundo é recusado (`amount_too_large`). **Isto registra o provedor local; não é prova de
 deduplicação.** Nada na linguagem impede duas execuções independentes de estornar: não há
-mecanismo compartilhado confiável entre execuções. Na opção C a conciliação não escreve, e duas
-conciliações simultâneas do mesmo pedido leem e respondem o mesmo, sem nenhuma escrita no
-provedor (teste). A decisão humana de estornar fica fora do sistema e herda esse risco.
+mecanismo compartilhado confiável entre execuções. Na opção C a conciliação não escreve (as
+rotas dela são todas `GET`; o "nenhuma escrita" do teste é verdade por construção), e duas
+conciliações simultâneas do mesmo pedido respondem o mesmo **se o provedor não muda durante as
+leituras**; com o estado mudando, podem divergir, e `missao.py` vale a ordem que o operador dá
+(não há ordem definida entre conciliações paralelas). O teste não garante que os dois processos
+se sobrepõem. A decisão humana de estornar fica fora do sistema e herda o risco da concorrência.
 
-### 10.6 Achado novo, não corrigido: política de três ou mais parâmetros
+### 10.6 Achados novos, não corrigidos (exigem decisão)
+
+**Leitura declarada ligada a uma escrita** (revisão independente da A3, M-2). A capacidade e a
+classe de efeito de uma ferramenta são declarações: uma ferramenta `reversible`, com
+`Cap[Pay.Read]`, ligada por um `bind` a `POST /v1/refunds`, é certificada sob F₂ e estorna de
+verdade. `E0434` recusa o inverso (operação com chave, ou que não é `reversible`, ligada a um
+`GET`). Corrigir é o verificador recusar uma rota de escrita em ferramenta `reversible`, o que
+pode mudar o veredito de programas do corpus histórico: fica para decisão. Na A3 a defesa é
+outra: as rotas da conciliação são todas `GET` (teste) e `missao.py` só aceita a execução de
+`conciliacao.ath` (hash do Codex). Teste: `achado_leitura_declarada_ligada_a_uma_escrita`.
+
+**Política de três ou mais parâmetros.**
 
 O verificador aceita chamar diretamente uma política de três ou mais parâmetros; o ARX liga só
 os dois primeiros (o segundo é o da forma `keeping` com estado) e aborta com `R0100` ao ler o
@@ -715,8 +729,8 @@ passa a tupla num registro. Corrigir é mudar os runtimes: fica para decisão. O
 
 | | achado | o que foi feito |
 | --- | --- | --- |
-| M1 | `estado.py` aceitava o journal de outra execução do mesmo pedido | detectado quando os argumentos de alguma operação diferem (o estorno de outra cobrança) ou quando as chaves não batem. **Limite declarado:** com o mesmo desfecho e os mesmos argumentos, os dois journals não se distinguem sem o identificador da execução no journal (mudança de formato fora da A3, por decisão). Teste do limite |
-| M2 | WAL com registros faltando | cadeias conferidas; WAL cortado detectado quando o journal registra o que o WAL não tem. Um WAL e um journal cortados juntos, no mesmo ponto, passam por execução interrompida (3), o lado conservador |
+| M1 | `estado.py` aceitava o journal de outra execução do mesmo pedido | detectado pela corrente WAL → fita → journal: outro `run` (a fita é recusada), outro resultado de alguma operação (outra cobrança), outros argumentos, outras chaves, ou a resposta registrada num journal cujo WAL só fechou a operação pela recuperação. **Limite declarado:** com o mesmo `run` (`--run-id` repetido), os mesmos argumentos e os mesmos resultados, os journals não se distinguem sem o identificador da execução no journal (mudança de formato fora da A3, por decisão). Sem `--run-id`, o `athc` sorteia um. Teste do limite |
+| M2 | WAL com registros faltando | cadeias conferidas; WAL cortado detectado quando o journal ou a fita registram o que o WAL não tem. WAL, journal e fita cortados juntos passam por execução interrompida (3), e `missao.py` não dá a missão como concluída com a execução interrompida |
 | M3 | `observed` sem teste que exercitasse o filtro | host que observa; a mutação que tira o filtro agora é detectada |
 | B1 | `mutacoes_a2.json` fundido, sem commit | rodada inteira, com o commit e o estado da árvore no documento; o script grava isso sempre |
 | B2 | README desatualizado | reescrito |
@@ -727,6 +741,14 @@ passa a tupla num registro. Corrigir é mudar os runtimes: fica para decisão. O
 
 ### 10.8 O que não é afirmado, e os riscos que continuam
 
+- **A conciliação vale o que valia quando foi feita.** `missao.py` recusa a que o WAL desmente
+  (estorno aplicado × "nada estornado"; cobrança aplicada × "sem cobrança") e não dá a missão como
+  concluída com a execução interrompida; mas não tem relógio para saber que uma conciliação
+  antiga ficou velha por uma mudança que não passou pelo agente (um estorno feito por um humano).
+  Concilie de novo antes de decidir.
+- **`missao.py` não confere a moeda** da linha da relação contra os registros (a moeda não está no
+  WAL; vem do contrato, por `--moeda`). Quem confere a moeda é o vínculo do programa, contra o
+  provedor.
 - **Ninguém estorna automaticamente uma missão não concluída.** A conciliação classifica; a
   decisão é humana (opção C). A decisão automática depende da fase A.
 - **A confiança no identificador é a confiança nos registros da execução original.** As cadeias
@@ -742,3 +764,25 @@ passa a tupla num registro. Corrigir é mudar os runtimes: fica para decisão. O
 - Continuam: relógio do executor; compensação explícita; ausência de deduplicação global entre
   execuções independentes do mesmo pedido; `s.binds` não consumida; nada observado na Stripe;
   nenhuma versão da API validada; o achado 10.6.
+
+### 10.9 Revisão independente
+
+Revisor separado, com instrução de reproduzir e sem alterar o repositório.
+
+**Primeira rodada (sobre `fbe5ce6`).** 2 achados ALTA, 5 MÉDIA, 5 BAIXA, todos reproduzidos com
+execuções reais (80 combinações de queda e retomada, registros trocados no mesmo provedor).
+
+| | achado | o que foi feito |
+| --- | --- | --- |
+| A-1, alta | `missao.py` aceitava uma conciliação velha que os próprios registros desmentem (conciliada "cobrado, atendível" com a execução interrompida; o estoque acaba; a retomada estorna; a conciliação velha dava 0) | a missão não é concluída com a execução interrompida; a última conciliação desmentida pelo WAL (estorno aplicado × "nada estornado"; cobrança aplicada × "sem cobrança") é erro. Teste com a sequência real |
+| A-2, alta | morta antes da intenção da cobrança: "sem cobrança, concluída" (0), e a retomada cobrava | idem: com a execução interrompida, a missão não é concluída. Teste com a sequência real |
+| M-1 | todo estado de `payment_intent` fora da lista virava "sem cobrança" (concluída), inclusive `requires_payment_method` e estados desconhecidos | só `canceled` é "sem cobrança"; `requires_payment_method` é pendente; desconhecido é "desconhecida" |
+| M-2 | `missao.py` conferia só o nome do agente; e uma leitura declarada (`reversible`, `Cap[Pay.Read]`) ligada a `POST` é certificada e escreve | `missao.py` confere o hash do Codex do programa; o teste "só lê" confere que toda rota é `GET`; a frase do `.ath` foi corrigida; o achado do verificador ficou registrado (10.6), com teste, para decisão |
+| M-3 | o journal de outra execução (completa) com o WAL de uma interrompida e fechada por `recover` dava 0 | a fita passa a ser exigida e conferida contra o journal; a resposta no journal exige o fechamento do mesmo processo no WAL |
+| M-4 | sem a fita, ou com a fita de outra execução, `relacao.py`/`missao.py` concluíam sobre o pagamento de outra execução | fita exigida; conferida pela corrente WAL → fita → journal. Limite: o mesmo `run` repetido |
+| M-5 | WAL e journal cortados juntos: "sem cobrança" (0) com a fita registrando a cobrança | a fita registra operação que o WAL não tem: erro; e a execução interrompida não conclui a missão |
+| B-1 | a fonte "recusada na primeira resposta" era falsa quando a recusa veio no reenvio | "fechada como não aplicada pela resposta do provedor" |
+| B-2 | conciliações simultâneas divergem se o provedor muda durante as leituras | texto de 10.5 corrigido |
+| B-3 | `missao.py` não confere a moeda | declarado (10.8) |
+| B-4 | `relacao.py` não conferia o alvo do estorno | o estorno de outra cobrança é erro |
+| B-5 | "nenhuma escrita" é verdade por construção | texto de 10.5 corrigido; a garantia é o teste das rotas |

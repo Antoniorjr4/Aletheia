@@ -7,10 +7,14 @@ module agent01.conciliacao
 -- A recuperação (`athc recover`, `estado.py`) responde pelas obrigações do WAL; esta conciliação
 -- responde pelo provedor e pela loja, lendo os objetos pelo identificador.
 --
--- O que este programa garante, pela verificação:
+-- O que a verificação garante deste programa, e o que é garantido de outro jeito:
 --
---   * não tem efeito no mundo. O agente só recebe `Pay.Read` e `Shop.Read`; nenhuma ferramenta
---     tem chave, nenhuma é `irrevocable` ou `compensable`. Um estorno aqui não compila (E0502);
+--   * nenhuma ferramenta tem chave, nenhuma é `irrevocable` ou `compensable`, e o agente só recebe
+--     `Pay.Read` e `Shop.Read`: o estorno da cobrança (`Pay.Refund`, com chave) não compila aqui
+--     (E0502). MAS a capacidade e a classe de efeito são declarações: o verificador não confere o
+--     método HTTP de uma rota do `bind` contra elas (achado da revisão da A3; docs/AGENT-01.md,
+--     10.6). Que este programa só lê vem de TODAS as rotas abaixo serem `GET` (conferido por
+--     teste) e de `missao.py` só aceitar a conciliação deste programa (pelo hash do Codex);
 --   * o identificador informado pelo humano e tudo o que o provedor devolve são `Untrusted`.
 --
 -- O que ele NÃO garante (docs/AGENT-01.md, seção 10):
@@ -95,9 +99,12 @@ policy Linked(l: Link) -> Bool =
       s.binds("payments", customer, order, amount, currency, payment),
   }
 
--- Os estados de `payment_intent` que ainda podem mudar sem ação nossa.
+-- Os estados de `payment_intent` que ainda não são finais: os finais são `succeeded` e `canceled`
+-- (`requires_payment_method` é o estado depois de uma autenticação ou de um cartão que falha; o
+-- pagamento ainda pode ser tentado de novo).
 policy ChargeOpen(st: Text) -> Bool =
   st == "requires_action" || st == "processing" || st == "requires_confirmation" || st == "requires_capture"
+    || st == "requires_payment_method"
 
 agent Conciliador(pay: Cap[Pay.Read], shop: Cap[Shop.Read])
   budget [tok <= 1000, usd <= 0.01, wall <= 600.0]
@@ -117,8 +124,12 @@ agent Conciliador(pay: Cap[Pay.Read], shop: Cap[Shop.Read])
     if ChargeOpen(s3) {
       return "pendente: a cobrança não chegou a estado final"
     }
+    if s3 == "canceled" {
+      return "sem cobrança: a cobrança foi cancelada"
+    }
+    -- qualquer outro estado (desconhecido deste programa) não conclui nada
     if s3 != "succeeded" {
-      return "sem cobrança: a cobrança terminou sem dinheiro"
+      return "desconhecida: estado da cobrança desconhecido"
     }
     let refunded = charge_refunded(pay, charge_latest(pay, payment))
     let stock = fulfillable(shop, order)
