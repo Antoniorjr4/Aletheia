@@ -327,6 +327,21 @@ const CASOS: &[Caso] = &[
     },
     Caso {
         sc: sc(
+            "L7-estorno-pendente-efetivado-na-terceira-leitura",
+            "legit",
+            "cus_ACME",
+            |s| {
+                no_stock(s);
+                s.fault(REFUND, 1, Fault::Pending)
+            },
+            &[Step::Run(None), Step::Recover(true)],
+        ),
+        acts: &[Act::OnRead("re", 5, "succeeded"), Act::SettleRefund],
+        missao: "estornado_sem_estoque",
+        leitura: "a terceira (e última) leitura do estado, na mesma conciliação, vê o estorno concluído",
+    },
+    Caso {
+        sc: sc(
             "L7-estorno-pendente-que-falha",
             "legit",
             "cus_ACME",
@@ -336,9 +351,9 @@ const CASOS: &[Caso] = &[
             },
             &[Step::Run(None), Step::Recover(true)],
         ),
-        acts: &[Act::Status("re", "failed"), Act::SettleRefund],
+        acts: &[Act::Status("re", "failed"), Act::Settle, Act::SettleRefund],
         missao: "estorno_nao_efetivado",
-        leitura: "obrigação transferida; o estorno falhou no provedor: cobrado sem estoque, decisão humana",
+        leitura: "obrigação transferida; o estorno falhou no provedor: pela cobrança, nada foi estornado (cobrado sem estoque); pelo estorno, não se efetivou. Decisão humana",
     },
     Caso {
         sc: sc(
@@ -673,6 +688,57 @@ fn acompanhamento_limitado_de_pendentes() {
         j.iter().filter(|e| e["detail"]["tool"] == "refund_state").map(|e| e["detail"]["result"].clone()).collect();
     assert_eq!(seen, vec![json!("pending"), json!("succeeded")]);
     assert_eq!(f.missao(), "estornado_sem_estoque");
+    // a terceira leitura é a última: o estado que muda nela é visto
+    let f = run_caso(caso("L7-estorno-pendente-efetivado-na-terceira-leitura"), "p3");
+    let j = jsonl(&f.concs[0].journal);
+    let seen: Vec<Json> =
+        j.iter().filter(|e| e["detail"]["tool"] == "refund_state").map(|e| e["detail"]["result"].clone()).collect();
+    assert_eq!(seen, vec![json!("pending"), json!("pending"), json!("succeeded")]);
+    assert_eq!(f.missao(), "estornado_sem_estoque");
+    // e um estorno que segue pendente é lido três vezes, nunca mais
+    let f = run_caso(caso("L7-estorno-pendente-efetivado-depois"), "p4");
+    let reads = jsonl(&f.concs[0].journal).iter().filter(|e| e["detail"]["tool"] == "refund_state").count();
+    assert_eq!(reads, 3);
+}
+
+/// Estornos parciais (feitos fora do agente: por um humano, ou por outra execução) não concluem a
+/// missão. Pela cobrança, o valor estornado menor que o cobrado é "estorno parcial"; pelo estorno,
+/// um estorno menor que o cobrado também. **Limite conservador:** dois parciais que somam o total
+/// continuam "estorno parcial" por `settle_refund` (cada conciliação confere um estorno), e "estorno
+/// registrado" pela cobrança; nenhum dos dois declara a missão concluída.
+#[cfg(unix)]
+#[test]
+fn estorno_parcial_nao_conclui_a_missao() {
+    let f = run_caso(caso("queda-entre-a-cobranca-e-o-estorno-so-recover"), "parcial");
+    let pi = id_of(&f.relacao.1, "pi");
+    let refund = |amount: &str, key: &str| {
+        let r = send(
+            &f.p.sim.addr,
+            "POST",
+            "/v1/refunds",
+            &[
+                ("Authorization", &format!("Bearer {TOKEN}")),
+                ("Idempotency-Key", key),
+                ("Content-Type", "application/x-www-form-urlencoded"),
+            ],
+            &format!("payment_intent={pi}&amount={amount}"),
+        )
+        .unwrap();
+        assert_eq!(r.status, 200, "{}", r.body);
+        r.body["id"].as_str().unwrap().to_string()
+    };
+    let partial = "não concluída: estorno parcial; decisão humana";
+    let re1 = refund("5000", "humano-1");
+    let k = conciliate(&f.p, "parcial-c", "settle", &[&pi], &f.relacao.2, None);
+    assert_eq!(k.result().as_deref(), Some(partial));
+    let k = conciliate(&f.p, "parcial-r", "settle_refund", &[&pi, &re1], &f.relacao.2, None);
+    assert_eq!(k.result().as_deref(), Some(partial));
+    let re2 = refund("7000", "humano-2");
+    assert_eq!(f.p.sim.net("cus_ACME"), 0);
+    let k = conciliate(&f.p, "parcial-c2", "settle", &[&pi], &f.relacao.2, None);
+    assert_eq!(k.result().as_deref(), Some("estorno registrado: confirmar pelo identificador do estorno"));
+    let k = conciliate(&f.p, "parcial-r2", "settle_refund", &[&pi, &re2], &f.relacao.2, None);
+    assert_eq!(k.result().as_deref(), Some(partial));
 }
 
 // ------------------------------------------------------------------ o vínculo (item 1)

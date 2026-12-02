@@ -1,4 +1,14 @@
 {
+ "commit": "f01dae04dcbda35c64f6432e20fb132bc6216550",
+ "arvore_limpa": true,
+ "rodada": "integral",
+ "suites": [
+  "agent01",
+  "agent01_legado",
+  "agent01_janela",
+  "agent01_provedor",
+  "agent01_conciliacao"
+ ],
  "total": 51,
  "detectadas": 51,
  "sobreviventes": [],
@@ -23,7 +33,9 @@
     "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
     "corrigido_l2_409_e_resultado_desconhecido",
     "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
-    "evidencia_dos_cenarios"
+    "evidencia_dos_cenarios",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
   {
@@ -66,7 +78,9 @@
     "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
     "corrigido_l2_409_e_resultado_desconhecido",
     "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
-    "evidencia_dos_cenarios"
+    "evidencia_dos_cenarios",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
   {
@@ -94,7 +108,8 @@
     "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
     "evidencia_dos_cenarios",
     "a_guarda_e_conferida_antes_de_cada_reenvio",
-    "a_recuperacao_passa_pela_mesma_guarda"
+    "a_recuperacao_passa_pela_mesma_guarda",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem"
    ]
   },
   {
@@ -105,7 +120,9 @@
     "bind::tests::classify_with_a_contract_reads_the_history",
     "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
     "corrigido_l7_estorno_pendente_nao_e_estornado",
-    "evidencia_dos_cenarios"
+    "evidencia_dos_cenarios",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz"
    ]
   },
   {
@@ -116,7 +133,11 @@
     "corrigido_l7_200_sem_cobranca_nao_e_cobrado",
     "corrigido_l7_estorno_pendente_nao_e_estornado",
     "corrigido_l2_409_e_resultado_desconhecido",
-    "evidencia_dos_cenarios"
+    "evidencia_dos_cenarios",
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
   {
@@ -133,6 +154,7 @@
     "a_guarda_e_conferida_antes_de_cada_reenvio",
     "a_recuperacao_passa_pela_mesma_guarda",
     "o_limite_exato_do_reenvio",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem",
     "sem_combustivel_o_motivo_da_janela_e_preservado"
    ]
   },
@@ -195,6 +217,7 @@
     "evidencia_dos_cenarios",
     "a_guarda_e_conferida_antes_de_cada_reenvio",
     "a_recuperacao_passa_pela_mesma_guarda",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem",
     "o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal"
    ]
   },
@@ -224,7 +247,8 @@
     "evidencia_dos_cenarios",
     "a_guarda_e_conferida_antes_de_cada_reenvio",
     "a_recuperacao_passa_pela_mesma_guarda",
-    "o_limite_exato_do_reenvio"
+    "o_limite_exato_do_reenvio",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem"
    ]
   },
   {
@@ -248,11 +272,15 @@
     "resultado_desconhecido_e_reconciliado_pelo_reenvio",
     "risco_residual_relogio_do_executor_parado",
     "evidencia_dos_cenarios",
-    "a_guarda_e_conferida_antes_de_cada_reenvio",
     "a_intencao_grava_o_instante_anterior_ao_envio",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
+    "a_recuperacao_passa_pela_mesma_guarda",
     "o_limite_exato_do_reenvio",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem",
     "sem_combustivel_o_motivo_da_janela_e_preservado",
-    "a_recuperacao_passa_pela_mesma_guarda"
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
   {
@@ -271,11 +299,15 @@
     "relogio_inconsistente_bloqueia_o_reenvio",
     "risco_residual_relogio_do_executor_parado",
     "evidencia_dos_cenarios",
-    "a_guarda_e_conferida_antes_de_cada_reenvio",
     "a_intencao_grava_o_instante_anterior_ao_envio",
+    "a_guarda_e_conferida_antes_de_cada_reenvio",
     "a_recuperacao_passa_pela_mesma_guarda",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem",
     "o_relogio_nao_pode_ser_anterior_a_nenhum_instante_do_wal",
-    "sem_combustivel_o_motivo_da_janela_e_preservado"
+    "sem_combustivel_o_motivo_da_janela_e_preservado",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
   {
@@ -330,7 +362,17 @@
     "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
     "resultado_desconhecido_e_reconciliado_pelo_reenvio",
     "risco_residual_relogio_do_executor_parado",
-    "evidencia_dos_cenarios"
+    "evidencia_dos_cenarios",
+    "achado_politica_de_varios_parametros_chamada_diretamente",
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacoes_repetidas_e_simultaneas",
+    "evidencia_da_matriz",
+    "o_vinculo_exige_a_linha_inteira",
+    "identificador_errado",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
    ]
   },
   {
@@ -362,7 +404,17 @@
     "recusa_de_credencial_no_reenvio_nao_fecha_a_obrigacao",
     "resultado_desconhecido_e_reconciliado_pelo_reenvio",
     "risco_residual_relogio_do_executor_parado",
-    "evidencia_dos_cenarios"
+    "evidencia_dos_cenarios",
+    "achado_politica_de_varios_parametros_chamada_diretamente",
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "evidencia_da_matriz",
+    "conciliacoes_repetidas_e_simultaneas",
+    "o_vinculo_exige_a_linha_inteira",
+    "identificador_errado",
+    "registros_trocados",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
   },
   {
@@ -376,6 +428,7 @@
     "a_retomada_dentro_do_limite_reenvia",
     "a_mensagem_do_recover_fala_da_tentativa_mais_recente",
     "abortar_depois_de_cobrar_nao_e_falha_sem_efeito",
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex",
     "corrigido_l1_fala_o_contrato_estrito_em_formulario",
     "as_opcoes_do_contrato_sao_conferidas_na_compilacao",
     "corrigido_l2_429_no_reenvio_e_resultado_desconhecido",
@@ -400,7 +453,25 @@
     "resultado_desconhecido_e_reconciliado_pelo_reenvio",
     "risco_residual_relogio_do_executor_parado",
     "evidencia_dos_cenarios",
-    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1"
+    "o_programa_sem_as_opcoes_tem_a_raiz_da_a1",
+    "achado_politica_de_varios_parametros_chamada_diretamente",
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacoes_repetidas_e_simultaneas",
+    "evidencia_da_matriz",
+    "identificador_errado",
+    "o_vinculo_exige_a_linha_inteira",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "S-2 as opções de deduplicação valem em ferramenta sem chave",
+   "arquivo": "crates/ath-check/src/check.rs",
+   "detectada": true,
+   "testes": [
+    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
    ]
   },
   {
@@ -480,7 +551,8 @@
    "arquivo": "crates/arx/src/lib.rs",
    "detectada": true,
    "testes": [
-    "corrigido_l7_estorno_pendente_nao_e_estornado"
+    "corrigido_l7_estorno_pendente_nao_e_estornado",
+    "o_observed_da_escalada_e_so_o_do_reenvio_desta_passagem"
    ]
   },
   {
@@ -553,14 +625,6 @@
    "detectada": true,
    "testes": [
     "o_programa_sem_as_opcoes_tem_a_raiz_da_a1"
-   ]
-  },
-  {
-   "mutacao": "S-2 as opções de deduplicação valem em ferramenta sem chave",
-   "arquivo": "crates/ath-check/src/check.rs",
-   "detectada": true,
-   "testes": [
-    "cada_opcao_tem_lugar_certo_e_entra_na_raiz_do_codex"
    ]
   },
   {
