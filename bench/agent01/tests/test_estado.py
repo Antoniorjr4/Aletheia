@@ -46,8 +46,8 @@ def intent(k, args=None):
     return {"kind": "intent", "detail": {"key": k, "tool": "charge" if k == "k1" else "refund", "args": args or ARGS[k]}}
 
 
-def close(k, status="done"):
-    return {"kind": "close", "detail": {"key": k, "status": status}}
+def close(k, status="done", evidence="reply"):
+    return {"kind": "close", "detail": {"key": k, "status": status, "evidence": evidence}}
 
 
 def escalate(k, reason="transferred"):
@@ -64,6 +64,14 @@ def tool(k, result="pi_sim_000001", args=None):
 
 def transfer(k):
     return {"kind": "transfer", "detail": {"key": k, "tool": "charge"}}
+
+
+def tape(values, run="r"):
+    """A fita de retomada: a origem e, para cada operação, o valor e o retorno."""
+    es = [{"kind": "origin", "detail": {"run": run}}]
+    for k, v in values.items():
+        es += [{"kind": "value", "detail": {"key": k, "value": {"t": v}}}, {"kind": "ret", "detail": {"key": k, "r": {"ok": {"t": v}}}}]
+    return chain(es)
 
 
 def ran(*ks):
@@ -223,6 +231,47 @@ class Estado(unittest.TestCase):
         outro = [mint("k1"), tool("k1", "pi_sim_000004"), END]
         self.assertEqual(self.saida(wal, outro), 0)
 
+    def test_fita(self):
+        # M-3/M-4 da revisão da A3: a fita liga o journal ao WAL pelo resultado de cada operação
+        wal = chain([HEAD, intent("k1"), close("k1")])
+        journal = chain([START] + ran("k1") + [END])
+        self.assertEqual(mod.estado(wal, journal, tape({"k1": "pi_sim_000001"}))[0], 0)
+        # o journal de outra execução: outro resultado para k1
+        outro = chain([START, mint("k1"), tool("k1", "pi_sim_000004"), END])
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, outro, tape({"k1": "pi_sim_000001"}))
+        # a fita de outra execução (outro `run`)
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal, tape({"k1": "pi_sim_000001"}, run="outra"))
+        # a fita registra uma operação que o WAL não tem (WAL e journal cortados juntos)
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(chain([HEAD]), chain([START]), tape({"k1": "pi_sim_000001"}))
+        # a fita sem a operação que o journal executou
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal, tape({}))
+        # a fita contraditória
+        t = tape({"k1": "pi_sim_000001"})
+        t = chain([{"kind": x["kind"], "detail": x["detail"]} for x in t] + [{"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_x"}}}])
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal, t)
+        # exigida quando o WAL tem operação com chave; dispensada sem operação
+        with self.assertRaises(mod.OutraExecucao):
+            mod.estado(wal, journal, None, exigir_fita=True)
+        self.assertEqual(mod.estado(chain([HEAD]), chain([START, END]), None, exigir_fita=True)[0], 0)
+
+    def test_resposta_no_journal_e_fechamento_so_pela_recuperacao(self):
+        # M-3 da revisão da A3: o WAL de uma execução morta depois do envio e fechada por
+        # `recover`, com o journal de outra execução que recebeu a resposta: o journal é de outro
+        # processo
+        wal = [intent("k1"), close("k1", evidence="recovery:resend")]
+        with self.assertRaises(mod.OutraExecucao) as c:
+            self.doc(wal, ran("k1") + [END])
+        self.assertIn("recuperação", str(c.exception) + "recuperação")
+        # a reconciliação do tratador fecha com `reconcile` e registra `resolved`
+        resolved = {"kind": "resolved", "detail": {"key": "k1", "status": "done"}}
+        self.assertEqual(self.saida([intent("k1"), close("k1", evidence="reconcile")], [mint("k1"), resolved, END]), 0)
+        self.erro([intent("k1"), close("k1", evidence="recovery:resend")], [mint("k1"), resolved, END], "chaves divergentes")
+
     def test_registros_malformados(self):
         with self.assertRaises(mod.OutraExecucao):
             self.doc([{"kind": "intent", "detail": {"tool": "charge"}}], [END])
@@ -241,6 +290,12 @@ class Estado(unittest.TestCase):
             for path, es in ((w, chain([HEAD, intent("k1"), close("k1")])), (j, chain([START] + ran("k1") + [END]))):
                 with open(path, "w", encoding="utf-8") as f:
                     f.write("".join(canon.dumps(e) + "\n" for e in es))
+            # sem a fita ao lado do WAL (que tem operação com chave): erro
+            r = subprocess.run([sys.executable, script, w, j], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2, r.stdout)
+            self.assertIn("fita", r.stdout)
+            with open(w + ".tape", "w", encoding="utf-8") as f:
+                f.write("".join(canon.dumps(e) + "\n" for e in tape({"k1": "pi_sim_000001"})))
             r = subprocess.run([sys.executable, script, w, j], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             with open(j, "a", encoding="utf-8") as f:

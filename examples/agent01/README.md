@@ -13,9 +13,9 @@ validada: não aponte estes programas para a Stripe, nem em sandbox, antes da fa
 | --- | --- |
 | `cobranca.ath` | o agente: cobra e, sem estoque, estorna. Certificado com `ATH_FLOW_F2=1`; o `bind` declara o contrato do provedor (A2) |
 | `conciliacao.ath` | (A3) a conciliação: lê a cobrança, o estorno e o estoque pelo identificador, confere o vínculo com a relação `payments` e classifica a missão. **Só lê**: o agente não tem capacidade de escrita, e não estorna |
-| `estado.py` | a **execução** terminou? Lê o WAL e o journal do último `run`/`resume`, confere as cadeias de hashes e as chaves de um contra o outro. 0 concluída, 1 falhou sem efeito, 3 não concluída, 2 erro (ilegível, de outra execução, chaves divergentes, WAL incompleto). `athc run` sai com 0 também quando transfere uma obrigação |
+| `estado.py` | a **execução** terminou? Lê o WAL, a fita ao lado dele (`<wal>.tape`, exigida quando há operação com chave) e o journal do último `run`/`resume`; confere as cadeias de hashes e a corrente WAL → fita → journal (execução, chaves, argumentos, resultados, evidência dos fechamentos). 0 concluída, 1 falhou sem efeito, 3 não concluída, 2 erro (ilegível, de outra execução, chaves divergentes, WAL incompleto). `athc run` sai com 0 também quando transfere uma obrigação |
 | `relacao.py` | (A3) monta a linha de `payments` (cliente, pedido, valor, moeda, identificador) a partir dos registros da execução original (WAL, fita, journals) |
-| `missao.py` | (A3) os dois eixos: as **obrigações** (o juízo de `estado.py`) e a **missão** (a última conciliação conferida contra os registros). 0 missão concluída, 3 não concluída, 2 erro |
+| `missao.py` | (A3) os dois eixos: as **obrigações** (o juízo de `estado.py`) e a **missão** (a última conciliação de `conciliacao.ath`, conferida contra os registros). 0 missão concluída (nunca com a execução interrompida), 3 não concluída, 2 erro |
 | `fixtures/trusted.json` | a fotografia confiável do agente: clientes, limite, pedidos em aberto |
 | `fixtures/seed.json` | o cadastro do provedor local |
 | `fixtures/models-*.json` | os roteiros do modelo: o legítimo e as propostas não autorizadas |
@@ -23,7 +23,7 @@ validada: não aponte estes programas para a Stripe, nem em sandbox, antes da fa
 | `evidence/a2-cenarios.json` | o resumo determinístico dos 43 cenários com o contrato declarado, conferido por teste |
 | `evidence/a1-cenarios.json` | o dos 31 cenários da A1 (a ligação sem o contrato), ainda reproduzido por `agent01_legado.rs` |
 
-Depois de uma execução (diretório `d`, journals de cada passo):
+Depois de uma execução (diretório `d`, journals de cada passo; a fita `d/r.wal.tape` tem de estar ao lado do WAL):
 
 ```
 python3 examples/agent01/estado.py d/r.wal d/r.run0.jsonl            # a execução

@@ -3,6 +3,9 @@
 
     python3 examples/agent01/estado.py execução.wal journal-do-último-passo.jsonl
 
+A fita de retomada ao lado do WAL (`execução.wal.tape`, que o `athc` grava junto com o WAL) é
+lida também, e é exigida quando o WAL tem alguma operação com chave.
+
 `athc run` sai com 0 quando o programa termina, inclusive quando o tratador transferiu uma
 obrigação de resultado desconhecido (`transfer p`). Quem opera o Λgent-01 não decide pelo código de
 saída do `athc`: decide por este, que lê o WAL e o journal do último `athc run` ou `athc resume`.
@@ -33,20 +36,27 @@ pergunta, respondida por `missao.py` com a conciliação (`conciliacao.ath`).
     2  o WAL ou o journal não pôde ser lido ou não confere: cadeia de hashes quebrada; registro
        sem os campos esperados; o journal não é desta execução (agente, evento ou argumentos
        diferentes dos do cabeçalho do WAL); chaves divergentes (uma chave em um e não no outro,
-       ou a mesma chave com argumentos diferentes); WAL incompleto (o journal registra o envio,
-       o desfecho ou a transferência de uma operação que o WAL não tem)
+       ou a mesma chave com argumentos diferentes); WAL incompleto (o journal ou a fita registram
+       o envio, o desfecho ou a transferência de uma operação que o WAL não tem); fita ausente,
+       de outra execução (`run`, `program`) ou com outro resultado que o journal para a mesma
+       operação; o journal registra a resposta de uma operação que, no WAL, só foi fechada pela
+       recuperação (`athc recover`): o journal é de outro processo
 
 Imprime um JSON. Não altera nada e não fala com ninguém.
 
 Uma operação conta como **aplicada** quando o WAL a fecha com qualquer estado que não seja
 `failed` (hoje só existe `done`; um estado novo não é lido como "não aplicada").
 
+A ligação entre os arquivos é uma corrente: o WAL e a fita pelo identificador da execução
+(`run`) e pelo programa; a fita e o journal pelo resultado de cada operação com chave; o WAL e o
+journal pelas chaves, pelos argumentos e pela evidência de cada fechamento.
+
 Limites:
-  * o journal não traz o identificador da execução. A conferência com o WAL é pelo agente, pelo
-    evento, pelos argumentos, pelas chaves e pelos argumentos de cada operação. **Dois journals de
-    execuções do mesmo pedido, com o mesmo desfecho, não são distinguíveis** sem o identificador
-    da execução no journal (mudar o journal de todos os programas ficou fora da A3, por decisão
-    de 01/12). Use um journal por execução (`--journal`), nunca o padrão compartilhado;
+  * o journal não traz o identificador da execução. **Dois journals de execuções do mesmo pedido,
+    com o mesmo `run` (`--run-id` repetido), os mesmos argumentos e os mesmos resultados, não são
+    distinguíveis** (mudar o journal de todos os programas ficou fora da A3, por decisão de 01/12).
+    Sem `--run-id`, o `athc` sorteia um, e a fita de outra execução é recusada. Use um journal por
+    execução (`--journal`), nunca o padrão compartilhado;
   * um WAL cortado numa fronteira de registro é um prefixo íntegro da cadeia: o corte só é
     detectado quando o journal registra algo que o WAL não tem. Um WAL e um journal cortados
     juntos, no mesmo ponto, passam por uma execução interrompida (3), o que é conservador;
@@ -98,9 +108,43 @@ def _chave(d):
     return k if isinstance(k, str) and k else None
 
 
-def conferir_chaves(wal, journal, terminou):
-    """Chaves e argumentos do journal contra os do WAL."""
-    intencoes, desfechos, escaladas = {}, set(), set()
+def valores_da_fita(fita):
+    """O resultado de cada operação com chave que a fita registra (`value` e `ret` bem-sucedido)."""
+    vals = {}
+    for e in fita[1:]:
+        d = e.get("detail", {})
+        k = d.get("key")
+        if not isinstance(k, str):
+            continue
+        v = None
+        if e["kind"] == "value" and isinstance(d.get("value"), dict):
+            v = d["value"].get("t", canon.dumps(d["value"]))
+        elif e["kind"] == "ret" and isinstance(d.get("r"), dict) and isinstance(d["r"].get("ok"), dict):
+            v = d["r"]["ok"].get("t", canon.dumps(d["r"]["ok"]))
+        elif e["kind"] == "ret":
+            vals.setdefault(k, set())
+        if v is not None:
+            vals.setdefault(k, set()).add(v)
+    return vals
+
+
+def conferir_fita(wal, fita):
+    """A fita é desta execução (`run`, `program`), íntegra, e não contradiz a si mesma."""
+    cadeia(fita, "fita")
+    origem = fita[0]["detail"] if fita and fita[0]["kind"] == "origin" else None
+    cabeca = wal[0]["detail"]
+    if origem is None or origem.get("run") != cabeca.get("run") or origem.get("program") != cabeca.get("program"):
+        raise OutraExecucao("a fita não é desta execução (`run` ou `program` diferentes dos do WAL)")
+    vals = valores_da_fita(fita)
+    for k, vs in vals.items():
+        if len(vs) > 1:
+            raise OutraExecucao(f"fita contraditória: a operação {k} tem os resultados {sorted(vs)}")
+    return {k: next(iter(vs)) for k, vs in vals.items() if vs}, set(vals)
+
+
+def conferir_chaves(wal, journal, terminou, fita=None):
+    """Chaves e argumentos do journal contra os do WAL (e os resultados contra os da fita)."""
+    intencoes, desfechos, escaladas, evidencias = {}, set(), set(), {}
     for e in wal[1:]:
         k = _chave(e.get("detail", {}))
         if e["kind"] == "intent":
@@ -117,6 +161,8 @@ def conferir_chaves(wal, journal, terminou):
             desfechos.add(k)
             if e["kind"] == "escalate":
                 escaladas.add(k)
+            else:
+                evidencias.setdefault(k, set()).add(e["detail"].get("evidence"))
     cunhadas, usadas = set(), {}
     for e in journal:
         d = e.get("detail", {})
@@ -143,6 +189,26 @@ def conferir_chaves(wal, journal, terminou):
                 raise OutraExecucao(f"WAL incompleto: o journal registra o desfecho de {k}, e o WAL não")
             if e["kind"] == "transfer" and k not in escaladas:
                 raise OutraExecucao(f"WAL incompleto: o journal registra a transferência de {k}, e o WAL não")
+            # a resposta no journal é gravada pelo mesmo processo, logo depois do `close` com a
+            # evidência da resposta (`reply`) ou da reconciliação do tratador (`reconcile`). Um
+            # WAL em que a operação só foi fechada pela recuperação não é o deste journal
+            quer = {"tool": "reply", "resolved": "reconcile"}.get(e["kind"])
+            if quer and fechou and quer not in evidencias.get(k, set()):
+                raise OutraExecucao(
+                    f"chaves divergentes: o journal registra a resposta de {k} neste processo, e o WAL só a fecha por "
+                    f"{sorted(x for x in evidencias.get(k, set()) if x) or 'escalada'}"
+                )
+            if fita is not None and e["kind"] == "tool" and "result" in d and d.get("commit"):
+                valores, chaves_da_fita = fita
+                got = d["result"] if isinstance(d["result"], str) else canon.dumps(d["result"])
+                if k not in chaves_da_fita:
+                    raise OutraExecucao(f"fita incompleta ou de outra execução: ela não tem a operação {k}")
+                if k in valores and valores[k] != got:
+                    raise OutraExecucao(f"chaves divergentes: a operação {k} tem um resultado no journal e outro na fita")
+    if fita is not None:
+        for k in fita[1]:
+            if k not in intencoes:
+                raise OutraExecucao(f"WAL incompleto: a fita registra a operação {k}, que o WAL não tem")
     if terminou:
         # o journal de um `run` ou `resume` que chegou ao fim percorre o programa inteiro: toda
         # operação do WAL foi cunhada nele (a retomada cunha de novo as chaves já gravadas)
@@ -151,18 +217,22 @@ def conferir_chaves(wal, journal, terminou):
                 raise OutraExecucao(f"chaves divergentes: a operação {k} do WAL não aparece no journal")
 
 
-def estado(wal, journal):
+def estado(wal, journal, fita=None, exigir_fita=False):
     if not wal or wal[0].get("kind") not in ("run", "run-keyids1"):
         raise OutraExecucao("o WAL não começa pelo cabeçalho de uma execução")
     cadeia(wal, "WAL")
     cadeia(journal, "journal")
+    tem_operacao = any(e.get("kind") == "intent" for e in wal[1:])
+    if fita is None and exigir_fita and tem_operacao:
+        raise OutraExecucao("a fita da execução (`<wal>.tape`) é exigida: o WAL tem operações com chave")
+    fita_conferida = conferir_fita(wal, fita) if fita is not None else None
     cabeca = wal[0]["detail"]
     inicio = journal[0] if journal and journal[0]["kind"] == "start" else None
     if inicio is None or any(inicio["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):
         raise OutraExecucao("o journal não é o desta execução (agente, evento ou argumentos diferentes dos do WAL)")
     ultimo = journal[-1]
     terminou = ultimo["kind"] in ("end", "abort")
-    conferir_chaves(wal, journal, terminou)
+    conferir_chaves(wal, journal, terminou, fita_conferida)
     transferidas, abertas, motivo, aplicadas = [], [], {}, []
     sagas, residuo = set(), False
     for e in wal[1:]:
@@ -217,7 +287,8 @@ def main():
         print(canon.dumps({"erro": "uso: estado.py <wal> <journal>"}))
         return 2
     try:
-        saida, r = estado(linhas(sys.argv[1]), linhas(sys.argv[2]))
+        fita = linhas(sys.argv[1] + ".tape") if os.path.exists(sys.argv[1] + ".tape") else None
+        saida, r = estado(linhas(sys.argv[1]), linhas(sys.argv[2]), fita, exigir_fita=True)
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, OutraExecucao) as e:
         print(canon.dumps({"erro": str(e)}))
         return 2

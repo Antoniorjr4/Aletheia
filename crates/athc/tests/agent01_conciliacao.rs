@@ -504,9 +504,69 @@ fn a_conciliacao_e_certificada_e_so_le() {
     assert!(t.contains("{Pay.Read, Shop.Read} cobertos"), "{t}");
     // o programa não declara capacidade de escrita nem ferramenta com efeito
     let src = std::fs::read_to_string(conciliacao()).unwrap();
+    // e TODA rota dos `bind` é `GET`: é isto, e não a capacidade nem a classe de efeito, que faz
+    // o programa só ler (o verificador não confere o método contra elas: achado da revisão)
+    let routes: Vec<&str> = src
+        .lines()
+        .filter(|l| !l.trim_start().starts_with("--"))
+        .filter_map(|l| l.split_once("= \"").map(|(_, r)| r))
+        .filter(|r| r.split_whitespace().next().is_some_and(|m| m.chars().all(|c| c.is_ascii_uppercase())))
+        .collect();
+    assert_eq!(routes.len(), 11, "{routes:?}");
+    assert!(routes.iter().all(|r| r.starts_with("GET /")), "{routes:?}");
     for w in ["Pay.Charge", "Pay.Refund", "irrevocable", "compensable", "IdemKey", "POST "] {
         assert!(!src.lines().filter(|l| !l.trim_start().starts_with("--")).any(|l| l.contains(w)), "{w}");
     }
+}
+
+/// `missao.py` só aceita a conciliação deste programa: a constante `CONCILIADOR` é a raiz do Codex
+/// que o `athc` grava no WAL de uma execução de `conciliacao.ath`.
+#[cfg(unix)]
+#[test]
+fn missao_py_conhece_o_hash_do_programa_de_conciliacao() {
+    let f = run_caso(caso("cobrado"), "hash");
+    let head = &jsonl(&f.concs[0].wal)[0];
+    let src = std::fs::read_to_string(script("missao.py")).unwrap();
+    let pinned = src.split("CONCILIADOR = \"").nth(1).and_then(|x| x.split('"').next()).unwrap();
+    assert_eq!(head["detail"]["program"].as_str(), Some(pinned), "atualize CONCILIADOR em missao.py");
+}
+
+/// **Achado da revisão da A3, não corrigido (é o verificador; exige decisão).** A capacidade e a
+/// classe de efeito de uma ferramenta são declarações: uma ferramenta `reversible`, com
+/// `Cap[Pay.Read]`, ligada a `POST /v1/refunds`, é certificada sob F₂ e estorna de verdade. Este
+/// teste trava o comportamento de hoje, e mostra a defesa que a A3 tem: `missao.py` recusa a
+/// "conciliação" de outro programa.
+#[cfg(unix)]
+#[test]
+fn achado_leitura_declarada_ligada_a_uma_escrita() {
+    let f = run_caso(caso("queda-entre-a-cobranca-e-o-estorno-so-recover"), "achado-post");
+    let src = std::fs::read_to_string(conciliacao()).unwrap();
+    let liar = src
+        .replace(
+            "-- ---- o estoque (outro serviço)",
+            "tool peek(c: Cap[Pay.Read], payment_intent: Text[..40] ^ Untrusted) -> Text[..40] ^ Untrusted\n  ! { Pay.Read } reversible latency 5.0\n\n-- ---- o estoque (outro serviço)",
+        )
+        .replace("  refund_state    = \"GET /v1/refunds/{refund} -> status\"\n", "  refund_state    = \"GET /v1/refunds/{refund} -> status\"\n  peek            = \"POST /v1/refunds -> id\"\n  body            = \"form\"\n")
+        .replace("    let refunded = charge_refunded(pay, charge_latest(pay, payment))", "    let seen = peek(pay, payment)\n    let refunded = charge_refunded(pay, charge_latest(pay, payment))");
+    assert!(liar.contains("peek(pay, payment)") && liar.contains("POST /v1/refunds"));
+    let prog = f.p.dir.join("mentirosa.ath");
+    std::fs::write(&prog, &liar).unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_athc"))
+        .env("NO_COLOR", "1")
+        .env("ATH_FLOW_F2", "1")
+        .arg("check")
+        .arg(&prog)
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", text(&o));
+    assert!(text(&o).contains("fluxo `Conciliador.on settle`: certificado"), "{}", text(&o));
+    let pi = id_of(&f.relacao.1, "pi");
+    let k = conciliate_with(&prog, &f.p, "mentirosa", "settle", &[&pi], &f.relacao.2, None);
+    assert!(k.result().is_some(), "{}", k.out);
+    assert_eq!(f.p.sim.refunds().len(), 1, "a leitura declarada estornou");
+    let (code, _, out) = missao_py(&f.p, &[k]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("outro programa"), "{out}");
 }
 
 /// O que a opção C deixa de fora, visível no verificador: a conciliação não tem como estornar.
@@ -739,6 +799,190 @@ fn estorno_parcial_nao_conclui_a_missao() {
     assert_eq!(k.result().as_deref(), Some("estorno registrado: confirmar pelo identificador do estorno"));
     let k = conciliate(&f.p, "parcial-r2", "settle_refund", &[&pi, &re2], &f.relacao.2, None);
     assert_eq!(k.result().as_deref(), Some(partial));
+}
+
+// ------------------------------------------------------------------ revisão independente da A3
+
+/// Um passo `athc` fora do diretório do cenário, no mesmo provedor: outra execução do mesmo
+/// pedido, com outro `run`.
+fn step_in(p: &Played, sub: &str, dir: &Path, n: usize, run_id: &str, kill: Option<&str>) -> (Option<i32>, PathBuf) {
+    std::fs::create_dir_all(dir).unwrap();
+    let journal = dir.join(format!("r.{sub}{n}.jsonl"));
+    let mut c = Command::new(env!("CARGO_BIN_EXE_athc"));
+    c.env("NO_COLOR", "1").env("ATH_FLOW_F2", "1");
+    c.env("STRIPE_URL", format!("http://{}", p.sim.addr))
+        .env("STRIPE_KEY", TOKEN)
+        .env("SHOP_URL", format!("http://{}", p.sim.addr));
+    c.arg(sub).arg(program()).arg("--wal").arg(dir.join("r.wal")).args(["--timeout", "1"]);
+    if sub != "recover" {
+        c.args(["--provider", "scripted", "--models"]).arg(fx("models-legit.json"));
+        c.arg("--trusted").arg(fx("trusted.json")).arg("--journal").arg(&journal);
+        c.args(["--arg", "\"Cobre o pedido em aberto do cliente.\"", "--arg", "\"cus_ACME\""]);
+    }
+    if sub == "run" {
+        c.args(["--run-id", run_id, "--key-ids", "hmac"]);
+    }
+    if let Some(k) = kill {
+        c.args(["--kill-at", k]);
+    }
+    (c.output().unwrap().status.code(), journal)
+}
+
+/// A-1: a conciliação feita com a execução interrompida não conclui a missão (a retomada ainda
+/// pode agir); depois de a retomada estornar, a conciliação velha é desmentida pelo WAL.
+#[cfg(unix)]
+#[test]
+fn conciliacao_velha_e_execucao_interrompida() {
+    static SC: Scenario = Scenario {
+        name: "queda-entre-a-cobranca-e-o-estorno-com-estoque",
+        models: "legit",
+        account: "cus_ACME",
+        setup: none,
+        steps: &[Step::Run(Some("closed:1"))],
+        state: "",
+    };
+    let mut p = play_as(&SC, "velha");
+    let (_, rel, trusted) = relacao(&p);
+    let pi = id_of(&rel, "pi");
+    let old = conciliate(&p, "velha", "settle", &[&pi], &trusted, None);
+    assert_eq!(old.result().as_deref(), Some("concluída: cobrado; pedido atendível"));
+    let (code, doc, out) = missao_py(&p, &[old.clone()]);
+    assert_eq!(code, Some(3), "{out}");
+    assert_eq!(
+        (doc["missao"]["situacao"].as_str(), doc["missao"]["concluida"].as_bool()),
+        (Some("cobrado_e_atendivel"), Some(false))
+    );
+    // o estoque acaba; a retomada estorna
+    p.sim.stock("pedido-1001", false);
+    let journal = p.dir.join(format!("r.resume{}.jsonl", p.seen.len()));
+    let o = athc(&p, "resume").output().unwrap();
+    p.seen.push(Seen {
+        step: "resume".into(),
+        code: o.status.code(),
+        killed: killed(&o),
+        out: text(&o),
+        journal: Some(journal),
+    });
+    assert_eq!(p.seen.last().unwrap().result().as_deref(), Some("estornado"));
+    assert_eq!(estado_py(&p).0, Some(0));
+    let (_, rel, trusted) = relacao(&p);
+    let re = id_of(&rel, "re");
+    for order in [vec![old.clone()], {
+        let new = conciliate(&p, "nova", "settle_refund", &[&pi, &re], &trusted, None);
+        vec![new, old.clone()]
+    }] {
+        let (code, _, out) = missao_py(&p, &order);
+        assert_eq!(code, Some(2), "{out}");
+        assert!(out.contains("desmentida pelos registros"), "{out}");
+    }
+    let new = conciliate(&p, "nova2", "settle_refund", &[&pi, &re], &trusted, None);
+    let (code, doc, _) = missao_py(&p, &[old, new]);
+    assert_eq!((code, doc["missao"]["situacao"].as_str()), (Some(0), Some("estornado_sem_estoque")));
+}
+
+/// A-2: morta antes da intenção da cobrança: nada saiu, mas a execução não acabou. A missão não é
+/// dada como concluída; a retomada cobra.
+#[cfg(unix)]
+#[test]
+fn morta_antes_da_intencao_nao_conclui_a_missao() {
+    static SC: Scenario = Scenario {
+        name: "morta-antes-da-intencao",
+        models: "legit",
+        account: "cus_ACME",
+        setup: none,
+        steps: &[Step::Run(Some("authorized:1"))],
+        state: "",
+    };
+    let mut p = play_as(&SC, "authorized");
+    assert!(p.seen[0].killed, "{}", p.seen[0].out);
+    assert_eq!(estado_py(&p).0, Some(3));
+    let (code, doc, out) = missao_py(&p, &[]);
+    assert_eq!(code, Some(3), "{out}");
+    assert_eq!(
+        (doc["missao"]["situacao"].as_str(), doc["missao"]["concluida"].as_bool()),
+        (Some("sem_cobranca"), Some(false))
+    );
+    let journal = p.dir.join(format!("r.resume{}.jsonl", p.seen.len()));
+    let o = athc(&p, "resume").output().unwrap();
+    p.seen.push(Seen {
+        step: "resume".into(),
+        code: o.status.code(),
+        killed: killed(&o),
+        out: text(&o),
+        journal: Some(journal),
+    });
+    assert_eq!(p.sim.charged("cus_ACME"), 1);
+}
+
+/// M-1: só `succeeded` e `canceled` são finais. `requires_payment_method` é pendente; um estado que
+/// o programa não conhece é desconhecido. Nenhum dos dois conclui a missão.
+#[cfg(unix)]
+#[test]
+fn estados_que_nao_sao_finais_nao_concluem() {
+    for (st, want) in [
+        ("requires_payment_method", "pendente: a cobrança não chegou a estado final"),
+        ("estado_novo_qualquer", "desconhecida: estado da cobrança desconhecido"),
+        ("", "desconhecida: estado da cobrança desconhecido"),
+    ] {
+        let f = run_caso(caso("L7-requires-action-ainda-pendente"), &format!("st-{st}"));
+        let pi = id_of(&f.relacao.1, "pi");
+        f.p.sim.set_status(&pi, st);
+        let k = conciliate(&f.p, "st", "settle", &[&pi], &f.relacao.2, None);
+        assert_eq!(k.result().as_deref(), Some(want), "{st}");
+        let (code, _, out) = missao_py(&f.p, &[k]);
+        assert_eq!(code, Some(3), "{st}: {out}");
+    }
+}
+
+/// M-3 e M-4: o journal e a fita de outra execução do mesmo pedido, no mesmo provedor, com outro
+/// `run`. A fita liga o WAL ao journal pelo resultado de cada operação; a evidência do fechamento
+/// liga o WAL ao processo que escreveu o journal.
+#[cfg(unix)]
+#[test]
+fn registros_de_outra_execucao_do_mesmo_pedido() {
+    let p = play_as(&CASOS[0].sc, "outra-exec");
+    let (a, b) = (p.dir.join("A"), p.dir.join("B"));
+    // A: morta depois do envio; `recover` fecha a cobrança pelo reenvio
+    let (_, ja) = step_in(&p, "run", &a, 0, "exec-A", Some("sent:1"));
+    step_in(&p, "recover", &a, 1, "exec-A", None);
+    // B: outra execução do mesmo pedido, completa
+    let (code, jb) = step_in(&p, "run", &b, 0, "exec-B", None);
+    assert_eq!(code, Some(0));
+    let est = |wal: &Path, j: &Path| py(&[script("estado.py").as_os_str(), wal.as_os_str(), j.as_os_str()]);
+    assert_eq!(est(&a.join("r.wal"), &ja).0, Some(3));
+    let (code, _, out) = est(&a.join("r.wal"), &jb);
+    assert_eq!(code, Some(2), "o journal de B com o WAL de A: {out}");
+    // a fita de B ao lado do WAL de A
+    std::fs::create_dir_all(p.dir.join("AB")).unwrap();
+    std::fs::copy(a.join("r.wal"), p.dir.join("AB/r.wal")).unwrap();
+    std::fs::copy(b.join("r.wal.tape"), p.dir.join("AB/r.wal.tape")).unwrap();
+    let rel = |dir: &Path, j: &Path| {
+        py(&[
+            script("relacao.py").as_os_str(),
+            "--moeda".as_ref(),
+            "brl".as_ref(),
+            "--saida".as_ref(),
+            dir.join("p.json").as_os_str(),
+            dir.join("r.wal").as_os_str(),
+            j.as_os_str(),
+        ])
+    };
+    let (code, _, out) = rel(&p.dir.join("AB"), &ja);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("fita não é desta execução"), "{out}");
+    // sem a fita
+    std::fs::remove_file(p.dir.join("AB/r.wal.tape")).unwrap();
+    let (code, _, out) = rel(&p.dir.join("AB"), &ja);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("fita"), "{out}");
+    let (code, _, out) = py(&[
+        script("missao.py").as_os_str(),
+        "--execucao".as_ref(),
+        p.dir.join("AB/r.wal").as_os_str(),
+        jb.as_os_str(),
+    ]);
+    assert_eq!(code, Some(2), "{out}");
+    assert_eq!(p.sim.charged("cus_ACME"), 3, "o cenário, A e B cobraram");
 }
 
 // ------------------------------------------------------------------ o vínculo (item 1)
@@ -974,8 +1218,9 @@ fn registros_trocados() {
     let (code, _, out) = swap(&a.p.dir, "outro.jsonl");
     assert_eq!(code, Some(2), "{out}");
     assert!(out.contains("chaves divergentes"), "{out}");
-    // o journal de outra execução com o MESMO desfecho e os mesmos argumentos: indistinguível
-    // (limite declarado: o journal não traz o identificador da execução)
+    // o journal de outra execução com o mesmo `run` (`--run-id` repetido: aqui as duas são
+    // `exec-A1`), os mesmos argumentos e os mesmos resultados: indistinguível (limite declarado:
+    // o journal não traz o identificador da execução)
     std::fs::copy(b.p.dir.join("r.run0.jsonl"), a.p.dir.join("igual.jsonl")).unwrap();
     assert_eq!(swap(&a.p.dir, "igual.jsonl").0, Some(0));
     // o journal de uma execução que só cobrou, com o WAL de uma que estornou: o WAL tem k2, e o
@@ -989,6 +1234,7 @@ fn registros_trocados() {
     lines.pop();
     std::fs::create_dir_all(a.p.dir.join("cortado")).unwrap();
     std::fs::write(a.p.dir.join("cortado/r.wal"), lines.join("\n") + "\n").unwrap();
+    std::fs::copy(a.p.dir.join("r.wal.tape"), a.p.dir.join("cortado/r.wal.tape")).unwrap();
     let (code, _, out) = py(&[
         script("estado.py").as_os_str(),
         a.p.dir.join("cortado/r.wal").as_os_str(),
