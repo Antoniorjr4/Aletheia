@@ -847,3 +847,20 @@ pelo provedor, nenhuma cobrança dupla.
 Mutações novas: E-23 a E-29 e R-11. Uma passada parcial achou E-13 (a operação da fita que o WAL
 não tem), R-9 e R-10 (a ligação dos journals que não são o último) sem teste que dependesse
 delas, depois das mudanças de ordem; as três ganharam testes.
+
+**As correções da quinta rodada não passaram por uma sexta.** Cada regra nova foi conferida antes
+contra os 7 680 journals genuínos e as 2 281 quedas emuladas da matriz do revisor (nenhuma recusa
+indevida), e as trocas foram medidas de novo (acima); o revisor não as viu.
+
+### 10.10 Mutações: a rodada final
+
+Uma rodada inteira de `bench/agent01/mutacoes_a3.py` sobre `023edca`, árvore limpa, com as cinco
+suítes do Λgent-01 e os testes Python: **71 de 71 detectadas** (`bench/agent01/mutacoes_a3.json`:
+29 de `estado.py`, 11 de `relacao.py`, 18 de `missao.py`, 10 do programa de conciliação, 3 do
+provedor local). As passadas anteriores, cada uma com o commit gravado, estão em 10.4; as que
+sobreviveram no caminho (E-12, E-13, E-17, R-9, R-10, a ordem das conferências mudou depois da
+quarta e da quinta rodadas) eram lacunas de teste e ganharam testes, sem mudar o código conferido.
+
+As 51 mutações da A2 continuam com a rodada inteira sobre `f01dae0` (51 de 51): os arquivos que
+elas mutam (`arx`, `ath-check`, `ath-codex`, `ath-syntax`, `athc/src/main.rs`) não mudaram desde
+esse commit.
