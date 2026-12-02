@@ -344,6 +344,28 @@ class Estado(unittest.TestCase):
         self.assertEqual(self.saida([intent("k1"), close("k1", evidence="reconcile")], [mint("k1"), resolved, END]), 0)
         self.erro([intent("k1"), close("k1", evidence="recovery:resend")], [mint("k1"), resolved, END], "chaves divergentes")
 
+    def test_desfecho_reexecutado_contra_o_do_wal(self):
+        # MÉDIA-1 da quinta rodada (limite (a) com efeito não conservador): a retomada repete o
+        # desfecho gravado. A operação que o WAL fecha como falha, reexecutada, aborta (ou cai no
+        # tratador) logo depois; um journal que a reexecuta e continua é de outra execução
+        falhou = [intent("k1"), close("k1", status="failed")]
+        replayed = {"kind": "replayed", "detail": {"key": "k1", "n": None, "tool": "charge"}}
+        abort = {"kind": "abort", "detail": {"code": "R0600"}}
+        tratador = {"kind": "end", "detail": {"aborted_by_handler": True, "result": "pendente"}}
+        self.assertEqual(self.saida(falhou, [mint("k1"), replayed, abort]), 1)
+        self.assertEqual(self.saida(falhou, [mint("k1"), replayed, tratador]), 3)
+        self.assertEqual(self.saida(falhou, [mint("k1"), replayed]), 3)
+        self.erro(falhou, [mint("k1"), replayed, END], "reexecuta a operação e continua")
+        nota = {"kind": "replayed", "detail": {"key": None, "n": 2, "tool": "fulfillable"}}
+        self.erro(falhou, [mint("k1"), replayed, nota, END], "reexecuta a operação e continua")
+        # com o WAL fechado como aplicado, a reexecução continua normalmente
+        self.assertEqual(self.saida([intent("k1"), close("k1")], [mint("k1"), replayed, nota, END]), 0)
+        # `resumed` registra o desfecho: tem de ser o do WAL
+        resumed = {"kind": "resumed", "detail": {"key": "k1", "outcome": "done", "tool": "charge"}}
+        self.erro(falhou, [mint("k1"), resumed, END], "a retomada registra")
+        # BAIXA-2 da quinta rodada: a operação reexecutada tem de estar no WAL
+        self.erro([], [mint("k1"), replayed, END], "que o WAL não tem")
+
     def test_registros_malformados(self):
         with self.assertRaises(mod.OutraExecucao):
             self.doc([{"kind": "intent", "detail": {"tool": "charge"}}], [END])

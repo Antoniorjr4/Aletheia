@@ -19,7 +19,7 @@ validada: não aponte estes programas para a Stripe, nem em sandbox, antes da fa
 | `fixtures/trusted.json` | a fotografia confiável do agente: clientes, limite, pedidos em aberto |
 | `fixtures/seed.json` | o cadastro do provedor local |
 | `fixtures/models-*.json` | os roteiros do modelo: o legítimo e as propostas não autorizadas |
-| `evidence/a3-matriz.json` | (A3) a matriz recuperação × missão de 19 casos, conferida por teste |
+| `evidence/a3-matriz.json` | (A3) a matriz recuperação × missão de 20 casos, conferida por teste |
 | `evidence/a2-cenarios.json` | o resumo determinístico dos 43 cenários com o contrato declarado, conferido por teste |
 | `evidence/a1-cenarios.json` | o dos 31 cenários da A1 (a ligação sem o contrato), ainda reproduzido por `agent01_legado.rs` |
 
