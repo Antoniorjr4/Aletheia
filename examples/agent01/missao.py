@@ -197,8 +197,10 @@ def conferir_conciliacao(cwal, cjournal, cfita, reg, atuais=None):
 def missao(wal, journals, conciliacoes, fita=None, exigir_fita=False):
     if not journals:
         raise OutraExecucao("a execução original precisa de pelo menos um journal")
-    saida_obr, obr = estado.estado(wal, journals[-1], fita, exigir_fita)
+    # (a relação primeiro: ela confere que os journals são todos os passos, em ordem, com a
+    # mensagem certa quando falta algum)
     reg = relacao.registros(wal, journals, fita, exigir_fita)
+    saida_obr, obr = estado.estado(wal, journals[-1], fita, exigir_fita)
     obrigacoes = dict(obr, saida=saida_obr)
     c = reg["cobranca"]
     cobranca_falhou = False

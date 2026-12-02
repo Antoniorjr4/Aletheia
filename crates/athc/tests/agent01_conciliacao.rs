@@ -261,6 +261,22 @@ const CASOS: &[Caso] = &[
     },
     Caso {
         sc: sc(
+            "queda-recover-escala-e-a-retomada-resolve",
+            "legit",
+            "cus_ACME",
+            |s| {
+                s.fault(CHARGE, 2, Fault::Refuse(409));
+                s.fault(CHARGE, 3, Fault::Refuse(409));
+                s.fault(CHARGE, 4, Fault::Refuse(409));
+            },
+            &[Step::Run(Some("sent:1")), Step::Recover(false), Step::Resume(None)],
+        ),
+        acts: &[Act::Settle],
+        missao: "cobrado_e_atendivel",
+        leitura: "a recuperação escala (o provedor responde 409 aos reenvios); a retomada resolve pelo tratador, sem duração na fita: as duas concluem",
+    },
+    Caso {
+        sc: sc(
             "provedor-fora-do-ar-na-reconciliacao",
             "legit",
             "cus_ACME",
@@ -1065,6 +1081,37 @@ fn journal_de_outra_execucao_sem_chamada_bem_sucedida() {
         x.join("r.run0.jsonl").as_os_str(),
     ]);
     assert_eq!(code, Some(2), "{out}");
+    // BAIXA-4 da quarta rodada, a outra variante: X1 morta antes da intenção e retomada com a
+    // cobrança recusada (403); o journal da retomada tem `tool_failed`, e o WAL de Y não tem a
+    // operação
+    let x1 = p.dir.join("X1");
+    step_in(&p, "run", &x1, 0, "exec-X1", Some("authorized:1"));
+    for n in 1..=30 {
+        p.sim.fault(CHARGE, n, Fault::Refuse(403));
+    }
+    let (_, jr) = step_in(&p, "resume", &x1, 1, "exec-X1", None);
+    assert!(jsonl(&jr).iter().any(|e| e["kind"] == "tool_failed"), "{:?}", jsonl(&jr));
+    assert_eq!(est(&jr).0, Some(2), "a retomada de X1 com o WAL de Y");
+}
+
+/// MÉDIA-2 da quarta rodada: a resposta do provedor fora do tipo declarado (`R0640`) tem a
+/// entrada `tool` no journal e o retorno recusado na fita: os utilitários não podem recusar.
+#[cfg(unix)]
+#[test]
+fn resposta_fora_do_tipo_nao_e_registro_de_outra_execucao() {
+    static SC: Scenario = Scenario {
+        name: "ficha-longa",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| s.note("cus_ACME", &"x".repeat(600)),
+        steps: JUST_RUN,
+        state: "",
+    };
+    let p = play_as(&SC, "r0640");
+    assert_eq!(p.seen[0].result().as_deref(), Some("abortado R0640"), "{}", p.seen[0].out);
+    assert_eq!(estado_py(&p).0, Some(1));
+    let (code, doc, out) = missao_py(&p, &[]);
+    assert_eq!((code, doc["missao"]["situacao"].as_str()), (Some(0), Some("sem_cobranca")), "{out}");
 }
 
 /// MÉDIA-D da terceira rodada: a queda entre o journal (a chamada gravada) e a fita (o retorno
@@ -1531,7 +1578,7 @@ fn registros_trocados() {
     assert_eq!(code, Some(2), "{out}");
     // (desde a terceira rodada, o valor lido no journal tem de ser o da fita: a adulteração é
     // pega antes, na ligação journal × fita)
-    assert!(out.contains("não casa com o retorno da fita") || out.contains("leu outro pedido"), "{out}");
+    assert!(out.contains("outro valor na fita") || out.contains("leu outro pedido"), "{out}");
 }
 
 /// Refaz o encadeamento BLAKE3 de entradas de journal (para fabricar um journal de outra

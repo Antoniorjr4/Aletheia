@@ -49,9 +49,10 @@ Uma operação conta como **aplicada** quando o WAL a fecha com qualquer estado 
 
 A ligação entre os arquivos é uma corrente: o WAL e a fita pelo identificador da execução
 (`run`) e pelo programa; a fita e o journal do último passo pelo segmento da fita desse passo
-(a fita marca cada retomada): as chamadas ao vivo bem-sucedidas dos dois são as mesmas, na mesma
-ordem, com a mesma ferramenta, chave, duração medida em microssegundos e valor, sem sobra; e pelo
-resultado de cada operação com chave; o WAL e o journal pelas chaves, pelos argumentos e pela
+(a fita marca cada retomada): cada chamada do journal é, na ordem, um retorno ao vivo do segmento
+(mesma ferramenta, chave, duração medida em microssegundos e, se bem-sucedido, valor), e todo
+retorno ao vivo bem-sucedido do segmento é uma chamada do journal (ou a operação que o tratador
+reconciliou); e pelo resultado de cada operação com chave; o WAL e o journal pelas chaves, pelos argumentos e pela
 evidência de cada fechamento.
 
 Limites:
@@ -59,9 +60,13 @@ Limites:
     fora da A3, por decisão de 01/12). A ligação journal × fita é por conteúdo, e por isso tem
     limites: (a) dois passos sem nenhuma chamada ao vivo bem-sucedida (só reexecução da fita, ou
     abortados antes da primeira resposta) não se distinguem; (b) a duração é medida em
-    microssegundos: o journal de outra execução cujo passo teve exatamente as mesmas chamadas, com
-    os mesmos valores e as mesmas durações, passa (a chance cai com o número de chamadas; com uma
-    só, é da ordem de uma em milhares); (c) a fita e o journal de OUTRA execução, trocados juntos
+    microssegundos e repete: o journal de outra execução cujo passo teve exatamente as mesmas
+    chamadas, com os mesmos valores e as mesmas durações, passa. Com UMA chamada no passo, a
+    revisão mediu, no provedor local, chance de 1 em 100 a 1 em 400 por par de execuções (no
+    efeito medido, sempre conservador: 3 onde o journal próprio dava 3, ou 3 onde dava 1); a
+    chance cai com cada chamada a mais; a operação reconciliada pelo tratador (`resolved`) casa só
+    pela chave, e a última chamada de um journal interrompido (a folga da queda) não é conferida;
+    (c) a fita e o journal de OUTRA execução, trocados juntos
     ao lado deste WAL, passam se as duas têm o mesmo `run` (`--run-id` repetido) e o mesmo
     programa. Sem `--run-id`, o `athc` sorteia um, e (c) não acontece. Use um journal por execução
     (`--journal`), nunca o padrão compartilhado;
@@ -170,26 +175,36 @@ def _valor(j):
 
 
 def segmentos(fita):
-    """Os retornos AO VIVO bem-sucedidos da fita, por passo: o `run` e cada `resume` (a fita marca
-    o início de cada retomada). Cada um: (ferramenta, chave, duração em µs, valor)."""
+    """Os retornos AO VIVO da fita (com a duração medida, `dt_us`), por passo: o `run` e cada
+    `resume` (a fita marca o início de cada retomada). Cada um: (ferramenta, chave, duração em µs,
+    bem-sucedido?, valor). Os retornos sem duração (reexecução da fita, reconciliação na
+    retomada) não entram."""
     segs = [[]]
     for e in fita[1:]:
         d = e.get("detail", {})
         if e.get("kind") == "resume":
             segs.append([])
-        elif e.get("kind") == "ret" and isinstance(d.get("r"), dict) and "ok" in d["r"] and isinstance(d.get("dt_us"), int):
-            segs[-1].append((d.get("tool"), d.get("key"), d["dt_us"], _valor(d["r"]["ok"])))
+        elif e.get("kind") == "ret" and isinstance(d.get("r"), dict) and isinstance(d.get("dt_us"), int):
+            ok = "ok" in d["r"]
+            segs[-1].append((d.get("tool"), d.get("key"), d["dt_us"], ok, _valor(d["r"]["ok"]) if ok else _NADA))
     return segs
 
 
 def ligar_journal_a_fita(journal, seg, nome="journal"):
-    """O journal de um passo e o segmento da fita do mesmo passo são o mesmo processo: cada
-    chamada ao vivo bem-sucedida do journal (`tool`, e `resolved` para a operação que o tratador
-    reconciliou) é, na ordem, um retorno do segmento, com a mesma ferramenta, a mesma chave, a
-    mesma duração medida em microssegundos e o mesmo valor; e não sobra retorno no segmento. A
-    única folga: a última chamada de um journal interrompido pode não ter retorno na fita (o
-    processo grava o journal e morre antes de gravar a fita)."""
-    calls = []
+    """O journal de um passo e o segmento da fita do mesmo passo são o mesmo processo.
+
+    * Cada chamada registrada no journal (`tool`) é, na ordem, um retorno ao vivo do segmento, com
+      a mesma ferramenta, a mesma chave e a mesma duração medida em microssegundos; quando o
+      retorno é bem-sucedido, com o mesmo valor (um retorno recusado pelo monitor, `R0640`, também
+      tem a sua entrada `tool`). A única folga: a última chamada de um journal interrompido pode
+      não ter retorno na fita (o processo grava o journal e morre antes de gravar a fita).
+    * E ao contrário: todo retorno ao vivo BEM-SUCEDIDO do segmento é uma chamada do journal, ou,
+      com chave, a operação que o tratador reconciliou (`resolved`). Um journal que não fez as
+      chamadas que a fita registra não é o deste passo.
+
+    Os retornos ao vivo recusados (a recusa do provedor, `R0600`) não têm entrada `tool`: ficam
+    de fora do sentido inverso."""
+    calls, resolvidas = [], set()
     for e in journal:
         d = e.get("detail", {})
         if e.get("kind") == "tool":
@@ -198,20 +213,25 @@ def ligar_journal_a_fita(journal, seg, nome="journal"):
                 raise OutraExecucao(f"{nome}: chamada sem duração registrada ({d.get('tool')})")
             calls.append((d.get("tool"), d.get("key"), math.floor(lat * 1e6 + 0.5), d.get("result")))
         elif e.get("kind") == "resolved" and d.get("status") == "done":
-            calls.append((None, d.get("key"), None, _NADA))
+            resolvidas.add(d.get("key"))
     interrompido = not journal or journal[-1].get("kind") not in ("end", "abort")
-    if interrompido and len(calls) == len(seg) + 1:
-        calls = calls[:-1]
-    if len(calls) != len(seg):
-        raise OutraExecucao(
-            f"{nome} de outra execução: {len(calls)} chamada(s) ao vivo no journal e {len(seg)} na fita, no mesmo passo"
-        )
-    for (tool, key, dt, val), (ftool, fkey, fdt, fval) in zip(calls, seg):
-        ok = key == fkey and (tool is None or tool == ftool) and (dt is None or dt == fdt)
-        ok = ok and (val is _NADA or fval is _NADA or canon.dumps(val) == canon.dumps(fval))
-        if not ok:
+    usados, i = set(), 0
+    for n, (tool, key, dt, val) in enumerate(calls):
+        while i < len(seg) and not (seg[i][0] == tool and seg[i][1] == key and seg[i][2] == dt):
+            i += 1
+        if i == len(seg):
+            if interrompido and n == len(calls) - 1:
+                break
+            raise OutraExecucao(f"{nome} de outra execução: a chamada a `{tool}` não tem o retorno correspondente na fita")
+        fval = seg[i][4]
+        if seg[i][3] and not (val is _NADA or fval is _NADA or canon.dumps(val) == canon.dumps(fval)):
+            raise OutraExecucao(f"{nome} de outra execução: a chamada a `{tool}` tem outro valor na fita")
+        usados.add(i)
+        i += 1
+    for j, (tool, key, _dt, ok, _v) in enumerate(seg):
+        if ok and j not in usados and not (key is not None and key in resolvidas):
             raise OutraExecucao(
-                f"{nome} de outra execução: a chamada a `{tool or key}` não casa com o retorno da fita (ferramenta, chave, duração ou valor)"
+                f"{nome} de outra execução: a fita registra uma chamada a `{tool}` neste passo, e o journal não"
             )
 
 
