@@ -67,6 +67,7 @@ def registros(wal, journals, fita=None, exigir_fita=False):
             raise OutraExecucao(f"a fita tem {len(segs)} passo(s) e foram dados {len(journals)} journal(s): dê todos, em ordem")
         for i, (j, seg) in enumerate(zip(journals, segs)):
             estado.ligar_journal_a_fita(j, seg, f"journal {i}")
+            estado.conferir_reexecucao(j, fita, i, f"journal {i}")
     ops = {}
     for e in wal[1:]:
         d = e.get("detail", {})

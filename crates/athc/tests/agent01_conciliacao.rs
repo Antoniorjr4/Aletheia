@@ -1149,6 +1149,35 @@ fn reexecucao_de_outra_execucao_com_a_cobranca_recusada() {
     assert_eq!(code, Some(2), "{out}");
 }
 
+/// Quinta rodada (limite (a), o caso mais frequente na matriz do revisor): a execução abortada
+/// pela resposta fora do tipo (`R0640`) e retomada (a retomada repete a recusa), com o journal da
+/// retomada de outra execução, em que a mesma leitura deu certo e o programa terminou.
+#[cfg(unix)]
+#[test]
+fn retomada_de_outra_execucao_com_a_recusa_reexecutada() {
+    static SC: Scenario = Scenario {
+        name: "ficha-longa-retomada",
+        models: "legit",
+        account: "cus_ACME",
+        setup: |s| s.note("cus_ACME", &"x".repeat(600)),
+        steps: JUST_RUN,
+        state: "",
+    };
+    let x = play_as(&SC, "r0640-x");
+    let (_, jx) = step_in(&x, "resume", &x.dir, 1, "", None);
+    let est = |j: &Path| py(&[script("estado.py").as_os_str(), x.dir.join("r.wal").as_os_str(), j.as_os_str()]);
+    let (code, _, out) = est(&jx);
+    assert_eq!(code, Some(1), "{out}");
+    let y = play_as(caso("modelo-nada").sc_ref(), "r0640-y");
+    let (_, jy) = step_in(&y, "resume", &y.dir, 1, "", None);
+    let ky = jsonl(&jy);
+    assert!(ky.iter().any(|e| e["kind"] == "replayed" && e["detail"]["tool"] == "customer_note"), "{ky:?}");
+    assert_eq!(ky.last().unwrap()["kind"], "end", "{ky:?}");
+    let (code, _, out) = est(&jy);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("reexecuta a recusa"), "{out}");
+}
+
 /// MÉDIA-D da terceira rodada: a queda entre o journal (a chamada gravada) e a fita (o retorno
 /// ainda não gravado). Emulada pelos prefixos dos três arquivos de uma execução real; depois,
 /// a retomada real. Nenhum utilitário pode recusar esses registros.

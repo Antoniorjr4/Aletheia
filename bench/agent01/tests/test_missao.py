@@ -195,6 +195,14 @@ class Relacao(unittest.TestCase):
         with self.assertRaises(OutraExecucao) as c:
             relacao.registros(w, [outro, resume1], fita)
         self.assertIn("journal 0", str(c.exception))
+        # (quinta rodada) o journal do primeiro passo que reexecuta a fita: só uma retomada
+        # reexecuta. O segmento do `run` só tem a recusa, que não exige entrada no journal
+        recusa = ev("ret", key=None, tool="customer_note", n=1, dt_us=1452, r={"err": ["R0640", "x"]})
+        fita2 = chain([ev("origin", run="r", program="p"), recusa, ev("resume", generation=1), ret(1600)])
+        reexec = chain([START, ev("replayed", key=None, n=1, tool="customer_note"), ev("abort", code="R0640")])
+        with self.assertRaises(OutraExecucao) as c:
+            relacao.registros(w, [reexec, resume1], fita2)
+        self.assertIn("journal 0", str(c.exception))
         # só o journal do `run`, sem o da retomada: casaria com o primeiro passo, mas não é tudo
         with self.assertRaises(OutraExecucao) as c:
             relacao.registros(w, [run0], fita)

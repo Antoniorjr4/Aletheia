@@ -253,6 +253,12 @@ class Estado(unittest.TestCase):
         # a fita registra uma operação que o WAL não tem (WAL e journal cortados juntos)
         with self.assertRaises(mod.OutraExecucao):
             mod.estado(chain([HEAD]), chain([START]), tape({"k1": "pi_sim_000001"}))
+        # a fita com o valor (da recuperação) de uma operação que o WAL não tem: só esta
+        # conferência pega (não há retorno ao vivo para a ligação por passo)
+        so_valor = chain([{"kind": "origin", "detail": {"run": "r"}}, {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}}])
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(chain([HEAD]), chain([START, END]), so_valor)
+        self.assertIn("a fita registra a operação k1", str(c.exception))
         # a fita sem a operação que o journal executou
         with self.assertRaises(mod.OutraExecucao):
             mod.estado(wal, journal, tape({}))
@@ -365,6 +371,41 @@ class Estado(unittest.TestCase):
         self.erro(falhou, [mint("k1"), resumed, END], "a retomada registra")
         # BAIXA-2 da quinta rodada: a operação reexecutada tem de estar no WAL
         self.erro([], [mint("k1"), replayed, END], "que o WAL não tem")
+        # a operação transferida ao humano: a retomada repete a transferência (o tratador)
+        transferida = [intent("k1"), escalate("k1"), close("k1", evidence="recovery:resend")]
+        self.assertEqual(self.saida(transferida, [mint("k1"), replayed, tratador]), 3)
+        self.erro(transferida, [mint("k1"), replayed, nota, END], "transferiu k1 ao humano")
+        resumed_ok = {"kind": "resumed", "detail": {"key": "k1", "outcome": "done", "tool": "charge"}}
+        self.erro(transferida, [mint("k1"), resumed_ok, END], "transferiu k1 ao humano")
+
+    def test_reexecucao_da_fita(self):
+        # quinta rodada: o `run` não reexecuta; a chamada sem chave reexecutada é um retorno de um
+        # passo anterior; a recusa reexecutada aborta logo em seguida
+        origem = {"kind": "origin", "detail": {"run": "r"}}
+        ok = {"kind": "ret", "detail": {"key": None, "tool": "customer_note", "n": 1, "dt_us": 1452, "r": {"ok": {"t": "ficha"}}}}
+        recusa = {"kind": "ret", "detail": {"key": None, "tool": "customer_note", "n": 1, "dt_us": 1452, "r": {"err": ["R0640", "x"]}}}
+        resume = {"kind": "resume", "detail": {"generation": 1}}
+        nota = {"kind": "replayed", "detail": {"key": None, "n": 1, "tool": "customer_note"}}
+        abort = {"kind": "abort", "detail": {"code": "R0640"}}
+        jnota = {"kind": "tool", "detail": {"key": None, "tool": "customer_note", "latency": 0.001452, "result": "ficha"}}
+        w = chain([HEAD])
+        # a retomada genuína
+        self.assertEqual(mod.estado(w, chain([START, nota, END]), chain([origem, ok, resume]))[0], 0)
+        self.assertEqual(mod.estado(w, chain([START, nota, abort]), chain([origem, recusa, resume]))[0], 1)
+        # a retomada de outra execução em que a mesma chamada deu certo
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(w, chain([START, nota, END]), chain([origem, recusa, resume]))
+        self.assertIn("reexecuta a recusa", str(c.exception))
+        # o journal de uma retomada, com a fita de uma execução que nunca foi retomada
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(w, chain([START, nota, END]), chain([origem]))
+        self.assertIn("no `run`", str(c.exception))
+        # reexecuta o que a fita não registra antes deste passo
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(w, chain([START, nota, END]), chain([origem, resume]))
+        self.assertIn("que a fita não registra", str(c.exception))
+        # o `run` genuíno, com a chamada ao vivo
+        self.assertEqual(mod.estado(w, chain([START, jnota, END]), chain([origem, ok]))[0], 0)
 
     def test_registros_malformados(self):
         with self.assertRaises(mod.OutraExecucao):
