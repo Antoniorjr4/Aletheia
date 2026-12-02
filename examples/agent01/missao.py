@@ -33,6 +33,15 @@ erro (2), nunca missão:
     outra execução); com a cobrança fechada como aplicada, uma que diz que não houve cobrança,
     idem. Uma anterior desmentida foi superada pela última, e não é erro.
 
+**A conciliação que vale (a última) foi feita sobre os registros de agora.** `relacao.py` grava na
+fotografia as cabeças das cadeias do WAL, da fita e dos journals (`registros`); a conciliação as
+registra no journal dela; aqui elas têm de ser as dos arquivos dados. Depois de uma retomada ou de
+uma recuperação, a conciliação anterior não vale: monte a relação de novo e concilie.
+
+**A conciliação é a execução de `conciliacao.ath`**: o WAL dela traz o hash do programa; a fita
+dela, o mesmo hash e a mesma execução; e o journal dela casa com a fita chamada a chamada (a
+duração medida de cada leitura). O veredito tem de ser um dos que o evento dela devolve.
+
 **Missão concluída exige a execução parada.** Se o journal do último passo não termina (a
 execução foi interrompida), `athc resume` ainda pode cobrar ou estornar: a missão é informada,
 mas não é dada como concluída.
@@ -86,6 +95,32 @@ VEREDITOS = {
     "desconhecida: estado da cobrança desconhecido": ("desconhecida", False),
 }
 
+# O que cada evento do programa pode devolver (os `return` e as caudas de cada handler).
+POR_EVENTO = {
+    "settle": {
+        "concluída: cobrado; pedido atendível",
+        "não concluída: cobrado sem estoque; estorno necessário: decisão humana",
+        "sem cobrança: a cobrança foi cancelada",
+        "pendente: a cobrança não chegou a estado final",
+        "divergente: pedido atendível com estorno no provedor; decisão humana",
+        "estorno registrado: confirmar pelo identificador do estorno",
+        "não concluída: estorno parcial; decisão humana",
+        "desconhecida: o objeto lido não corresponde à relação de pagamentos",
+        "desconhecida: estado da cobrança desconhecido",
+    },
+    "settle_refund": {
+        "concluída: estornado; pedido sem estoque",
+        "não concluída: estorno parcial; decisão humana",
+        "divergente: pedido atendível com estorno no provedor; decisão humana",
+        "pendente: o estorno não chegou a estado final",
+        "não concluída: o estorno não se efetivou; cobrado sem estoque; estorno necessário: decisão humana",
+        "desconhecida: o objeto lido não corresponde à relação de pagamentos",
+        "desconhecida: estorno de uma cobrança sem dinheiro",
+        "desconhecida: o estorno não é desta cobrança",
+        "desconhecida: estado do estorno desconhecido",
+    },
+}
+
 # As situações em que a conciliação leu que nada foi estornado (ou que não houve cobrança).
 _SEM_ESTORNO = ("cobrado_e_atendivel", "cobrado_sem_estoque", "sem_cobranca")
 
@@ -100,12 +135,17 @@ def _leituras(journal):
     return out
 
 
-def conferir_conciliacao(cwal, cjournal, reg):
-    """A conciliação é deste pedido? Devolve (veredito, situação, concluída) ou levanta erro."""
-    saida, doc = estado.estado(cwal, cjournal)
-    inicio = cjournal[0]["detail"]
+def conferir_conciliacao(cwal, cjournal, cfita, reg, atuais=None):
+    """A conciliação é deste pedido, deste programa, e (se `atuais`) foi feita sobre os registros
+    de agora? Devolve (veredito, situação, concluída) ou levanta erro."""
     if cwal[0]["detail"].get("program") != CONCILIADOR:
         raise OutraExecucao("a conciliação não é uma execução de `conciliacao.ath` (outro programa)")
+    if cfita is None:
+        raise OutraExecucao("a fita da conciliação (`<wal>.tape`) é exigida")
+    # a fita é da mesma execução e do mesmo programa que o WAL, e o journal casa com ela chamada
+    # a chamada: o journal (que traz o veredito) é o desta execução do programa aceito
+    saida, doc = estado.estado(cwal, cjournal, cfita)
+    inicio = cjournal[0]["detail"]
     if inicio.get("agent") != "Conciliador" or inicio.get("event") not in ("settle", "settle_refund"):
         raise OutraExecucao("a conciliação não é uma execução do `Conciliador`")
     if doc["aplicadas"] or doc["transferidas"] or doc["sem_desfecho"]:
@@ -139,6 +179,15 @@ def conferir_conciliacao(cwal, cjournal, reg):
     veredito = cjournal[-1]["detail"].get("result")
     if veredito not in VEREDITOS:
         raise OutraExecucao(f"veredito desconhecido da conciliação: {veredito!r}")
+    if veredito not in POR_EVENTO[inicio["event"]]:
+        raise OutraExecucao(f"`{inicio['event']}` não devolve {veredito!r}")
+    if atuais is not None:
+        regs = (snap or {}).get("inventories", {}).get("registros")
+        if sorted(regs or []) != atuais:
+            raise OutraExecucao(
+                "a conciliação foi feita sobre outro estado dos registros (antes de uma retomada ou recuperação, "
+                "ou de outra execução): monte a relação de novo (`relacao.py`) e concilie"
+            )
     situacao, concluida = VEREDITOS[veredito]
     if inicio["event"] == "settle" and situacao == "estorno_a_confirmar" and (reg["estorno"] or {}).get("id"):
         veredito += " (há identificador de estorno nos registros: conciliar com `settle_refund`)"
@@ -169,10 +218,13 @@ def missao(wal, journals, conciliacoes, fita=None, exigir_fita=False):
     estorno_aplicado = reg["estorno"] is not None and aplicada(reg["estorno"]["chave"])
     cobranca_aplicada = c is not None and aplicada(c["chave"])
     vistos = []
-    for cw, cj in conciliacoes:
+    atuais = relacao.cabecas(wal, journals, fita)
+    for i, conc in enumerate(conciliacoes):
         if c is None or c["id"] is None:
             raise OutraExecucao("não há identificador registrado para conciliar")
-        vistos.append(conferir_conciliacao(cw, cj, reg))
+        cw, cj, cf = conc if len(conc) == 3 else (*conc, None)
+        # a que vale (a última) tem de ter sido feita sobre os registros de agora
+        vistos.append(conferir_conciliacao(cw, cj, cf, reg, atuais if i == len(conciliacoes) - 1 else None))
     # a que vale é a última; uma anterior desmentida pelo WAL foi superada por ela
     if vistos:
         v = vistos[-1]
@@ -220,7 +272,10 @@ def main():
         saida, doc = missao(
             estado.linhas(w),
             [estado.linhas(j) for j in a.execucao[1:]],
-            [(estado.linhas(cw), estado.linhas(cj)) for cw, cj in a.conciliacao],
+            [
+                (estado.linhas(cw), estado.linhas(cj), estado.linhas(cw + ".tape") if os.path.exists(cw + ".tape") else None)
+                for cw, cj in a.conciliacao
+            ],
             fita,
             exigir_fita=True,
         )

@@ -24,8 +24,9 @@ Sem identificador registrado (por exemplo, `500` guardado na cobrança) não há
 API não consulta por chave (L5), e a missão fica desconhecida, para um humano com o painel do
 provedor. Dois identificadores diferentes para a mesma operação são uma contradição e um erro.
 
-Saída: a fotografia `{"inventories": {"payments": [linha]}}` em `--saida`, e um JSON com a linha e
-os identificadores no stdout. Código: 0 linha montada; 3 nada a montar (sem cobrança registrada,
+Saída: a fotografia `{"inventories": {"payments": [linha], "registros": [cabeças]}}` em `--saida`
+(`registros` são as cabeças das cadeias do WAL, da fita e dos journals: o estado dos registros
+sobre o qual a conciliação vai ser feita), e um JSON com a linha e os identificadores no stdout. Código: 0 linha montada; 3 nada a montar (sem cobrança registrada,
 ou sem identificador); 2 registros ilegíveis, de outra execução ou contraditórios.
 """
 import argparse
@@ -59,6 +60,8 @@ def registros(wal, journals, fita=None, exigir_fita=False):
         raise OutraExecucao("a fita da execução (`<wal>.tape`) é exigida: o WAL tem operações com chave")
     if fita:
         estado.conferir_fita(wal, fita)
+        for i, j in enumerate(journals):
+            estado.ligar_journal_a_fita(j, fita, f"journal {i}")
     ops = {}
     for e in wal[1:]:
         d = e.get("detail", {})
@@ -117,6 +120,17 @@ def registros(wal, journals, fita=None, exigir_fita=False):
     return out
 
 
+def cabecas(wal, journals, fita):
+    """O estado dos registros sobre o qual a relação foi montada: a cabeça de cada cadeia. Vai na
+    fotografia (`registros`) e volta no journal da conciliação; `missao.py` confere que a
+    conciliação que vale foi feita sobre os registros de agora (nada mudou desde ela)."""
+    out = [f"wal:{wal[-1]['hash']}"]
+    if fita:
+        out.append(f"fita:{fita[-1]['hash']}")
+    out += [f"journal{i}:{j[-1]['hash']}" for i, j in enumerate(journals) if j]
+    return sorted(out)
+
+
 def linha(r, moeda):
     c = r["cobranca"]
     return "|".join([str(c["cliente"]), str(c["pedido"]), str(c["valor"]), moeda, str(c["id"])])
@@ -142,8 +156,9 @@ def main():
         print(canon.dumps({"linha": None, "motivo": "sem identificador registrado: a missão é desconhecida (L5)", "registros": r}))
         return 3
     row = linha(r, a.moeda)
+    regs = cabecas(ler(a.wal), [ler(j) for j in a.journals], fita)
     with open(a.saida, "w", encoding="utf-8") as f:
-        f.write(canon.dumps({"inventories": {"payments": [row]}}) + "\n")
+        f.write(canon.dumps({"inventories": {"payments": [row], "registros": regs}}) + "\n")
     print(canon.dumps({"linha": row, "payment": r["cobranca"]["id"], "refund": (r["estorno"] or {}).get("id"), "registros": r}))
     return 0
 
