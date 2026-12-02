@@ -10,7 +10,8 @@ rede. O documento de saída registra o commit testado e se a árvore estava limp
     python3 bench/agent01/mutacoes_a3.py [--out bench/agent01/mutacoes_a3.json] [--so E-1,M-2] [--ancoras]
 
 As rodadas inteiras ficam versionadas: `mutacoes_a3_rodada1.json` (f01dae0, 34/37),
-`mutacoes_a3_rodada2.json` (aa4c7c4, 49/50) e `mutacoes_a3.json` (a última).
+`mutacoes_a3_rodada2.json` (aa4c7c4, 49/50) e `mutacoes_a3.json` (a rodada sobre o commit final,
+gravada por `--out`).
 """
 import json, os, subprocess, sys
 
@@ -55,15 +56,25 @@ MUTATIONS = [
      "            if k not in intencoes and False:\n                raise OutraExecucao(f\"WAL incompleto: a fita registra"),
     ("E-14 a resposta no journal com o fechamento só pela recuperação passa", EST,
      "            if quer and fechou and quer not in evidencias.get(k, set()):", "            if False:"),
-    ("E-15 o journal não é ligado à fita pela duração das chamadas", EST,
-     "        ligar_journal_a_fita(journal, fita)", "        pass"),
+    ("E-15 o journal não é ligado ao segmento da fita", EST,
+     "        ligar_journal_a_fita(journal, segmentos(fita)[-1])", "        pass"),
+    ("E-16 sobra de retornos na fita é aceita (só o journal é conferido)", EST,
+     "    if len(calls) != len(seg):", "    if len(calls) > len(seg):"),
+    ("E-17 o valor do retorno não é conferido", EST,
+     "        ok = ok and (val is _NADA or fval is _NADA or canon.dumps(val) == canon.dumps(fval))", "        ok = ok"),
+    ("E-18 a queda entre o journal e a fita vira erro", EST,
+     "    if interrompido and len(calls) == len(seg) + 1:", "    if False:"),
+    ("E-19 a chamada recusada (`tool_failed`) de outra operação passa", EST,
+     '_COM_INTENCAO = ("tool", "tool_failed", "resolved",', '_COM_INTENCAO = ("tool", "resolved",'),
     # ---- relacao.py
     ("R-7 a fita não é exigida", REL,
      '    if fita is None and exigir_fita and any(e.get("kind") == "intent" for e in wal[1:]):', "    if False:"),
     ("R-8 o estorno de outra cobrança é aceito", REL,
      "        if alvo is None or (cobrada is not None and alvo != cobrada):", "        if False:"),
     ("R-9 os journals não são ligados à fita", REL,
-     '            estado.ligar_journal_a_fita(j, fita, f"journal {i}")', "            pass"),
+     '            estado.ligar_journal_a_fita(j, seg, f"journal {i}")', "            pass"),
+    ("R-10 os journals podem não ser todos os passos", REL,
+     "        if len(segs) != len(journals):", "        if False:"),
     ("R-1 identificadores contraditórios: fica o primeiro", REL,
      "        if len(achados) > 1:", "        if len(achados) > 1 and False:"),
     ("R-2 a fita do `recover` não é lida", REL,

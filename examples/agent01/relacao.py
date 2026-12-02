@@ -17,8 +17,7 @@ que a execução original registrou, e de nada mais:
 do WAL, da fita e dos journals são conferidas; a fita (exigida) tem de ser desta execução (`run`,
 `program`); cada journal, do mesmo agente, evento e argumentos; e um identificador diferente em
 duas fontes é contradição. Um registro reescrito com a cadeia refeita não é detectado (o hash não
-é assinatura), nem um journal de outra execução com o mesmo `run` (`--run-id` repetido) e o mesmo
-resultado (limite de `estado.py`).
+é assinatura), nem os casos que `estado.py` declara como limite da ligação journal × fita.
 
 Sem identificador registrado (por exemplo, `500` guardado na cobrança) não há linha a montar: a
 API não consulta por chave (L5), e a missão fica desconhecida, para um humano com o painel do
@@ -60,8 +59,11 @@ def registros(wal, journals, fita=None, exigir_fita=False):
         raise OutraExecucao("a fita da execução (`<wal>.tape`) é exigida: o WAL tem operações com chave")
     if fita:
         estado.conferir_fita(wal, fita)
-        for i, j in enumerate(journals):
-            estado.ligar_journal_a_fita(j, fita, f"journal {i}")
+        segs = estado.segmentos(fita)
+        if len(segs) != len(journals):
+            raise OutraExecucao(f"a fita tem {len(segs)} passo(s) e foram dados {len(journals)} journal(s): dê todos, em ordem")
+        for i, (j, seg) in enumerate(zip(journals, segs)):
+            estado.ligar_journal_a_fita(j, seg, f"journal {i}")
     ops = {}
     for e in wal[1:]:
         d = e.get("detail", {})

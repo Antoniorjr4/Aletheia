@@ -80,7 +80,7 @@ class Conc:
 
     def __init__(self, event="settle", args=(PI,), result="concluída: cobrado; pedido atendível", reads=None,
                  rows=(ROW,), agent="Conciliador", end=True, keyed=False, program=None, regs=None, tape=True,
-                 tape_run="c", lat_shift=0):
+                 tape_run="c", lat_shift=0, sem_chamadas=False):
         self.__dict__.update(locals())
         del self.__dict__["self"]
 
@@ -94,7 +94,8 @@ class Conc:
         j, rets = [start], []
         for n, (t, v) in enumerate(lidas.items()):
             lat = 0.0012 + n * 0.0001
-            j.append(ev("tool", key=None, tool=t, args=[{"cap": ["Pay.Read"]}, self.args[0]], commit=False, result=v, latency=lat))
+            if not self.sem_chamadas:
+                j.append(ev("tool", key=None, tool=t, args=[{"cap": ["Pay.Read"]}, self.args[0]], commit=False, result=v, latency=lat))
             rets.append(ev("ret", key=None, tool=t, dt_us=round(lat * 1e6) + self.lat_shift, r={"ok": {"t": v}}))
             if t == "charge_amount" and self.rows is not None:
                 regs = atuais if self.regs is None else list(self.regs)
@@ -275,6 +276,8 @@ class Missao(unittest.TestCase):
             "sem fita": conc(tape=False),
             "fita de outra execução": conc(tape_run="outra"),
             "journal que não casa com a fita": conc(lat_shift=50),
+            # MÉDIA-A da terceira rodada: o journal sem nenhuma chamada, com a fita de uma genuína
+            "journal sem chamadas com a fita de outra": conc(sem_chamadas=True),
         }.items():
             with self.assertRaises(OutraExecucao, msg=nome):
                 self.run_(wal, j + [END], [c])
