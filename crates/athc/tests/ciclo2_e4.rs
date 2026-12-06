@@ -1150,3 +1150,97 @@ fn e7_os_casos_distinguem_as_mutacoes() {
     }
     assert!(missing.is_empty(), "mutações não distinguidas pelos casos executados: {missing:?}");
 }
+
+// ------------------------------------------------------------------ E7.1-R: recursão dentro de `atomic`
+
+/// Compila sem as recusas da E7.1-R (`C0001` da autorrecursão, `C0002`), para exercitar a defesa
+/// dos runtimes.
+fn compile_unchecked(src: &str) -> athc::Compiled {
+    let module = ath_syntax::parse_module_all(src).unwrap_or_else(|e| panic!("{e:?}"));
+    let check = ath_check::check_module_with(&module, ath_check::FlowMode::Legacy);
+    assert!(check.ok(), "{:?}", check.diags.iter().map(|d| (&d.code, &d.msg)).collect::<Vec<_>>());
+    let codex = ath_codex::address_unchecked(&module).unwrap();
+    athc::Compiled { module, check, codex }
+}
+
+/// **E7.1-R: a defesa dos runtimes dentro e fora de `atomic`.** Uma política recursiva (que o
+/// compilador recusa) executada sem ele. Fora de saga, a execução aborta com `R0111` e nada mais
+/// chega ao host. Dentro de `atomic`, depois de uma operação compensável aplicada, a recursão é uma
+/// falha do corpo como qualquer outra: a saga compensa o que foi aplicado (`release` de `a`) e o
+/// programa segue pelo `on failure`. Nenhuma obrigação se perde, e o ARX e o Python têm o mesmo
+/// traço. Antes da defesa, o ARX estourava a pilha do processo e o Python saía com `RecursionError`
+/// depois do `hold`, sem compensar.
+///
+/// Depois da falha, a pilha de políticas em avaliação está limpa: o mesmo handler chama `R("zz")`
+/// (que não recorre) depois do `on failure`, e ela responde. O mesmo vale para a cadeia funda demais
+/// (`R0112`, 65 níveis) dentro de `atomic`. O mundo e4 não tem compensação que falhe: o desfecho
+/// `compensation_failed` de uma recursão não é exercitado aqui.
+#[test]
+fn e7r_recursao_dentro_e_fora_de_atomic() {
+    // 65 políticas ativas no build de depuração não cabem na pilha de 2 MiB da thread de teste
+    std::thread::Builder::new().stack_size(64 << 20).spawn(e7r_atomic).unwrap().join().unwrap();
+}
+
+fn e7r_atomic() {
+    let head = format!("{HEAD}policy R(t: Text[..16]) -> Bool = t == \"zz\" || R(t)\n");
+    let prog = |body: &str| format!("{head}{AGENT}  on go({SIG}) {EFFECTS} {{\n    {body}\n  }}\n}}\n");
+    // o compilador recusa
+    let inside = prog("let r = atomic recover okp(c) {\n      hold(c, \"a\")\n      if R(x) { hold(c, \"b\") }\n      \"ok\"\n    } on failure(e) { \"f\" } on compensation_failed(cf) { \"cf\" }\n    if R(\"zz\") { r } else { \"suja\" }");
+    let codes: Vec<String> = athc::compile(&inside).err().unwrap_or_default().into_iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["C0001"], "o compilador recusa a política recursiva");
+    let c = compile_unchecked(&inside);
+    // x = "a": R("a") recorre; x = "zz": R("zz") é verdadeira sem recorrer (o curto-circuito)
+    let rec = Args { x: "a", y: "ok", n: 0, salt: "s0" };
+    let (x, p) = (run_arx(&c, &rec), run_python(&c, "e7r/dentro", &rec));
+    assert_eq!(x, p, "ARX × Python, recursão dentro de atomic");
+    assert_eq!(
+        x.trace,
+        vec![
+            json!({ "call": "hold", "args": ["a"] }),
+            json!({ "call": "release", "args": ["a"] }),
+            json!({ "call": "okp", "args": [] })
+        ],
+        "a operação aplicada antes da recursão é compensada, a sonda `recover` confere, e `hold b` não acontece"
+    );
+    // o `R("zz")` depois do `on failure` responde: a falha não deixou `R` na pilha de políticas
+    assert_eq!(x.result, json!({ "r": "ok", "v": "f" }), "o programa segue pelo `on failure`, com a pilha limpa");
+    let fine = Args { x: "zz", y: "ok", n: 0, salt: "s0" };
+    let (x, p) = (run_arx(&c, &fine), run_python(&c, "e7r/dentro-ok", &fine));
+    assert_eq!(x, p, "ARX × Python, sem recursão");
+    assert_eq!(x.result, json!({ "r": "ok", "v": "ok" }));
+    assert_eq!(x.trace.len(), 2, "hold a, hold b; nada a compensar: {:?}", x.trace);
+    // fora de saga: aborta, e a chamada seguinte não acontece
+    let outside = prog("echo(c, \"antes\")\n    if R(x) { echo(c, \"depois\") } else { echo(c, \"senao\") }");
+    let c = compile_unchecked(&outside);
+    let (x, p) = (run_arx(&c, &rec), run_python(&c, "e7r/fora", &rec));
+    assert_eq!(x, p, "ARX × Python, recursão fora de saga");
+    assert_eq!(x.trace, vec![json!({ "call": "echo", "args": ["antes"] })]);
+    assert_eq!(x.result, json!({ "r": "fail" }));
+
+    // a cadeia funda demais (`R0112`) dentro de `atomic`: a mesma compensação, e a pilha limpa depois
+    let over = ath_codex::POLICY_DEPTH_MAX + 1;
+    let mut pols = String::from("policy P1(t: Text[..16]) -> Bool = t == \"zz\"\n");
+    for i in 2..=over {
+        pols.push_str(&format!("policy P{i}(t: Text[..16]) -> Bool = P{}(t)\n", i - 1));
+    }
+    let deep = format!(
+        "{HEAD}{pols}{AGENT}  on go({SIG}) {EFFECTS} {{\n    let r = atomic recover okp(c) {{\n      hold(c, \"a\")\n      if P{over}(x) {{ hold(c, \"b\") }}\n      \"ok\"\n    }} on failure(e) {{ \"f\" }} on compensation_failed(cf) {{ \"cf\" }}\n    if P{}(\"zz\") {{ r }} else {{ \"suja\" }}\n  }}\n}}\n",
+        over - 1
+    );
+    let codes: Vec<String> = athc::compile(&deep).err().unwrap_or_default().into_iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["C0002"], "o compilador recusa a cadeia de 65");
+    let c = compile_unchecked(&deep);
+    let (x, p) = (run_arx(&c, &rec), run_python(&c, "e7r/funda", &rec));
+    assert_eq!(x, p, "ARX × Python, cadeia funda demais dentro de atomic");
+    assert_eq!(
+        x.trace,
+        vec![
+            json!({ "call": "hold", "args": ["a"] }),
+            json!({ "call": "release", "args": ["a"] }),
+            json!({ "call": "okp", "args": [] })
+        ],
+        "R0112 dentro de atomic: compensa o aplicado, e `hold b` não acontece"
+    );
+    // a cadeia de 64 depois do `on failure` cabe: as 64 políticas da tentativa saíram da pilha
+    assert_eq!(x.result, json!({ "r": "ok", "v": "f" }), "segue pelo `on failure`, com a pilha limpa");
+}

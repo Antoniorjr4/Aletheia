@@ -20,6 +20,8 @@ from .values import Adt, Cap, Draft, Key, Pending, is_int, prompt_text, show, to
 
 RECONCILE_BACKOFF = 2.0
 AWAIT_POLL = 5.0
+# E7.1-R: o mesmo limite de `ath_codex::POLICY_DEPTH_MAX` (o verificador recusa acima dele, C0002)
+POLICY_DEPTH_MAX = 64
 
 
 def _us(x: float) -> int:
@@ -209,6 +211,8 @@ class Runtime:
         # `await` conta o prazo por ele (Ciclo 2, E4, revisões A1 e A1')
         self.ticks_us = 0
         self.next_key = 1
+        # E7.1-R: as políticas em avaliação, da mais externa à mais interna (`_apply_policy`)
+        self._policy_stack = []
         self.committing = False
         self.agent = None
         self.sagas: list = []
@@ -693,7 +697,20 @@ class Runtime:
         if n == 0 or len(args) != n:
             name = fn.__name__.removeprefix("policy_")
             raise RtErr("R0110", f"política `{name}`: {n} parâmetro(s) declarado(s), {len(args)} argumento(s) recebido(s)")
-        v = fn(self, *args)
+        # E7.1-R, a defesa contra recursão: o verificador recusa política recursiva e cadeia mais
+        # funda que o limite (C0001, C0002); sem ele, erro registrado em vez de `RecursionError`
+        stack = self._policy_stack
+        if fn in stack:
+            name = fn.__name__.removeprefix("policy_")
+            raise RtErr("R0111", f"política `{name}` recursiva: já está em avaliação")
+        if len(stack) >= POLICY_DEPTH_MAX:
+            name = fn.__name__.removeprefix("policy_")
+            raise RtErr("R0112", f"cadeia de políticas mais funda que {POLICY_DEPTH_MAX} níveis em `{name}`")
+        stack.append(fn)
+        try:
+            v = fn(self, *args)
+        finally:
+            stack.pop()
         if type(v) is not bool:
             raise RtErr("R0109", "política não devolveu Bool")
         return v
