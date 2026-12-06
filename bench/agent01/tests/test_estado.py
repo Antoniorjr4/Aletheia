@@ -323,6 +323,20 @@ class Estado(unittest.TestCase):
         saida, doc = mod.estado(wal, [], fita("n0", "n1"))
         self.assertEqual((saida, doc["programa"], doc["ligacao"], doc["aplicadas"]), (3, "interrompido", "nao_conferida", ["k1"]))
 
+    def test_consistencia_com_o_wal(self):
+        # conferências que não dependem da ligação (decisão de 06/12): a ordem de gravação do
+        # runtime. A resposta no journal vem do mesmo processo que fechou a operação com a
+        # evidência da resposta (`reply`); um WAL que só a fechou pela recuperação não é o dele
+        wal = chain([HEAD, intent("k1"), close("k1", evidence="recovery:resend")])
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(wal, chain([START] + ran("k1") + [END]), tape({"k1": "pi_sim_000001"}))
+        self.assertIn("só a fecha por", str(c.exception))
+        # a recusa (`tool_failed`) de uma operação que o WAL não tem
+        falhou = {"kind": "tool_failed", "detail": {"key": "k1", "tool": "charge", "code": "R0600"}}
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(chain([HEAD]), chain([START, mint("k1"), falhou, ABORT]), None)
+        self.assertIn("que o WAL não tem", str(c.exception))
+
     def test_registros_malformados(self):
         with self.assertRaises(mod.OutraExecucao):
             self.doc([{"kind": "intent", "detail": {"tool": "charge"}}], [END])
