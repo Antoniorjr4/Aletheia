@@ -14,6 +14,25 @@
     }
    ],
    "desde": "Λgent-01, A1 (01/12/2026)"
+  },
+  {
+   "programa": "examples/agent01/conciliacao.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Conciliador.on settle",
+     "estado": "certificado",
+     "motivo": null
+    },
+    {
+     "handler": "Conciliador.on settle_refund",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "Λgent-01, A3 (02/12/2026)"
   }
  ]
 }

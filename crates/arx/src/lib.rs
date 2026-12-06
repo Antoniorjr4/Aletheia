@@ -27,6 +27,15 @@ fn tape_scope(id: &str, slot: u32) -> String {
     blake3::hash(format!("aletheia/v1/tape\n{id}\n{slot}").as_bytes()).to_hex().to_string()
 }
 
+/// O `nonce` de um passo de uma execução durável: 128 bits do gerador do sistema, em hexadecimal.
+/// Liga o journal do passo à marca do passo na fita; não é segredo nem assinatura.
+pub fn step_nonce() -> Result<String, String> {
+    let mut b = [0u8; 16];
+    getrandom::getrandom(&mut b)
+        .map_err(|e| format!("o gerador de aleatoriedade do sistema falhou ({e}); nada foi executado"))?;
+    Ok(b.iter().map(|x| format!("{x:02x}")).collect())
+}
+
 /// O selo de uma fita na âncora: (escopo, marca, registros selados).
 pub type TapeSeal = (u32, anchor::Mark, u64);
 
@@ -293,6 +302,10 @@ pub struct Arx<'m> {
     pub bound: bool,
     /// a fita das entradas (`<wal>.tape`): `input`, `ret`, `value`. O WAL fica como na RC4.
     pub tape: Option<wal::Wal>,
+    /// A3 do Λgent-01: a identidade deste passo de uma execução durável (`run`, `n`, `nonce`),
+    /// gravada no `start` do journal; o mesmo `nonce` está na marca do passo na fita (`origin`
+    /// no passo 0, `resume` nos seguintes). Sem WAL, `None`, e o journal é o de antes.
+    pub step: Option<serde_json::Value>,
     tape_anchor: Option<Box<dyn anchor::Anchor>>,
     tape_id: String,
     tape_slot: u32,
@@ -459,6 +472,7 @@ impl<'m> Arx<'m> {
             binds: false,
             bound: false,
             tape: None,
+            step: None,
             tape_anchor: None,
             tape_id: String::new(),
             tape_slot: 0,
@@ -808,11 +822,11 @@ impl<'m> Arx<'m> {
             scope.push((p.name.name.clone(), v.clone()));
         }
         self.scopes = vec![scope];
-        self.journal.push(
-            self.clock,
-            "start",
-            json!({ "agent": agent, "event": event, "args": args.iter().map(|v| v.to_json()).collect::<Vec<_>>(), "grants": grants }),
-        );
+        let mut start = json!({ "agent": agent, "event": event, "args": args.iter().map(|v| v.to_json()).collect::<Vec<_>>(), "grants": grants });
+        if let Some(st) = &self.step {
+            start["step"] = st.clone();
+        }
+        self.journal.push(self.clock, "start", start);
         let (out, aborted) = match self.block(&h.body) {
             Ok(v) | Err(Unwind::Ret(v)) => (v, false),
             Err(Unwind::Abort(v)) => (v, true),

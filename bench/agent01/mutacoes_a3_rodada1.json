@@ -1,0 +1,348 @@
+{
+ "commit": "f01dae04dcbda35c64f6432e20fb132bc6216550",
+ "arvore_limpa": true,
+ "rodada": "integral",
+ "total": 37,
+ "detectadas": 34,
+ "sobreviventes": [
+  "P-6 estorno parcial conta como integral",
+  "P-8 uma leitura só do estado do estorno",
+  "S-3 o estorno que falha não devolve o valor"
+ ],
+ "mutacoes": [
+  {
+   "mutacao": "E-1 a cadeia de hashes não é conferida",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_cadeia_de_hashes",
+    "test_registros_da_execucao_quebrados",
+    "test_registros_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "E-2 só `prev` é conferido, não o hash do conteúdo",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_cadeia_de_hashes",
+    "test_registros_da_execucao_quebrados",
+    "test_registros_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "E-3 a operação do WAL ausente do journal que chegou ao fim passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_chaves_divergentes",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "E-4 a mesma chave com outros argumentos passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_chaves_divergentes",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "E-5 o desfecho no journal sem o desfecho no WAL passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_wal_cortado_e_detectado_pelo_journal",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "E-6 a transferência no journal sem a escalada no WAL passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_wal_cortado_e_detectado_pelo_journal"
+   ]
+  },
+  {
+   "mutacao": "E-7 a operação do journal que o WAL não tem passa",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_wal_cortado_e_detectado_pelo_journal"
+   ]
+  },
+  {
+   "mutacao": "E-8 aplicada volta a ser só `done` (B4)",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_aplicada_e_todo_estado_que_nao_e_failed"
+   ]
+  },
+  {
+   "mutacao": "E-9 o `start` pode estar em qualquer lugar do journal",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_journal_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "R-1 identificadores contraditórios: fica o primeiro",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_contradicao_e_erro"
+   ]
+  },
+  {
+   "mutacao": "R-2 a fita do `recover` não é lida",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_identificador_de_cada_fonte",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacoes_repetidas_e_simultaneas",
+    "identificador_errado",
+    "o_vinculo_exige_a_linha_inteira",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "R-3 o `observed.id` do journal não é lido",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_contradicao_e_erro",
+    "test_identificador_de_cada_fonte",
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "R-4 journal de outra execução é aceito",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_registros_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "R-5 a cadeia dos journals não é conferida",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_registros_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "R-6 a fita de outra execução é aceita",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_registros_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "M-1 a conciliação de outro identificador é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_que_nao_e_deste_pedido",
+    "identificador_errado"
+   ]
+  },
+  {
+   "mutacao": "M-2 a relação sem a linha dos registros é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_que_nao_e_deste_pedido"
+   ]
+  },
+  {
+   "mutacao": "M-3 a leitura de outro pedido com missão concluída é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_que_nao_e_deste_pedido",
+    "registros_trocados"
+   ]
+  },
+  {
+   "mutacao": "M-4 vale a primeira conciliação, não a última",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_vale_a_ultima_conciliacao",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "M-5 veredito desconhecido conta como concluída",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_que_nao_e_deste_pedido"
+   ]
+  },
+  {
+   "mutacao": "M-6 a conciliação abortada conta pelo resultado",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_que_nao_concluiu",
+    "conciliacao_com_o_provedor_fora_do_ar"
+   ]
+  },
+  {
+   "mutacao": "M-7 cobrança recusada e depois escalada conta como sem cobrança",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_recusa_seguida_de_outra_coisa_nao_e_sem_cobranca"
+   ]
+  },
+  {
+   "mutacao": "M-8 a conciliação com operação com chave é aceita",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_conciliacao_que_nao_e_deste_pedido"
+   ]
+  },
+  {
+   "mutacao": "M-9 o estorno consultado não é conferido",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_estorno"
+   ]
+  },
+  {
+   "mutacao": "M-10 pendente conta como concluída",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_vale_a_ultima_conciliacao",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "evidencia_da_matriz"
+   ]
+  },
+  {
+   "mutacao": "M-11 sem identificador e sem conciliação: não conferida em vez de desconhecida",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_desconhecida_e_nao_conferida",
+    "test_recusa_seguida_de_outra_coisa_nao_e_sem_cobranca",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "P-1 o vínculo não confere a relação",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "achado_politica_de_varios_parametros_chamada_diretamente",
+    "identificador_errado",
+    "o_vinculo_exige_a_linha_inteira"
+   ]
+  },
+  {
+   "mutacao": "P-2 o vínculo não confere o identificador",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "achado_politica_de_varios_parametros_chamada_diretamente"
+   ]
+  },
+  {
+   "mutacao": "P-3 uma leitura só do estado da cobrança",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "acompanhamento_limitado_de_pendentes"
+   ]
+  },
+  {
+   "mutacao": "P-4 `requires_action` deixa de ser estado aberto",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "P-5 o estorno de outra cobrança é aceito",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "acompanhamento_limitado_de_pendentes"
+   ]
+  },
+  {
+   "mutacao": "P-6 estorno parcial conta como integral",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": false,
+   "testes": []
+  },
+  {
+   "mutacao": "P-7 o estoque é ignorado na cobrança",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": true,
+   "testes": [
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "evidencia_da_matriz",
+    "o_vinculo_exige_a_linha_inteira",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "P-8 uma leitura só do estado do estorno",
+   "arquivo": "examples/agent01/conciliacao.ath",
+   "detectada": false,
+   "testes": []
+  },
+  {
+   "mutacao": "S-1 o estorno não aparece na `charge`",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "S-2 a mudança roteirizada na leitura nunca acontece",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": true,
+   "testes": [
+    "acompanhamento_limitado_de_pendentes",
+    "evidencia_da_matriz",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao"
+   ]
+  },
+  {
+   "mutacao": "S-3 o estorno que falha não devolve o valor",
+   "arquivo": "crates/athc/tests/agent01/stripe_sim.rs",
+   "detectada": false,
+   "testes": []
+  }
+ ]
+}

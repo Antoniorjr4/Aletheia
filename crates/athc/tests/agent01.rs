@@ -1376,7 +1376,15 @@ fn a_mensagem_do_recover_fala_da_tentativa_mais_recente() {
     assert_eq!(p.sim.posts().len(), 7, "1 envio, 3 reenvios do tratador e 3 da segunda recuperação");
     let honest =
         !retried.out.contains("reenvio bloqueado pela janela") && !retried.out.contains("só reenvia dentro da janela");
-    assert!(honest && retried.out.contains("tente `athc recover --retry-escalated`"), "{}", retried.out);
+    // (A3, dívida B6: a mensagem não promete mais que reenviar resolve; aqui a resposta guardada
+    // é um `500`, que volta igual a cada reenvio)
+    assert!(
+        honest
+            && retried.out.contains("`athc recover --retry-escalated` reenvia com a mesma chave")
+            && retried.out.contains("mesma resposta guardada"),
+        "{}",
+        retried.out
+    );
     assert_eq!(p.handed(), vec!["k1".to_string()]);
 }
 
