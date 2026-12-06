@@ -202,6 +202,14 @@ class Relacao(unittest.TestCase):
         with self.assertRaises(OutraExecucao):
             relacao.registros(w, [quebrada])
 
+    def test_fita_exigida(self):
+        # a fita é exigida quando o WAL tem operação com chave, mesmo com journals anteriores à A3
+        w, js = execucao(*charged())
+        with self.assertRaises(OutraExecucao) as c:
+            relacao.registros(w, js, None, exigir_fita=True)
+        self.assertIn("é exigida", str(c.exception))
+        self.assertEqual(relacao.registros(w, js)["ligacao"], "nao_conferida")
+
     def test_cada_journal_e_ligado_ao_seu_passo(self):
         # (06/12) cada journal traz a identidade do passo: `run`, `n` e o `nonce` da marca do
         # passo na fita. O de outra execução (outro `nonce`) é recusado em qualquer posição
@@ -340,6 +348,14 @@ class Missao(unittest.TestCase):
         saida, doc = self.run_(wal, j + [END], [conc(legado=True)])
         self.assertEqual((saida, doc["missao"]["situacao"], doc["missao"]["concluida"]), (3, "cobrado_e_atendivel", False))
         self.assertIn("não conferida", doc["missao"]["fonte"])
+
+    def test_fita_da_conciliacao_exigida(self):
+        # mesmo com o journal da conciliação anterior à A3 (sem a identidade do passo), a fita
+        # dela é exigida: sem ela, nada liga o veredito ao programa
+        wal, j = charged()
+        with self.assertRaises(OutraExecucao) as c:
+            self.run_(wal, j + [END], [conc(tape=False, legado=True)])
+        self.assertIn("fita da conciliação", str(c.exception))
 
     def test_sem_ligacao_a_missao_nao_conclui(self):
         # (decisão de 06/12) os journals da execução sem a identidade do passo: nada prova que
