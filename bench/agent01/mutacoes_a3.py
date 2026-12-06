@@ -78,6 +78,12 @@ MUTATIONS = [
     ("E-23 o journal sem a identidade num passo cuja marca tem `nonce` é aceito", EST,
      "        if 0 <= passo < len(ms) and ms[passo] is not None:\n            raise",
      "        if False:\n            raise"),
+    ("E-24 qualquer valor na fita conta como gravado pela recuperação", EST,
+     'elif n == passo and not (e.get("kind") == "value" and e.get("detail", {}).get("key") in pela_recuperacao):',
+     'elif n == passo and not (e.get("kind") == "value"):'),
+    ("E-25 o valor da recuperação no segmento do passo vazio tira a ligação", EST,
+     'elif n == passo and not (e.get("kind") == "value" and e.get("detail", {}).get("key") in pela_recuperacao):',
+     'elif n == passo and True:'),
     # ---- o executor grava a identidade (athc, arx)
     ("A-1 a retomada grava na fita outro `nonce` que o do journal", ATHC,
      't.append(0.0, "resume", json!({ "generation": gen, "nonce": nonce }));',

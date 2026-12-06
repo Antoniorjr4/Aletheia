@@ -331,6 +331,18 @@ class Estado(unittest.TestCase):
         self.assertEqual((saida, doc["programa"], doc["ligacao"], doc["aplicadas"]), (3, "interrompido", "conferida", ["k1"]))
         # o passo executou algo (a fita registra depois da marca): o journal vazio não é o dele
         self.assertEqual(mod.estado(wal, [], fita("n0"))[1]["ligacao"], "nao_conferida")
+        # (8ª revisão) a queda entre a marca e o `start`, e depois `athc recover --retry-escalated`:
+        # o valor da recuperação cai no segmento do passo vazio. O WAL fecha a operação pela
+        # recuperação: o passo continua sem ter executado nada
+        def fita_rec(evidence):
+            w = chain([HEAD, intent("k1"), {"kind": "escalate", "detail": {"key": "k1", "reason": "x"}}, close("k1", evidence=evidence)])
+            f = chain([{"kind": "origin", "detail": {"run": "r", "nonce": "n0"}}, {"kind": "resume", "detail": {"generation": 1, "nonce": "n1"}},
+                       {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}}])
+            return w, f
+        w, f = fita_rec("recovery:resend")
+        self.assertEqual(mod.estado(w, [], f)[1]["ligacao"], "conferida")
+        w, f = fita_rec("reply")
+        self.assertEqual(mod.estado(w, [], f)[1]["ligacao"], "nao_conferida")
 
     def test_consistencia_com_o_wal(self):
         # conferências que não dependem da ligação (decisão de 06/12): a ordem de gravação do

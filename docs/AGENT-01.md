@@ -686,7 +686,7 @@ concluída** (com ou sem efeito); **obrigação transferida, missão desconhecid
 | `bench/agent01/tests/test_missao.py` | 27 testes de `relacao.py` e `missao.py` (com a identidade de cada journal no seu passo, não só o último, e a missão que não conclui sem ligação) |
 | `agent01.rs` | o teste da evidência roda o `estado.py` novo nos 43 cenários reais da A2: mesmos códigos, nenhum erro de cadeia ou de chave |
 | `agent01_janela.rs` | `observed` com um host que observa (M3) e a contagem das leituras do relógio (B5) |
-| mutações da A3 (`bench/agent01/mutacoes_a3.py`; hoje 70: 23 de `estado.py`, 11 de `relacao.py`, 20 de `missao.py`, 10 do programa, 3 do provedor, 3 do executor (`athc`, `arx`); as das heurísticas retiradas em 06/12 saíram) | rodadas inteiras, cada uma com o commit gravado: `f01dae0`, 34 de 37 (`mutacoes_a3_rodada1.json`: sobreviveram o estorno parcial contado como integral, uma leitura só do estado do estorno e o estorno que falha sem voltar a contar na `charge`, lacunas de teste fechadas); `0a6ee8f`, 37 de 37 (o arquivo está no histórico, em `fbe5ce6`); `aa4c7c4`, depois da primeira revisão, 49 de 50 (`mutacoes_a3_rodada2.json`: sobreviveu R-8, o alvo do estorno, fechado por teste); a rodada sobre o commit final, com as 70, em `mutacoes_a3.json` (seção 10.11) |
+| mutações da A3 (`bench/agent01/mutacoes_a3.py`; hoje 72: 25 de `estado.py`, 11 de `relacao.py`, 20 de `missao.py`, 10 do programa, 3 do provedor, 3 do executor (`athc`, `arx`); as das heurísticas retiradas em 06/12 saíram) | rodadas inteiras, cada uma com o commit gravado: `f01dae0`, 34 de 37 (`mutacoes_a3_rodada1.json`: sobreviveram o estorno parcial contado como integral, uma leitura só do estado do estorno e o estorno que falha sem voltar a contar na `charge`, lacunas de teste fechadas); `0a6ee8f`, 37 de 37 (o arquivo está no histórico, em `fbe5ce6`); `aa4c7c4`, depois da primeira revisão, 49 de 50 (`mutacoes_a3_rodada2.json`: sobreviveu R-8, o alvo do estorno, fechado por teste); a rodada sobre o commit final, com as 72, em `mutacoes_a3.json` (seção 10.11) |
 | mutações da A2 | as 51 numa rodada inteira, sobre `f01dae0`, árvore limpa, com as cinco suítes do Λgent-01: **51 de 51** (`mutacoes_a2.json`, B1) |
 | corpus | `conciliacao.ath` no inventário dos posteriores (os dois handlers certificados); 713 vereditos históricos e 713 raízes do Codex inalterados |
 | gasto com API | US$ 0,00 |
@@ -864,3 +864,67 @@ quarta e da quinta rodadas) eram lacunas de teste e ganharam testes, sem mudar o
 As 51 mutações da A2 continuam com a rodada inteira sobre `f01dae0` (51 de 51): os arquivos que
 elas mutam (`arx`, `ath-check`, `ath-codex`, `ath-syntax`, `athc/src/main.rs`) não mudaram desde
 esse commit.
+
+### 10.11 A identidade do passo (06/12)
+
+**Por quê.** Em seis rodadas, a ligação journal × execução feita pelo conteúdo (durações em µs,
+folga da queda, regras de reexecução) não se sustentou. Cada correção fechou o caso medido e
+abriu outro: houve regressões na 4ª e na 6ª rodadas, e regras que só valiam para o
+`cobranca.ath`. A causa é que o journal não dizia de qual execução e de qual passo ele era.
+
+**Decisão (06/12).** O Antonio escolheu a opção 1 e delegou os quatro pontos da análise de impacto
+(`claude/agent-01-a3-identificador-impacto.md`, no projeto), decididos assim:
+1. Formato: identidade no `start` do journal durável e `nonce` na fita; o WAL fica como está.
+2. Journal sem identidade é "não conferido", e a missão não conclui com ele.
+3. As heurísticas saem.
+4. O caso do mesmo `--run-id` fica declarado.
+
+| onde | antes | agora (só com `--wal`) |
+| --- | --- | --- |
+| journal, `start` | `agent`, `event`, `args`, `grants` | os mesmos + `step: {run, n, nonce}` |
+| fita, `origin` (passo 0) | `run`, `program`, `trusted` | os mesmos + `nonce` |
+| fita, `resume` (passo n) | `generation` | a mesma + `nonce` |
+| WAL | cabeçalho da RC4 | igual, byte a byte |
+
+- **O `nonce`:** 128 bits de `getrandom` por passo (`arx::step_nonce`).
+- **Ordem das gravações:** o `athc` gera o `nonce` e abre o journal antes de tudo. No `run`, isso vem antes do cabeçalho do WAL; no `resume`, antes da marca na fita. Depois vêm a marca e, por fim, o `start`. Uma falha ao abrir o journal não muda o WAL nem a fita (7ª revisão).
+- **O que não muda:**
+  - o journal sem WAL (byte a byte, conferido pelo revisor em 7 variantes) e o journal do núcleo (`core_view` ignora o `start`): os testes diferenciais e o Lean ficam iguais;
+  - o runtime Python, o `chk`, os teoremas e a semântica das ações e da autorização.
+
+**A conferência** (`estado.py` `ligacao`; `relacao.py`, um journal por passo; `missao.py`):
+- **Journal ligado:** o `run` é o do WAL, o passo é o esperado (em `estado.py`, o último que a fita marca), e o `nonce` é o da marca desse passo.
+- **Recusado (2):** qualquer diferença nesses três campos; um journal sem `step` num passo cuja marca tem `nonce`; o número de journals diferente do número de passos.
+- **"Não conferido", sem erro:**
+  - o journal sem `step` com a marca também sem `nonce` (registros anteriores à A3);
+  - o journal vazio de um passo que executou algo.
+
+  Sem ligação conferida, da execução ou da conciliação, `missao.py` informa a missão e não a dá como concluída.
+- **Journal vazio de um passo que não executou nada:** a fita não registra nada depois da marca, a não ser o valor que `athc recover` gravou de uma operação que o WAL fecha pela recuperação. Isso é a queda entre a marca e o `start`, e o journal conta como ligado (7ª e 8ª revisões). Se o journal desse passo não existe, ele vai como arquivo vazio.
+- **Saíram:** `segmentos`, `ligar_journal_a_fita`, `conferir_reexecucao` e as regras de reexecução da quinta rodada.
+- **Ficaram:** as conferências que seguem da ordem de gravação do runtime: cadeias; cabeçalho WAL × fita; chaves, argumentos, resultados e evidência dos fechamentos; a fita exigida.
+
+**Limites declarados:**
+- **(c) O mesmo `--run-id`.** A fita e todos os journals de outra execução, trocados juntos ao lado deste WAL, passam se as duas execuções têm o mesmo `--run-id` (escolhido pelo operador) e o mesmo programa. O mesmo vale para o WAL trocado sozinho. O efeito **pode ser não conservador**:
+  - a 7ª revisão mediu 4 092 vereditos não conservadores de `estado.py` em 72 280 trocas, e 438 de missão;
+  - no padrão da antiga MÉDIA-1, 4,5% das trocas dão missão "sem cobrança, concluída" com a cobrança por vir;
+  - só o WAL trocado: 83 casos na 7ª revisão e 49 na 8ª;
+  - com `--run-id` diferente: **0 aceites** em 144 942.
+
+  O WAL não tem `nonce` (RC4, por decisão). Por isso: **um `--run-id` por execução, ou o sorteio do `athc`.** O arnês dos testes usa `--run-id` fixo de propósito, para medir esse limite.
+- **Hash não é assinatura:** quem reescreve os registros e refaz as cadeias copia o `nonce`. Isso está travado por teste (`journal_de_conciliacao_sem_chamadas`).
+- **Queda entre o cabeçalho do WAL e o `origin` da fita** (anterior à A3; a ordem nova não alarga a janela). O WAL fica só com o cabeçalho, sem fita sua. O `resume` executa, e os utilitários dão 2 ("a fita não é desta execução"). Nada foi executado no `run`, então o operador apaga o WAL (restaura a `.orphan`, se houver) e roda o `run` de novo, sem `resume`.
+
+**Revisões**
+
+| rodada | resultado |
+| --- | --- |
+| 7ª (`002fcec`) | Sem achado ALTA. Os quatro achados da 6ª, fechados. Matriz real: 3 432 execuções, 16 632 retratos, zero erro 2, ligação conferida em todos, nenhuma missão concluída indevida. Trocas: 2,07 milhões; todo journal de outra execução, de outro passo, fora de ordem, faltando ou duplicado, e toda fita trocada sozinha, recusados. MÉDIA: passo marcado sem journal → missão nunca mais concluída (corrigida pela ordem nova e pela regra do journal vazio). BAIXA-1: journal sem `step` com marca com `nonce` (corrigida). BAIXA-3: documentação |
+| 8ª (`2711f1f`) | As correções da 7ª, confirmadas. Matriz real: 1 584 execuções, 8 712 retratos, zero erro 2, ligação conferida em todos. Journal vazio no lugar de um real, em todas as posições (21 912): nenhuma missão 0 indevida, nenhum veredito menos conservador. Compatibilidade com o `athc` anterior: zero erro 2. MÉDIA residual: queda entre a marca e o `start` seguida de `recover --retry-escalated` → o valor da recuperação caía no segmento vazio e a missão não concluía mais (corrigida: o valor que o WAL fecha pela recuperação não conta). BAIXAs de texto (corrigidas) |
+
+Depois da correção da 8ª, os 8 956 retratos da matriz dela foram reavaliados:
+- zero erro 2, fora os 5 da janela anterior à A3 emulada de propósito;
+- ligação conferida em todos, menos os de compatibilidade com o `athc` anterior, como projetado;
+- os três casos da MÉDIA residual saem com a ligação conferida.
+
+A correção da 8ª não passou por uma nona rodada.
