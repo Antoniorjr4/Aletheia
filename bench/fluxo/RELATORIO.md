@@ -1,8 +1,8 @@
 # R1–R4 e R6: fechamento das lacunas de integridade e confidencialidade (28/11/2026)
 
 Lote autorizado em 28/11 ("fechamento das lacunas"). Sem gasto com API, sem merge. Os defeitos
-vêm de `bench/ferramentas/DEFEITO.md` (f281a63). Reproduções e controles: `gen.py` gera os `.ath`
-desta pasta; vereditos em [vereditos.json](vereditos.json) (`antes`: compilador f281a63), conferidos
+vêm de `bench/ferramentas/DEFEITO.md` (c804c21). Reproduções e controles: `gen.py` gera os `.ath`
+desta pasta; vereditos em [vereditos.json](vereditos.json) (`antes`: compilador c804c21), conferidos
 no teste `crates/athc/tests/ciclo1_fluxo.rs`; execuções nos dois runtimes em
 [resultado_antes.json](resultado_antes.json) e [resultado_depois.json](resultado_depois.json)
 (`executa.py`).
@@ -36,7 +36,7 @@ separa estas 26 em 16 violações reproduzidas, 8 identificadas por análise (r1
 conservadoras que não eram violação (r2c: `sum` sobre lista de tamanho fixo; r2e: quantificador de um
 elemento). Classificação em [docs/CLASSIFICACAO-FLUXO.md](../../docs/CLASSIFICACAO-FLUXO.md).
 
-Cada reprodução era aceita por f281a63 e é recusada depois. Execução antes (ARX = Python, em todas):
+Cada reprodução era aceita por c804c21 e é recusada depois. Execução antes (ARX = Python, em todas):
 
 | | programa | antes (o que executou) | depois |
 | --- | --- | --- | --- |
@@ -99,7 +99,7 @@ ela redefine a autoridade da declaração de ferramenta (o caso legítimo de uma
 cujo resultado não depende de um argumento menos confiável deixa de ser expressável) e deixa a
 linguagem sem nenhum procedimento de desclassificação de confidencialidade. É decisão separada.
 
-## 6. Revisão independente adversarial (sobre 96daf4b e as extensões não revisadas de f281a63)
+## 6. Revisão independente adversarial (sobre d51ceff e as extensões não revisadas de c804c21)
 
 Sondas em [revisao/](revisao/), vereditos em `revisao/vereditos.json`, conferidos em teste. Os
 reparos R1–R4 e R6 resistiram ao que miram: `&&`/`||` aninhados e em condições; quantificadores
@@ -117,7 +117,7 @@ dois runtimes, igual), em cinco classes que os reparos não cobrem
 | --- | --- | --- | --- |
 | ordem de avaliação na chamada de ferramenta | D15, E0412, E0440 | anterior ao ciclo | `commit wipe1(bank, { if web == "sim" { return "fim" }; "m" })` |
 | dependência entre iterações por `return` (`for`, quantificador) | D15, E0440 | anterior ao ciclo | `for x in [req, req] { commit wipe(bank); if web == "sim" { return "fim" } }` |
-| `atomic`: continuação do corpo depois de uma operação que pode falhar; sonda `recover` (avaliada nos runtimes depois da falha); `refine` no corpo | E0412, E0440 | extensão incompleta de f281a63 | `atomic recover true { chk(bank, web); pay2(bank, req); "a" } on failure(e) { "b" }` |
+| `atomic`: continuação do corpo depois de uma operação que pode falhar; sonda `recover` (avaliada nos runtimes depois da falha); `refine` no corpo | E0412, E0440 | extensão incompleta de c804c21 | `atomic recover true { chk(bank, web); pay2(bank, req); "a" } on failure(e) { "b" }` |
 | piso de saída depois de `refine` (`return` no `else` de rascunho secreto) | E0440 | extensão incompleta de R4 | `refine d by P else { return "recusado" }` e depois `pub(bank, "x")` |
 | `handle timeout_unknown` decidido por chamada com argumento secreto | E0440 | construção não examinada | não executado |
 

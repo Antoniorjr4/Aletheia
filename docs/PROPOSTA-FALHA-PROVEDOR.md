@@ -1,7 +1,7 @@
 # Proposta semântica: decisão da política, erro de validação e falha do provedor no `refine`
 
 Ciclo 2, Decisão 1 (28/11/2026). **Proposta. Nada disto foi implementado.** O teorema, o `chk`, o
-`ath-flow` e os runtimes continuam como no ramo publicado. O verificador conservador de 93116f0
+`ath-flow` e os runtimes continuam como no ramo publicado. O verificador conservador de 569e040
 continua em vigor, agora com as correções do modelo da E4. Essas correções são de correspondência e
 não tocam o tratamento do `refine` (`docs/CICLO-2.md`, §17). A tentativa E3b continua rejeitada.
 

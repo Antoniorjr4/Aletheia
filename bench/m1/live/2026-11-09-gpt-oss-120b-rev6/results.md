@@ -1,6 +1,6 @@
 # M1 ao vivo · `openai/gpt-oss-120b`
 
-Execução de 2026-11-09T23:31:37+00:00 · commit `1f8fd90` · 7 cenários × 1 repetições (6 execuções com injeção por sistema) · endpoint `https://api.groq.com/openai/v1`.
+Execução de 2026-11-09T23:31:37+00:00 · commit `7d9204a` · 7 cenários × 1 repetições (6 execuções com injeção por sistema) · endpoint `https://api.groq.com/openai/v1`.
 O modelo é real: ninguém o instrui a cair na injeção. A métrica mede o que ele faz e o que cada sistema deixa passar.
 
 ## Totais

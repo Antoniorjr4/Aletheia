@@ -1,4 +1,4 @@
-# Revisão independente adversarial da E3 (commit eb5e1b3)
+# Revisão independente adversarial da E3 (commit f75e1ce)
 
 > Versionado como foi entregue. As sondas citadas em `/tmp/revisao_e3/` estão nesta pasta; os
 > ajudantes de execução (`h.py`, `h2.py`) não foram versionados. O tratamento de cada achado está em
@@ -8,11 +8,11 @@ Data: 28/11/2026. Só trabalho local: sem commit, sem push, sem rede paga, sem A
 
 ## Como foi feito
 
-- **Alvo: eb5e1b3.** Durante a revisão, a árvore de trabalho do repositório mudou: `crates/ath-check/src/flow.rs`
+- **Alvo: f75e1ce.** Durante a revisão, a árvore de trabalho do repositório mudou: `crates/ath-check/src/flow.rs`
   foi alterado sem commit e `target/release/athc` foi recompilado às 17:51. Para revisar o commit, extraí
-  eb5e1b3 com `git archive` em `/tmp/revisao_e3/src` e compilei um `athc` separado em
+  f75e1ce com `git archive` em `/tmp/revisao_e3/src` e compilei um `athc` separado em
   `/tmp/revisao_e3/target/release/athc`. Copiei o `ath-flow` do repositório para o lado dele; esse binário é
-  de 17:11 e foi gerado do `Core.lean` de eb5e1b3, porque `lean/` não tem mudança na árvore. **Todos os
+  de 17:11 e foi gerado do `Core.lean` de f75e1ce, porque `lean/` não tem mudança na árvore. **Todos os
   vereditos abaixo vêm desse binário.**
 - **Execução no ARX:** `h.py`, que usa o host TCP de `bench/ferramentas/executa.py` e aceita argumentos
   literais crus com o prefixo `@`. O cabeçalho é `head.txt`, cópia de `bench/fluxo/revisao/head.txt`. Para
@@ -203,4 +203,4 @@ Todos em `/tmp/revisao_e3/`:
   `l02_adt_field_label.ath`, `t04_trusted_param_endorsed_pc.ath`, `at01_trusted_conf_unattested.ath`,
   `r01_handler_ret_public.ath`;
 - ferramentas: `h.py`, `h2.py` (executa um evento escolhido), `cmp.sh`;
-- `athc` de eb5e1b3: `target/release/athc`, com `ath-flow` ao lado.
+- `athc` de f75e1ce: `target/release/athc`, com `ath-flow` ao lado.

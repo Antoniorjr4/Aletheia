@@ -17,7 +17,7 @@ Os argumentos só entravam no resultado dentro da condição de `await` e do `re
 (`taint_calls`). Um dado `Untrusted` ou `Secret` que passava por uma ferramenta com retorno sem
 rótulo saía `Trusted` e `Public`: chegava a parâmetro `^ Endorsed` (E0412), decidia efeito
 irrevogável (D15) e saía por sink `^ Public` (E0440). Anterior ao ciclo (a regra está no checker
-desde 6e96aea). Gravidade alta.
+desde 28a9af4). Gravidade alta.
 
 A revisão independente achou a mesma família na **falha** da ferramenta: o `e` de `on failure(e)` e
 o `cf` de `on compensation_failed(cf)` eram `Trusted`/`Public`, embora o ARX e o Python ponham neles
@@ -48,7 +48,7 @@ Uma regra só, a que já existia em `taint_calls`, aplicada a todo retorno sem r
 ## 3. Reproduções, antes e depois
 
 Executadas nos dois runtimes por [executa.py](executa.py): [resultado_antes.json](resultado_antes.json)
-(compilador b77b8a0) e [resultado_depois.json](resultado_depois.json). `web ^ Untrusted`,
+(compilador e826a6d) e [resultado_depois.json](resultado_depois.json). `web ^ Untrusted`,
 `sec ^ Secret`, `req ^ Trusted`; as ferramentas devolvem o argumento.
 
 | programa | fluxo | antes (compilador; ARX = Python) | depois |
@@ -159,8 +159,8 @@ corrigido.
 
 ## 7. Defeitos de outra natureza: R1–R4 corrigidos em 28/11
 
-Achados pela revisão e corrigidos no lote "fechamento das lacunas" (commit 96daf4b e seguinte), com
-reproduções que o compilador f281a63 aceitava em [../fluxo/](../fluxo/) (relatório em
+Achados pela revisão e corrigidos no lote "fechamento das lacunas" (commit d51ceff e seguinte), com
+reproduções que o compilador c804c21 aceitava em [../fluxo/](../fluxo/) (relatório em
 [../fluxo/RELATORIO.md](../fluxo/RELATORIO.md)):
 
 | | construção | garantia | estado |

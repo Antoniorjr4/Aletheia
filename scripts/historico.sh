@@ -9,7 +9,7 @@
 # recusa (E0421 transitiva, D1) são exatamente os que foram medidos com ele:
 # bench/agentdojo/banking.ath, banking_contracts.ath, banking_grants.ath, banking_intents.ath.
 set -euo pipefail
-HIST=ef0506f
+HIST=8e4e6ec
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WT=${HIST_WORKTREE:-/tmp/aletheia-historico}
 TARGET=${HIST_TARGET:-/tmp/aletheia-historico-target}

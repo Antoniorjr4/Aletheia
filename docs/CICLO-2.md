@@ -227,7 +227,7 @@ Registrados em 28/11/2026, durante a etapa E3:
     publicados. Regressões em `crates/athc/tests/ciclo2_e6.rs`; elas falham com o E6 anterior. A
     fila 429 do provedor (runtime) continua como proposta.
 
-### Revisão independente da E1 (28/11, sobre 5d3aa5c)
+### Revisão independente da E1 (28/11, sobre 2b24415)
 
 | achado | gravidade | tratamento |
 | --- | --- | --- |
@@ -281,7 +281,7 @@ Registrados em 28/11/2026, durante a etapa E3:
       independente mostraram um recibo de outra execução ancorado como desfecho (seção 27), e
       cada conserto deixava outro resíduo, porque a âncora deixa de prender o recibo à execução
       por cálculo próprio. **Isso é mudança de garantia operacional do Ciclo 1; parei e desfiz:**
-      `crates/arx/src/lifecycle.rs` é byte a byte o de `8092990`, e `--key-ids hmac` num programa
+      `crates/arx/src/lifecycle.rs` é byte a byte o de `c5f168b`, e `--key-ids hmac` num programa
       com autoridade temporal é recusado antes de qualquer efeito. **Decisão do Antonio (30/11):**
       o bloqueio fica; a compatibilidade é uma etapa independente (seção 27).
     - **O provedor de teste (`ath-world`).** O estorno achava o pagamento pela própria chave.
@@ -373,10 +373,10 @@ ainda (E4). Testes não estabelecem solidez; zero discordância na E4 também n�
 Até a E4, a afirmação correta é: num handler certificado, o teorema vale para o termo de F que o
 `athc` entregou ao `ath-flow`.
 
-## 12. Revisão independente da E3 (28/11, sobre eb5e1b3)
+## 12. Revisão independente da E3 (28/11, sobre f75e1ce)
 
 Relatório em `bench/fluxo/e3/revisao/RELATORIO.md`, com as sondas ao lado. Os vereditos dele são do
-binário de eb5e1b3.
+binário de f75e1ce.
 
 | achado | gravidade | origem | tratamento |
 | --- | --- | --- | --- |
@@ -473,9 +473,9 @@ módulo analisado, aceito ou não pelo compilador, sem chamada paga.
   - os argumentos das compensações vêm do host, na ordem das chamadas;
   - o conjunto de entradas é finito: ausência de testemunha não é prova.
 
-### As 95 recusas dos gerados, com o `ath-flow` publicado (93116f0)
+### As 95 recusas dos gerados, com o `ath-flow` publicado (569e040)
 
-Dados em `bench/fluxo/e3/oraculo/publicado_93116f0.json`, 200 programas por gerador:
+Dados em `bench/fluxo/e3/oraculo/publicado_569e040.json`, 200 programas por gerador:
 
 | gerador | aceitos | recusados: falso positivo sob O1, sem violação em O2 | recusados: falso positivo sob O1, O2 sem pares normais |
 | --- | --- | --- | --- |
@@ -523,7 +523,7 @@ Medido com ele:
 
 O teorema não enfraquecia, mas a proteção efetiva contra o modelo e o provedor adversários diminuía.
 Pelo critério do Antonio ("sem enfraquecer o teorema para acomodar o resultado"), isso é acomodar o
-resultado. **O verificador publicado continua o de 93116f0.**
+resultado. **O verificador publicado continua o de 569e040.**
 
 A decisão que destravaria a precisão é de desenho e é dele:
 
@@ -536,7 +536,7 @@ A decisão que destravaria a precisão é de desenho e é dele:
 
 ### A classificação das 95 recusas, com as duas leituras de O2
 
-`bench/fluxo/e3/oraculo/publicado_93116f0.json`:
+`bench/fluxo/e3/oraculo/publicado_569e040.json`:
 
 | gerador | recusas | sem violação nas duas leituras | violação só na leitura estrita | sem pares normais |
 | --- | --- | --- | --- | --- |
@@ -562,7 +562,7 @@ decidido pelo checker anterior.
 
 Com o `ath-flow` publicado: 1.504 programas, 439 certificados, **0 com violação de O3**, 651 + 157
 (E0417) recusas com testemunha, 230 + 8 sem testemunha, 31 programas que o checker anterior aceitava
-e que vazam no ARX (`bench/fluxo/e3/adversarial/publicado_93116f0.json`). A tabela da seção acima
+e que vazam no ARX (`bench/fluxo/e3/adversarial/publicado_569e040.json`). A tabela da seção acima
 com as duas colunas compara com o E3b.
 
 Inspecionei amostras de cada classe. Há dois tipos:
@@ -598,8 +598,8 @@ tratamento de cada uma na E4 (correção ou exclusão) está na seção 17.
 
 | item | estado |
 | --- | --- |
-| 93116f0 no `consolidacao/ciclo-1` | publicado; CI verde nos 7 jobs (run 46191760371) |
-| verificador | o de 93116f0, sem mudança |
+| 569e040 no `consolidacao/ciclo-1` | publicado; CI verde nos 7 jobs (run 46191760371) |
+| verificador | o de 569e040, sem mudança |
 | E3b | medido, revisado, **não adotado**; decisão de desenho com o Antonio |
 | oráculos | O1, O2 (duas leituras) e O3, com controles, corrigidos depois da revisão do E3b (B1); B2 (falhas de chamada observada fora do journal do ARX) e B3 (argumentos das compensações pelo host) ficam como limites declarados |
 | critério 6 | as revisões da E3 e do E3b acharam classes novas (sem ALTA na segunda); a contagem recomeça |
@@ -794,7 +794,7 @@ continua fora.
 
 | item | estado |
 | --- | --- |
-| verificador (`chk`) | o de 93116f0, sem mudança |
+| verificador (`chk`) | o de 569e040, sem mudança |
 | semântica de F | `ack`, `polls` por sítio, `wrap64`; prova refeita, sem `sorry` |
 | tradução | `await` com sítio em µs; condição com ramo, chamada paga ou chamada compensável fora de F |
 | runtimes | volta de 64 bits na negação e na divisão (ARX) e na divisão (Python); relógio em µs inteiros para o prazo do `await` (ARX e Python) |
@@ -906,7 +906,7 @@ O revisor reproduziu tudo:
 
 | achado | gravidade | tratamento |
 | --- | --- | --- |
-| **R3-A1.** Na retomada depois de queda (RC5, só no ARX), o relógio em µs era recalculado do relógio absoluto em `f64` (`round(clock·10⁶)`). É o A1' de novo, dentro de `await`: num programa certificado, com queda logo depois de uma avaliação, 3 contra 2 chamadas `^ Public` conforme `y ^ Secret`; e uma divergência espúria da retomada (R0650). Em 93116f0 a retomada era fiel: **regressão introduzida pelo conserto da E4** | ALTA | **corrigido:** a fita grava `ticks_us` em cada `ret`, e a retomada o restaura. Fita anterior, sem o campo: o cálculo antigo, declarado na seção 4. Regressão `e4_retomada_no_await_e_fiel`: queda depois de cada chamada, mesmo total de chamadas e mesmo desfecho, e sem dependência de `y`. Mutação 20 |
+| **R3-A1.** Na retomada depois de queda (RC5, só no ARX), o relógio em µs era recalculado do relógio absoluto em `f64` (`round(clock·10⁶)`). É o A1' de novo, dentro de `await`: num programa certificado, com queda logo depois de uma avaliação, 3 contra 2 chamadas `^ Public` conforme `y ^ Secret`; e uma divergência espúria da retomada (R0650). Em 569e040 a retomada era fiel: **regressão introduzida pelo conserto da E4** | ALTA | **corrigido:** a fita grava `ticks_us` em cada `ret`, e a retomada o restaura. Fita anterior, sem o campo: o cálculo antigo, declarado na seção 4. Regressão `e4_retomada_no_await_e_fiel`: queda depois de cada chamada, mesmo total de chamadas e mesmo desfecho, e sem dependência de `y`. Mutação 20 |
 | "619 decisões `err`" não corresponde a nenhum JSON publicado | BAIXA | corrigido: 491 |
 | a hipótese de latência não separava a latência crua (do `ack`) da arredondada (das sondagens); o `ack` do oráculo de teste compara µs | BAIXA | seção 4 com as duas metades; limite do oráculo declarado na seção 17 |
 | `Run.condLat` ignora os argumentos | BAIXA | citado explicitamente na seção 17 |
@@ -1240,14 +1240,14 @@ nova do caso nomeado, e os textos novos da seção 4 no código. **Nenhum achado
 | a frase da Decisão 1 sobre a chamada com chave nos tratadores de um `atomic` estava incompleta | BAIXA | **corrigido**: vale se esse `atomic` não estiver no corpo de outro |
 | `e2c_tratador_unit_fica_fora_de_f` confere só o motivo genérico | BAIXA | aceito: o revisor confirmou pelo parser que o ramo `Lit::Unit` é código morto e que ficar fora de F é conservador |
 
-**Continuam abertos, declarados** (situação em `8092990`; `St.blame`, o contador da chave e o compensador foram tratados depois, seções 26 e 27)**:** a necessidade da exclusão em `atomicNoRet` (M2); `St.blame` sem
+**Continuam abertos, declarados** (situação em `c5f168b`; `St.blame`, o contador da chave e o compensador foram tratados depois, seções 26 e 27)**:** a necessidade da exclusão em `atomicNoRet` (M2); `St.blame` sem
 cobertura diferencial; o contador da chave no fio como canal fora do teorema (proposta: HMAC); o
 compensador com a mesma chave (cabeçalho e marcador do RC6). Nenhum deles muda garantia: são
 hipóteses ou limites do enunciado escritos na seção 4.
 
 ## 26. Endurecimento das chaves (30/11)
 
-**Decisão do Antonio (30/11/2026):** aceita a conclusão da E2c e da E2d (commit `8092990`); a
+**Decisão do Antonio (30/11/2026):** aceita a conclusão da E2c e da E2d (commit `c5f168b`); a
 hipótese estrita permanece. Autorizada uma etapa de endurecimento das chaves: (1) trocar o
 contador `{run}:k{n}` no fio por uma identidade opaca derivada por HMAC; (2) separar a identidade
 de idempotência da operação da identidade da sua compensação, com rastreabilidade. Condições:
@@ -1298,7 +1298,7 @@ papel = "op" | "comp"
   desconhecida (`K0002`), segredo malformado ou cabeçalho que não combina com o tipo (`K0003`): a
   retomada para antes de qualquer envio. Um `athc` anterior ao endurecimento não reconhece o
   cabeçalho `run-keyids1` e recusa o WAL (`W0004`) sem enviar nada: **executado** com o binário
-  de `8092990` contra um WAL novo com operação pendente, em `recover` e em `resume`
+  de `c5f168b` contra um WAL novo com operação pendente, em `recover` e em `resume`
   (`scripts/ciclo2-wal-antigo.sh`, saída em `docs/evidence/ciclo2-wal-antigo.txt`).
 - **Papel da compensação.** O runtime chama o compensador por `Host::compensate` (ARX) e
   `keyid.compensate` (Python), com os argumentos da operação. O host deriva a identidade. No
@@ -1360,7 +1360,7 @@ resultados estão na seção 27.
 
 - **Papel.** Nos mundos de teste da E2c, `krefund` e `release` só são aceitos por `compensate`, e
   as outras ferramentas só por `call`, no ARX e no Python. O `gerados.json` saiu idêntico ao de
-  `8092990`: conferir o papel não mudou nenhum traço.
+  `c5f168b`: conferir o papel não mudou nenhum traço.
 - **`St.blame`.** 736 das 4365 execuções terminam no R0640 do ARX (o monitor de tipo sobre a
   resposta crua do host), com o mesmo traço do ramo `.blame` do modelo, inclusive a compensação da
   operação que fica registrada. **Só Lean × ARX:** o runtime Python não tem monitor de tipo na
@@ -1412,7 +1412,7 @@ A regra "o executor compromete a identidade na reserva" não é um conserto loca
 calcula* a identidade esperada do recibo, e com isso a garantia da RC4 de que um recibo só serve à
 operação daquela execução. Duas rodadas acharam, cada uma, um jeito de ancorar o recibo de outra
 execução. Pela condição da decisão ("se houver mudança nas garantias, interromper"), **desfiz a
-regra**: `lifecycle.rs` é o de `8092990`, sem diferença, e a derivação nova é recusada com
+regra**: `lifecycle.rs` é o de `c5f168b`, sem diferença, e a derivação nova é recusada com
 autoridade temporal (`K0008`). O endurecimento vale hoje para as execuções sem âncora: protocolo de
 linha, `bind` HTTP, marcador da RC6, com WAL, retomada, recuperação e supervisor.
 
@@ -1449,7 +1449,7 @@ A terceira rodada, sobre a árvore depois de desfeita a regra, está no fim dest
 Sobre a árvore depois de desfeita a regra da âncora e com os bloqueios `K0008` e `K0009`.
 **Não há achado ALTA.**
 
-- **A âncora não mudou:** `git diff 8092990 -- crates/arx/src/lifecycle.rs` é vazio; em
+- **A âncora não mudou:** `git diff c5f168b -- crates/arx/src/lifecycle.rs` é vazio; em
   `ath-world`, só o `compensates` do provedor; o registro unificado e o recibo não foram tocados.
 - **`K0008` é hermético:** `temporal` vem do módulo; a derivação só chega aos hosts por
   `Arx::set_key_ids`. Com WALs forjados (`run-keyids1` para o programa da RC4) e portas que

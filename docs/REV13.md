@@ -1,6 +1,6 @@
 # Rev13 — Efeitos com prova e fechamento operacional das garantias
 
-Branch `rev13`, a partir de `rev12` (c424c65). Gasto Groq: **US$ 0,00**. Nenhuma chamada paga, nenhum
+Branch `rev13`, a partir de `rev12` (d8b46f4). Gasto Groq: **US$ 0,00**. Nenhuma chamada paga, nenhum
 workflow pago, nenhum agendamento reativado, nenhum merge. O `banking.ath` oficial, os resultados e
 journals do AgentDojo, a matriz adversarial (`MATRIX.md`) e a matriz dos contratos da Rev12
 (`CONTRACTS.md`) continuam como estavam.

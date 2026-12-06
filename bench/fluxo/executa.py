@@ -2,7 +2,7 @@
 """R1–R4 e R6 nos dois runtimes (28/11/2026): cada programa desta pasta que o compilador aceita roda
 no ARX (`--host tcp`) e no Python, com o host de bench/ferramentas/executa.py.
 
-    ATHC=/tmp/athc-f281a63 python3 bench/fluxo/executa.py --out bench/fluxo/resultado_antes.json
+    ATHC=/tmp/athc-c804c21 python3 bench/fluxo/executa.py --out bench/fluxo/resultado_antes.json
     python3 bench/fluxo/executa.py --out bench/fluxo/resultado_depois.json
 """
 import sys

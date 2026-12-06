@@ -1,7 +1,7 @@
 //! **Ciclo 1 — B1 e B2 na análise de obrigações (27/11/2026).**
 //!
 //! Achados da revisão independente do lote pós-M11, anteriores a ele (o compilador congelado
-//! `223fb53` também os tinha). Em ambos o compilador afirmava "obrigação descarregada" sem que ela
+//! `0e33b10` também os tinha). Em ambos o compilador afirmava "obrigação descarregada" sem que ela
 //! estivesse demonstrada, e o monitor do efeito abortava com R0631 ("defeito da análise"):
 //!
 //! * **B1:** dois `for` sobre a mesma lista endossada produziam o mesmo caminho `[ops, *]`. A análise

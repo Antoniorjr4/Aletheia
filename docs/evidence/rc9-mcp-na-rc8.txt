@@ -1,5 +1,5 @@
 # v1.0-RC9: ferramentas de um servidor MCP — como teste que falha
-# commit base: c1a88e2 (release/v1.0-rc8)
+# commit base: f3233ba (release/v1.0-rc8)
 # O servidor é `ath-world mcp`, que anuncia as ferramentas de issues com as definições exatas do
 # servidor MCP oficial do GitHub (crates/ath-world/fixtures/github-mcp, commit 67d4dc4).
 $ cargo test -p athc --test rc9

@@ -1,6 +1,6 @@
 //! **Ciclo de consolidação 1 — D1 e D9, reproduzidos e depois corrigidos.**
 //!
-//! Os testes entraram primeiro como `#[should_panic(expected = "Dn")]` (commit ceeda2a): passavam
+//! Os testes entraram primeiro como `#[should_panic(expected = "Dn")]` (commit b3baea0): passavam
 //! enquanto o defeito existia. Com a correção, foram promovidos a testes positivos.
 //!
 //! D1 (verificador) e D9 (runtime ARX) estão em bench/agentdojo/PROVA-ENGENHARIA.md, seção 2.

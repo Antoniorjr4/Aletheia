@@ -1,6 +1,6 @@
 # Diagnóstico posterior às correções (não é o M11)
 
-Tudo nesta pasta foi produzido com a versão posterior à congelada, `24b9178` em diante: renomeação
+Tudo nesta pasta foi produzido com a versão posterior à congelada, `105b9e7` em diante: renomeação
 de campo em padrão, E0422 e palavra reservada ([docs/POS-M11.md](../../../../docs/POS-M11.md)).
 Os programas são os mesmos arquivos das 16 autorias Aletheia do M11, sem edição. Foi usado o
 avaliador congelado do M10, sem `--real`, com as mesmas 30 sementes, sem credenciais e com a rede

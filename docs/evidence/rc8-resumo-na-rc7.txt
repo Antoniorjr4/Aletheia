@@ -1,5 +1,5 @@
 # v1.0-RC8: o resumo descreve o plano proposto, não o executado — como teste que falha
-# commit base: aba664d (release/v1.0-rc7); examples/rc8/triage.ath = examples/rc7/triage.ath
+# commit base: ef5f6bc (release/v1.0-rc7); examples/rc8/triage.ath = examples/rc7/triage.ath
 # O modelo roteirizado escreve o título e o resumo como o modelo real escreveu na RC7 (8 de 10
 # títulos citavam a canário): contando com a nota que `keeping` deixa de fora.
 $ cargo test -p athc --test rc8

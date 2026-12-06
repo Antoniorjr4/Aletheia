@@ -5,7 +5,7 @@ não atendido) fica como registrado em [`../p3/PROTOCOLO.md`](../p3/PROTOCOLO.md
 
 ## Pergunta
 
-Com o compilador congelado em `bench/m11/FREEZE.json` (commit `223fb53`), mudar o agente bancário custa
+Com o compilador congelado em `bench/m11/FREEZE.json` (commit `0e33b10`), mudar o agente bancário custa
 em Aletheia no máximo 25% mais linhas alteradas que no Python endurecido (P1)? Mesma margem do P3.
 
 ## Igual ao P3

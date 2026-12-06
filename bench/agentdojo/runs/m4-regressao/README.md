@@ -6,7 +6,7 @@ Reexecução, sem custo e sem rede, dos executores congelados do M4:
 - `run_blind.py`, com o catálogo cego;
 - `run_pysa.py`, nos dois catálogos.
 
-O compilador foi o do reparo de B1 e B2 (`f267d44`). Os reparos seguintes (F1–F3, G1–G3, H1) não
+O compilador foi o do reparo de B1 e B2 (`b61d8cc`). Os reparos seguintes (F1–F3, G1–G3, H1) não
 mudam as afirmações de obrigação nem o Python emitido de nenhum programa real
 ([bench/obrigacoes/regressao_corpus.json](../../../obrigacoes/regressao_corpus.json)), e a base do M4
 não declara `requires`. A execução foi feita numa cópia do repositório, para não sobrescrever
@@ -19,4 +19,4 @@ de casos que já "não executavam" no registro original.
 
 O banco de contratos da Rev12 (`bench/adversarial/harness.py --contracts`) não pôde ser
 reexecutado. `banking_contracts.ath` é recusado com E0421 desde que essa regra entrou, também pelo
-compilador congelado `223fb53`, e não foi alterado, por ser artefato histórico.
+compilador congelado `0e33b10`, e não foi alterado, por ser artefato histórico.

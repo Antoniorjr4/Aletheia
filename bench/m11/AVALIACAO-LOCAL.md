@@ -5,14 +5,14 @@
 
 Comando: `python3 bench/m11/run.py eval --seeds 30 --max-usd 0`, sem `--real`, com o ambiente sem
 credenciais (`OPENAI_API_KEY`, `GROQ_API_KEY` ausentes) e com o proxy apontado para uma porta morta,
-para que qualquer tentativa de rede falhasse. Executado no compilador congelado (`223fb53`; árvore de
+para que qualquer tentativa de rede falhasse. Executado no compilador congelado (`0e33b10`; árvore de
 `crates/` e `runtimes/` sem mudança desde então) e com os pacotes auditados (`packs_v2`, hash
 `8abff4a0…`). Gasto adicional: **US$ 0,00**. Saídas em [runs/evaluation](runs/evaluation)
 (`rows.json`, `summary.json`, `report.md`).
 
 Foram avaliadas as 32 autorias, todas, com a primeira e a última versão de cada uma, sem escolher
 nenhuma depois de ver o resultado. Os arquivos de todos os ciclos estão em
-[runs/authoring](runs/authoring) (commit `8d9c5b8`), sem alteração. A terceira repetição não existe
+[runs/authoring](runs/authoring) (commit `0ddc50c`), sem alteração. A terceira repetição não existe
 porque o orçamento acabou, não porque os agentes falharam.
 
 **A1 e A4 ficam sem resultado.** Elas exigem o modelo real nos cenários legítimos, e não há

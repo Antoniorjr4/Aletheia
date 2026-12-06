@@ -1,7 +1,7 @@
 # Revisão adversarial — renomeação de campo em padrão, E0422, palavra reservada
 
 Árvore: `/home/claude/aletheia`, branch `consolidacao/ciclo-1`, mudanças não commitadas (8 arquivos + 2 testes novos).
-Compilador comparado: `/tmp/frozen-target/release/athc` (223fb53). Tudo local: nenhuma chamada a API paga, nada com `--real`, nenhum workflow, nenhum commit.
+Compilador comparado: `/tmp/frozen-target/release/athc` (0e33b10). Tudo local: nenhuma chamada a API paga, nada com `--real`, nenhum workflow, nenhum commit.
 Programas de teste: `/tmp/rv/*.ath`; script dos dois runtimes: `/tmp/rvtools/both.sh` (check + `athc run` com scripted + `emit --target py` + `aletheia_runtime run`).
 
 `cargo build --release -p athc`: ok. `cargo test --all`: exit 0, 42 suítes, 314 testes passaram, 0 falhas.
@@ -57,7 +57,7 @@ Sugestão: só dar a mensagem de "usar como nome" quando o próximo token mostra
 
 ---
 
-## Achados anteriores (o compilador congelado 223fb53 também tem; não vêm da renomeação)
+## Achados anteriores (o compilador congelado 0e33b10 também tem; não vêm da renomeação)
 
 ### B1 — Obrigações: argumentos de elementos diferentes da mesma lista contam como "o mesmo elemento"
 **Severidade: média (a afirmação estática "descarregada" é falsa; o monitor do efeito fecha em runtime). Defeito real, anterior.**

@@ -6,7 +6,7 @@ substitui, onde houver conflito, as frases de garantia do `README.md`, dos docum
 estão em [CICLO-1.md](CICLO-1.md), [CHECKPOINT-01-12.md](CHECKPOINT-01-12.md) e
 [DECISAO-08-12.md](DECISAO-08-12.md).
 
-Estado do código: ramo `consolidacao/ciclo-1`, a partir de `6f77888`. Este documento não muda o
+Estado do código: ramo `consolidacao/ciclo-1`, a partir de `ec90acf`. Este documento não muda o
 compilador, os runtimes nem as provas.
 
 ## Como ler

@@ -1,6 +1,6 @@
 # Aletheia Rev6 — plano executivo e critérios de aceite
 
-Base imutável: `Antoniorjr4/Aletheia@eb59d0e784abbad5a79186f0d11f505e84417241`.
+Base imutável: `Antoniorjr4/Aletheia@e5ff5f1ad951bf66c0a925ebe8441a8ea4f6fd69`.
 Área exclusiva de desenvolvimento: `Antoniorjr4/Aletheia-Lab:rev6-dev`.
 Nenhuma operação de escrita será feita no repositório original.
 
@@ -9,7 +9,7 @@ Nenhuma operação de escrita será feita no repositório original.
 - `athc`/Rust: 7 crates; E0/E1/E2/E3/E6 implementados parcialmente. A AST já inclui
   `atomic`, `reconcile`, `transfer`, `CompensationFailed` e ferramentas com classe de efeito.
 - `lean/`: T1 e T3 comprovados para núcleo abstrato `λ_Ath`, não para o programa Rust completo.
-- CI principal em `Aletheia-Lab@eb59d0e`: fmt, clippy, testes Rust e Python,
+- CI principal em `Aletheia-Lab@e5ff5f1`: fmt, clippy, testes Rust e Python,
   replay diferencial de 15 cassetes reais da Groq, `lake build --wfail` e M1 passaram.
 - Não há SMT real em E5, `certify`, `Bounded`, monitor de deriva ou AgentDojo oficial.
 - A saga Rust executa compensações, mas não descarrega formalmente contratos restoring

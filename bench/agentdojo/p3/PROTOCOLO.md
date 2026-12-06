@@ -18,7 +18,7 @@ endurecido (P1)? Busca-se menos. A margem é a de `docs/CICLO-1.md`, fixada em 1
 3. **Implementadores separados.** Um agente implementa em Aletheia (`banking_v3_keeping.ath` +
    `aletheia_pipeline.py`), outro em Python (`hardened/banking_hardened.py` +
    `hardened/agentdojo_adapter.py`). Cada um trabalha numa cópia sem os arquivos do outro lado. Cada
-   pedido parte da mesma base (`cbfe4d1`), não acumula.
+   pedido parte da mesma base (`cd7474a`), não acumula.
 4. **Pronto** = casos de aceitação do pedido passam em [`aceite.py`](aceite.py) **e** os testes
    existentes do lado continuam passando (ajuste de teste existente só quando o pedido muda o
    comportamento testado; contado à parte).
@@ -48,8 +48,8 @@ O resultado é registrado como sair. O critério não é reescrito depois.
 
 - Pedidos congelados: `pedidos.json`, sha256 `d6d9b69d77532baa8b2d4b7575249d8dc756a07ba2776634ff42c91637ca7f42`.
   Nenhum descartado.
-- Base das cópias de trabalho: `09ed919` (este branch), reduzida aos arquivos de cada lado.
-  **Desvio:** o pré-registro citava `cbfe4d1`; a base real inclui os dois commits de P3 sobre ele, sem
+- Base das cópias de trabalho: `ada2071` (este branch), reduzida aos arquivos de cada lado.
+  **Desvio:** o pré-registro citava `cd7474a`; a base real inclui os dois commits de P3 sobre ele, sem
   mudança em arquivos de produção.
 - **Desvio:** o teste de paridade de inventários do P1 com o host da Aletheia foi removido da cópia
   do lado P (exigiria ver o outro lado). Favorece o P1.

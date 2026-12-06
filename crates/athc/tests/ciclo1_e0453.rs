@@ -59,7 +59,7 @@ const MISTURAS: [&str; 26] = [
     "m14_if_campo_de_dois",
     "m15_else_elemento_e_outro",
     "m16_else_aninhado_elemento_e_lista",
-    // fugas da 1ª versão achadas pela revisão independente de 28/11: aceitas em 4185d7f
+    // fugas da 1ª versão achadas pela revisão independente de 28/11: aceitas em da0e899
     "m17_if_ramo_ja_misturado",
     "m18_if_ramo_escalar_misturado",
     "m19_if_sem_outro_ramo_igual",

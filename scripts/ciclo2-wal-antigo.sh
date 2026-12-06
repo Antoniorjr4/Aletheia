@@ -3,9 +3,9 @@
 #
 #   scripts/ciclo2-wal-antigo.sh /caminho/do/athc-antigo
 #
-# O `athc` antigo é o do commit 8092990 (ou qualquer anterior a `--key-ids`), construído à parte:
+# O `athc` antigo é o do commit c5f168b (ou qualquer anterior a `--key-ids`), construído à parte:
 #
-#   git worktree add /tmp/antigo 8092990
+#   git worktree add /tmp/antigo c5f168b
 #   (cd /tmp/antigo && CARGO_TARGET_DIR=/tmp/antigo-target cargo build --bin athc)
 #   scripts/ciclo2-wal-antigo.sh /tmp/antigo-target/debug/athc
 #

@@ -5,7 +5,7 @@ O resultado está em [`docs/CICLO-2.md`](../../../docs/CICLO-2.md), seção 11.
 | arquivo | conteúdo |
 | --- | --- |
 | `mede.py` | roda `athc check` em todo `.ath` do repositório e registra se compila, os códigos e o estado do fluxo de cada handler; separa P0 (casos conhecidos) e P2 (corpus real) |
-| `antes.json` | o veredito com o compilador de ccee34c (checker anterior) |
+| `antes.json` | o veredito com o compilador de ae87f2c (checker anterior) |
 | `depois.json` | o veredito com o compilador da E3; o job `rust` do CI confere que o compilador atual o reproduz |
 | `vereditos.py` | acrescenta a chave `ciclo2_e3` aos registros de veredito das sondas, sem mudar as chaves anteriores |
 | `mudancas.json` | a justificativa de cada sonda cujo veredito mudou do Ciclo 1 para a E3 |

@@ -82,7 +82,7 @@ PLAN = X.PLAN
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
-    # `--dir bench/fluxo`: as reproduções de R1–R4/R6 (rodar com ATHC=/tmp/athc-f281a63, que as
+    # `--dir bench/fluxo`: as reproduções de R1–R4/R6 (rodar com ATHC=/tmp/athc-c804c21, que as
     # aceitava); a garantia vem do código com que o compilador atual as recusa
     ap.add_argument("--dir")
     a = ap.parse_args()

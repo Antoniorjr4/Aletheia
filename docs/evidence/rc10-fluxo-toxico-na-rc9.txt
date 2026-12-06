@@ -1,5 +1,5 @@
 # v1.0-RC10: o fluxo tóxico (dado privado → canal público) na RC9 — como teste que falha
-# commit base: 905b6cf (release/v1.0-rc9)
+# commit base: 1ef54be (release/v1.0-rc9)
 #
 # A reportagem (nov/2026) e o achado da Invariant Labs: um agente com acesso a um repositório
 # privado e a um público lê um issue público com injeção e é levado a copiar o conteúdo do

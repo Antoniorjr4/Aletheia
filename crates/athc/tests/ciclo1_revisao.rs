@@ -179,7 +179,7 @@ agent A() budget [tok <= 1000, usd <= 1.0, wall <= 100.0] {{
 }
 
 /// **Reproduções dirigidas de 26/11 (pedidas pelo dono do projeto, encontradas por leitura).**
-/// As três compilavam no commit `cbc3e52`; agora são recusadas, e os controles seguros passam.
+/// As três compilavam no commit `ab13988`; agora são recusadas, e os controles seguros passam.
 #[test]
 fn reproducoes_dirigidas_return_condicional_e_parametro_untrusted() {
     let src = |body: &str| {
