@@ -317,11 +317,20 @@ class Estado(unittest.TestCase):
             self.assertIn(msg, str(c.exception), nome)
         with self.assertRaises(mod.OutraExecucao):
             mod.estado(wal, chain([inicio()] + corpo), None)
-        # sem a identidade (anterior à A3): não é erro, mas a ligação não é conferida
-        self.assertEqual(mod.estado(wal, chain([START] + corpo), fita("n0"))[1]["ligacao"], "nao_conferida")
-        # journal vazio: o passo morreu antes de gravar o `start`; interrompido, não conferido
+        # sem a identidade, com a fita anterior à A3 (sem nonce): não é erro, mas não é conferida
+        antiga = chain([{"kind": "origin", "detail": {"run": "r"}}, {"kind": "value", "detail": {"key": "k1", "value": {"t": "pi_sim_000001"}}}])
+        self.assertEqual(mod.estado(wal, chain([START] + corpo), antiga)[1]["ligacao"], "nao_conferida")
+        # (7ª revisão, BAIXA-1) sem a identidade, e a marca do passo na fita com nonce: o mesmo
+        # `athc` grava os dois; não é o journal deste passo
+        with self.assertRaises(mod.OutraExecucao) as c:
+            mod.estado(wal, chain([START] + corpo), fita("n0"))
+        self.assertIn("não traz a identidade do passo", str(c.exception))
+        # (7ª revisão, MÉDIA) journal vazio de um passo em que a fita não registra nada depois da
+        # marca: o processo morreu entre a marca e o `start`; interrompido, e a ligação vale
         saida, doc = mod.estado(wal, [], fita("n0", "n1"))
-        self.assertEqual((saida, doc["programa"], doc["ligacao"], doc["aplicadas"]), (3, "interrompido", "nao_conferida", ["k1"]))
+        self.assertEqual((saida, doc["programa"], doc["ligacao"], doc["aplicadas"]), (3, "interrompido", "conferida", ["k1"]))
+        # o passo executou algo (a fita registra depois da marca): o journal vazio não é o dele
+        self.assertEqual(mod.estado(wal, [], fita("n0"))[1]["ligacao"], "nao_conferida")
 
     def test_consistencia_com_o_wal(self):
         # conferências que não dependem da ligação (decisão de 06/12): a ordem de gravação do
