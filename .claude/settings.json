@@ -1,0 +1,13 @@
+{
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "env": {
+    "GIT_AUTHOR_NAME": "Antonio Rufino",
+    "GIT_AUTHOR_EMAIL": "antoniorjr4@gmail.com",
+    "GIT_COMMITTER_NAME": "Antonio Rufino",
+    "GIT_COMMITTER_EMAIL": "antoniorjr4@gmail.com"
+  }
+}
