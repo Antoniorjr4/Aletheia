@@ -656,12 +656,11 @@ fn a_conciliacao_nao_tem_como_estornar() {
     assert!(t.contains("efeito irrevogável decidido por dado não confiável"), "{t}");
 }
 
-/// **Achado da A3, não corrigido (exige decisão: é o runtime).** O verificador aceita chamar
-/// diretamente uma política de três ou mais parâmetros; o ARX liga só os dois primeiros (o
-/// segundo é o da forma `keeping` com estado) e aborta com `R0100` ao ler o terceiro. O runtime
-/// Python tem o mesmo limite (`call_policy`). Falha fechada: nada é decidido com a variável
-/// ausente. A conciliação contorna passando a tupla num registro (`Link`). Este teste trava o
-/// comportamento de hoje, para que a correção, quando vier, apareça.
+/// **Achado da A3, corrigido na E7.1.** O verificador aceita chamar diretamente uma política de três
+/// ou mais parâmetros, e F a traduz para `prim "policy:Linked"` sobre os cinco argumentos. Até a
+/// E7.1, o ARX ligava só os dois primeiros (o segundo era o da forma `keeping` com estado) e abortava
+/// com `R0100` ao ler o terceiro; o Python tinha o mesmo limite (`call_policy`). Agora a variante de
+/// cinco parâmetros tem de dar a mesma classificação que a forma com o registro (`Link`), sem abortar.
 #[cfg(unix)]
 #[test]
 fn achado_politica_de_varios_parametros_chamada_diretamente() {
@@ -689,8 +688,20 @@ fn achado_politica_de_varios_parametros_chamada_diretamente() {
     assert!(o.status.success(), "{}", text(&o));
     let pi = id_of(&f.relacao.1, "pi");
     let k = conciliate_with(&prog, &f.p, "cinco", "settle", &[&pi], &f.relacao.2, None);
-    assert_eq!(k.result().as_deref(), Some("abortada R0100"), "{}", k.out);
-    assert!(jsonl(&k.journal).last().unwrap()["detail"]["msg"].as_str().unwrap().contains("`amount` não vinculada"));
+    let want = f.concs[0].result();
+    assert!(want.as_deref().is_some_and(|r| !r.starts_with("abortada")), "a forma com o registro: {want:?}");
+    assert_eq!(k.result(), want, "{}", k.out);
+    // o vínculo foi de fato conferido com os cinco: a mesma chamada com o quinto argumento
+    // substituído pelo quarto (o identificador pela moeda) não vincula, e a classificação é outra
+    let swapped = five.replace(
+        "Linked(customer, order, amount, currency, payment)",
+        "Linked(customer, order, amount, currency, currency)",
+    );
+    assert_ne!(swapped, five);
+    let prog2 = f.p.dir.join("cinco-trocado.ath");
+    std::fs::write(&prog2, &swapped).unwrap();
+    let k2 = conciliate_with(&prog2, &f.p, "cinco-trocado", "settle", &[&pi], &f.relacao.2, None);
+    assert!(k2.result().is_some_and(|r| r != want.clone().unwrap() && !r.starts_with("abortada")), "{}", k2.out);
 }
 
 // ------------------------------------------------------------------ a matriz
