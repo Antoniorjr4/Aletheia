@@ -71,7 +71,31 @@ def refunded(result=RE):
 
 
 def execucao(wal, journal):
+    """Registros SEM a identidade do passo (formato anterior à A3): a ligação não é conferida."""
     return chain([HEAD] + wal), [chain([START] + journal)]
+
+
+def passo(run="r", n=0, nonce="n0"):
+    return {"kind": "start", "detail": dict(START["detail"], step={"run": run, "n": n, "nonce": nonce})}
+
+
+def fita_de(journals, nonces=("n0",), run="r", program="p"):
+    """A fita de uma execução ligada: a origem e cada retomada com o seu `nonce`, e o valor de
+    cada operação com chave respondida nos journals."""
+    out = [ev("origin", run=run, program=program, nonce=nonces[0])]
+    for i, j in enumerate(journals):
+        if i:
+            out.append(ev("resume", generation=i, nonce=nonces[i]))
+        for e in j:
+            d = e["detail"]
+            if e["kind"] == "tool" and d.get("key") and d.get("commit") and isinstance(d.get("result"), str):
+                out.append(ev("value", key=d["key"], value={"t": d["result"]}))
+    return chain(out)
+
+
+def ligada(wal, journal):
+    """Registros com a identidade do passo (A3, 06/12): WAL, journal e fita da mesma execução."""
+    return chain([HEAD] + wal), [chain([passo()] + journal)], fita_de([[passo()] + journal])
 
 
 class Conc:
@@ -80,7 +104,7 @@ class Conc:
 
     def __init__(self, event="settle", args=(PI,), result="concluída: cobrado; pedido atendível", reads=None,
                  rows=(ROW,), agent="Conciliador", end=True, keyed=False, program=None, regs=None, tape=True,
-                 tape_run="c", lat_shift=0, sem_chamadas=False):
+                 tape_run="c", nonce="c0", tape_nonce="c0", legado=False):
         self.__dict__.update(locals())
         del self.__dict__["self"]
 
@@ -88,15 +112,16 @@ class Conc:
         program = self.program or missao.CONCILIADOR
         head = {"kind": "run", "detail": {"agent": self.agent, "event": self.event, "args": list(self.args), "run": "c", "program": program}}
         start = {"kind": "start", "detail": {"agent": self.agent, "event": self.event, "args": list(self.args)}}
+        if not self.legado:
+            start["detail"]["step"] = {"run": "c", "n": 0, "nonce": self.nonce}
         lidas = self.reads if self.reads is not None else {
             "charge_customer": "cus_ACME", "charge_order": "pedido-1001", "charge_amount": 12000, "charge_currency": "brl",
         }
         j, rets = [start], []
         for n, (t, v) in enumerate(lidas.items()):
             lat = 0.0012 + n * 0.0001
-            if not self.sem_chamadas:
-                j.append(ev("tool", key=None, tool=t, args=[{"cap": ["Pay.Read"]}, self.args[0]], commit=False, result=v, latency=lat))
-            rets.append(ev("ret", key=None, tool=t, dt_us=round(lat * 1e6) + self.lat_shift, r={"ok": {"t": v}}))
+            j.append(ev("tool", key=None, tool=t, args=[{"cap": ["Pay.Read"]}, self.args[0]], commit=False, result=v, latency=lat))
+            rets.append(ev("ret", key=None, tool=t, dt_us=round(lat * 1e6), r={"ok": {"t": v}}))
             if t == "charge_amount" and self.rows is not None:
                 regs = atuais if self.regs is None else list(self.regs)
                 j.append(ev("snapshot", inventories={"payments": list(self.rows), "registros": regs}))
@@ -108,7 +133,7 @@ class Conc:
             rets.append(ev("ret", key="k1", tool="refund", dt_us=2000, r={"ok": {"t": "re_x"}}))
         if self.end:
             j.append(ev("end", aborted_by_handler=False, result=self.result) if self.result is not None else ev("abort", code="R0601"))
-        fita = chain([ev("origin", run=self.tape_run, program=program)] + rets) if self.tape else None
+        fita = chain([ev("origin", run=self.tape_run, program=program, nonce=self.tape_nonce)] + rets) if self.tape else None
         return chain(wal), chain(j), fita
 
 
@@ -134,7 +159,7 @@ class Relacao(unittest.TestCase):
         w, js = execucao(wal2, [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER])
         self.assertEqual(relacao.registros(w, js)["cobranca"]["id"], PI)
         # o valor que `recover --retry-escalated` gravou na fita
-        fita = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": PI})])
+        fita = chain([ev("origin", run="r", program="p", nonce="n0"), ev("value", key="k1", value={"t": PI})])
         w, js = execucao(wal + [ev("close", key="k1", status="done", evidence="reply")], [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER])
         self.assertEqual(relacao.registros(w, js, fita)["cobranca"]["id"], PI)
 
@@ -178,40 +203,40 @@ class Relacao(unittest.TestCase):
             relacao.registros(w, [quebrada])
 
     def test_cada_journal_e_ligado_ao_seu_passo(self):
-        # um journal que não é o último (o do `run`, antes de uma retomada) só é conferido aqui:
-        # `estado.py` liga o último. O de outra execução tem outras durações
-        def nota(dt):
-            return ev("tool", key=None, tool="customer_note", args=[], latency=dt / 1e6, result="ficha")
-
-        def ret(dt):
-            return ev("ret", key=None, tool="customer_note", dt_us=dt, r={"ok": {"t": "ficha"}})
-
+        # (06/12) cada journal traz a identidade do passo: `run`, `n` e o `nonce` da marca do
+        # passo na fita. O de outra execução (outro `nonce`) é recusado em qualquer posição
         w = chain([HEAD])
-        fita = chain([ev("origin", run="r", program="p"), ret(1452), ret(1730), ev("resume"), ret(1600)])
-        run0 = chain([START, nota(1452), nota(1730)])
-        resume1 = chain([START, nota(1600), END])
-        self.assertEqual(relacao.registros(w, [run0, resume1], fita), {"cobranca": None, "estorno": None})
-        outro = chain([START, nota(1453), nota(1730)])
-        with self.assertRaises(OutraExecucao) as c:
-            relacao.registros(w, [outro, resume1], fita)
-        self.assertIn("journal 0", str(c.exception))
-        # (quinta rodada) o journal do primeiro passo que reexecuta a fita: só uma retomada
-        # reexecuta. O segmento do `run` só tem a recusa, que não exige entrada no journal
-        recusa = ev("ret", key=None, tool="customer_note", n=1, dt_us=1452, r={"err": ["R0640", "x"]})
-        fita2 = chain([ev("origin", run="r", program="p"), recusa, ev("resume", generation=1), ret(1600)])
-        reexec = chain([START, ev("replayed", key=None, n=1, tool="customer_note"), ev("abort", code="R0640")])
-        with self.assertRaises(OutraExecucao) as c:
-            relacao.registros(w, [reexec, resume1], fita2)
-        self.assertIn("journal 0", str(c.exception))
-        # só o journal do `run`, sem o da retomada: casaria com o primeiro passo, mas não é tudo
-        with self.assertRaises(OutraExecucao) as c:
-            relacao.registros(w, [run0], fita)
-        self.assertIn("dê todos", str(c.exception))
+        fita = chain([ev("origin", run="r", program="p", nonce="n0"), ev("resume", generation=1, nonce="n1")])
+        run0 = chain([passo(n=0, nonce="n0")])
+        resume1 = chain([passo(n=1, nonce="n1"), END])
+        self.assertEqual(relacao.registros(w, [run0, resume1], fita), {"cobranca": None, "estorno": None, "ligacao": "conferida"})
+        for nome, js, msg in (
+            ("outro nonce no passo 0", [chain([passo(n=0, nonce="x0")]), resume1], "journal 0"),
+            ("outro nonce no passo 1", [run0, chain([passo(n=1, nonce="x1"), END])], "journal 1"),
+            ("outro run", [chain([passo(run="s", n=0, nonce="n0")]), resume1], "journal 0"),
+            ("fora de ordem", [resume1, run0], "journal 0"),
+            ("faltando um", [run0], "dê todos"),
+        ):
+            with self.assertRaises(OutraExecucao, msg=nome) as c:
+                relacao.registros(w, js, fita)
+            self.assertIn(msg, str(c.exception), nome)
+        # um journal sem a identidade (anterior à A3) ou vazio: não é erro, mas a relação não
+        # fica conferida
+        self.assertEqual(relacao.registros(w, [chain([START]), resume1], fita)["ligacao"], "nao_conferida")
+        self.assertEqual(relacao.registros(w, [[], resume1], fita)["ligacao"], "nao_conferida")
+        # sem fita, um journal com a identidade não tem com o que ser conferido
+        with self.assertRaises(OutraExecucao):
+            relacao.registros(w, [run0])
 
 
 class Missao(unittest.TestCase):
-    def run_(self, wal, journal, concs=(), fita=None):
-        w, js = execucao(wal, journal)
+    def run_(self, wal, journal, concs=(), fita=None, legado=False):
+        # por padrão, registros ligados (com a identidade do passo e a fita); `legado`: sem ela
+        if legado:
+            w, js = execucao(wal, journal)
+        else:
+            w, js, f = ligada(wal, journal)
+            fita = f if fita is None else fita
         atuais = relacao.cabecas(w, js, fita)
         return missao.missao(w, js, [c.make(atuais) for c in concs], fita)
 
@@ -240,7 +265,7 @@ class Missao(unittest.TestCase):
         wal = [ev("intent", key="k1", tool="charge", args=CHARGE_ARGS), ev("escalate", key="k1", reason="transferred"),
                ev("close", key="k1", status="done", evidence="recovery:resend")]
         j = [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER]
-        fita = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": PI})])
+        fita = chain([ev("origin", run="r", program="p", nonce="n0"), ev("value", key="k1", value={"t": PI})])
         saida, doc = self.run_(wal, j, [conc()], fita)
         self.assertEqual((saida, doc["obrigacoes"]["saida"], doc["missao"]["situacao"]), (0, 3, "cobrado_e_atendivel"))
         # concluída (obrigações: 0) e missão não concluída
@@ -301,17 +326,32 @@ class Missao(unittest.TestCase):
             self.run_(wal, j + [END], [conc(regs=[])])
 
     def test_a_conciliacao_e_a_execucao_do_programa(self):
-        # MÉDIA-2 da segunda rodada: o journal (que traz o veredito) ligado à fita e ao WAL dela
+        # o journal (que traz o veredito) ligado à fita e ao WAL dela pela identidade do passo
         wal, j = charged()
         for nome, c in {
             "sem fita": conc(tape=False),
             "fita de outra execução": conc(tape_run="outra"),
-            "journal que não casa com a fita": conc(lat_shift=50),
-            # MÉDIA-A da terceira rodada: o journal sem nenhuma chamada, com a fita de uma genuína
-            "journal sem chamadas com a fita de outra": conc(sem_chamadas=True),
+            # (06/12) o journal de outra conciliação: outro `nonce`
+            "journal de outra conciliação": conc(nonce="c1"),
         }.items():
             with self.assertRaises(OutraExecucao, msg=nome):
                 self.run_(wal, j + [END], [c])
+        # o journal da conciliação sem a identidade do passo (anterior à A3): informa, não conclui
+        saida, doc = self.run_(wal, j + [END], [conc(legado=True)])
+        self.assertEqual((saida, doc["missao"]["situacao"], doc["missao"]["concluida"]), (3, "cobrado_e_atendivel", False))
+        self.assertIn("não conferida", doc["missao"]["fonte"])
+
+    def test_sem_ligacao_a_missao_nao_conclui(self):
+        # (decisão de 06/12) os journals da execução sem a identidade do passo: nada prova que
+        # são os desta execução; a missão é informada, não dada como concluída
+        wal, j = charged()
+        saida, doc = self.run_(wal, j + [END], [conc()], legado=True)
+        self.assertEqual((saida, doc["missao"]["situacao"], doc["missao"]["concluida"], doc["ligacao"]),
+                         (3, "cobrado_e_atendivel", False, "nao_conferida"))
+        saida, doc = self.run_(wal, j + [END], [conc()])
+        self.assertEqual((saida, doc["missao"]["concluida"], doc["ligacao"]), (0, True, "conferida"))
+        # e sem cobrança pelo WAL, idem
+        self.assertEqual(self.situacao([], [END], legado=True), (3, "sem_cobranca"))
 
     def test_vale_a_ultima_conciliacao(self):
         wal, j = charged()
@@ -394,7 +434,7 @@ class Missao(unittest.TestCase):
         with self.assertRaises(OutraExecucao):
             self.run_(wal, j + [END], [], outra)
         # a fita com outro identificador para a cobrança
-        b = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": "pi_sim_000004"}),
+        b = chain([ev("origin", run="r", program="p", nonce="n0"), ev("value", key="k1", value={"t": "pi_sim_000004"}),
                    ev("ret", key="k1", r={"ok": {"t": "pi_sim_000004"}})])
         with self.assertRaises(OutraExecucao):
             self.run_(wal, j + [END], [], b)

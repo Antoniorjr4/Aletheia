@@ -4,7 +4,8 @@
     python3 examples/agent01/relacao.py --moeda brl --saida payments.json execução.wal journal.jsonl [journal.jsonl …]
 
 Os journals são os de TODOS os passos da execução (`run`, cada `resume`), em ordem: a fita
-(`execução.wal.tape`, exigida) marca cada passo, e cada journal tem de casar com o seu.
+(`execução.wal.tape`, exigida) marca cada passo com um `nonce`, e o journal de cada passo traz o
+mesmo no `start` (`step`). A saída diz `ligacao`: "conferida" só quando todos o trazem.
 
 A conciliação (`conciliacao.ath`) recebe o identificador da cobrança de um humano, como dado não
 confiável, e só o liga a um pedido se o objeto lido do provedor (cliente, pedido, valor, moeda)
@@ -20,7 +21,8 @@ que a execução original registrou, e de nada mais:
 do WAL, da fita e dos journals são conferidas; a fita (exigida) tem de ser desta execução (`run`,
 `program`); cada journal, do mesmo agente, evento e argumentos; e um identificador diferente em
 duas fontes é contradição. Um registro reescrito com a cadeia refeita não é detectado (o hash não
-é assinatura), nem os casos que `estado.py` declara como limite da ligação journal × fita.
+é assinatura), nem a troca de todos os registros por os de outra execução com o mesmo `--run-id`
+(limite declarado em `estado.py`).
 
 Sem identificador registrado (por exemplo, `500` guardado na cobrança) não há linha a montar: a
 API não consulta por chave (L5), e a missão fica desconhecida, para um humano com o painel do
@@ -56,18 +58,19 @@ def registros(wal, journals, fita=None, exigir_fita=False):
     cabeca = wal[0]["detail"]
     for i, j in enumerate(journals):
         estado.cadeia(j, f"journal {i}")
-        if not j or j[0]["kind"] != "start" or any(j[0]["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args")):
+        # (vazio: o passo morreu antes de gravar o `start`)
+        if j and (j[0]["kind"] != "start" or any(j[0]["detail"].get(k) != cabeca.get(k) for k in ("agent", "event", "args"))):
             raise OutraExecucao(f"o journal {i} não é desta execução")
     if fita is None and exigir_fita and any(e.get("kind") == "intent" for e in wal[1:]):
         raise OutraExecucao("a fita da execução (`<wal>.tape`) é exigida: o WAL tem operações com chave")
+    ligacoes = []
     if fita:
         estado.conferir_fita(wal, fita)
-        segs = estado.segmentos(fita)
-        if len(segs) != len(journals):
-            raise OutraExecucao(f"a fita tem {len(segs)} passo(s) e foram dados {len(journals)} journal(s): dê todos, em ordem")
-        for i, (j, seg) in enumerate(zip(journals, segs)):
-            estado.ligar_journal_a_fita(j, seg, f"journal {i}")
-            estado.conferir_reexecucao(j, fita, i, f"journal {i}")
+        passos = len(estado.marcas(fita))
+        if passos != len(journals):
+            raise OutraExecucao(f"a fita tem {passos} passo(s) e foram dados {len(journals)} journal(s): dê todos, em ordem")
+    for i, j in enumerate(journals):
+        ligacoes.append(estado.ligacao(wal, j, fita, i, f"journal {i}"))
     ops = {}
     for e in wal[1:]:
         d = e.get("detail", {})
@@ -108,7 +111,9 @@ def registros(wal, journals, fita=None, exigir_fita=False):
             raise OutraExecucao(f"registros contraditórios: {tool} ({k}) tem os identificadores {sorted(achados)}")
         return next(iter(achados.items()), (None, []))
 
-    out = {"cobranca": None, "estorno": None}
+    # a relação vale o que vale a ligação de TODOS os journals: um só sem ela, e não está conferida
+    lig = "conferida" if fita and ligacoes and all(x == "conferida" for x in ligacoes) else "nao_conferida"
+    out = {"cobranca": None, "estorno": None, "ligacao": lig}
     if COBRANCA in ops:
         k, args = ops[COBRANCA]
         if not (isinstance(args, list) and len(args) == 5):

@@ -1175,7 +1175,58 @@ fn retomada_de_outra_execucao_com_a_recusa_reexecutada() {
     assert_eq!(ky.last().unwrap()["kind"], "end", "{ky:?}");
     let (code, _, out) = est(&jy);
     assert_eq!(code, Some(2), "{out}");
-    assert!(out.contains("reexecuta a recusa"), "{out}");
+    // (06/12) a identidade do passo: o `nonce` da retomada de Y não é o da fita de X
+    assert!(out.contains("nonce"), "{out}");
+}
+
+/// MÉDIA-1 da sexta rodada: a retomada morta antes da primeira chamada ao vivo deixa o passo
+/// sem nenhum retorno na fita; o journal de OUTRA execução, só de reexecução, dava a missão "sem
+/// cobrança, concluída" com a cobrança ainda por vir. Com a identidade do passo (06/12), o
+/// `nonce` da outra execução não é o da fita: recusado, em qualquer posição.
+#[cfg(unix)]
+#[test]
+fn retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao() {
+    let p = play_as(&CASOS[0].sc, "sexta-m1");
+    let (x, y) = (p.dir.join("X"), p.dir.join("Y"));
+    // X: o run e a retomada mortos antes da primeira chamada; o WAL não tem intenção
+    step_in(&p, "run", &x, 0, "exec-sexta", Some("authorized:1"));
+    let (_, jx) = step_in(&p, "resume", &x, 1, "exec-sexta", Some("authorized:1"));
+    // Y: outra execução, com o MESMO `--run-id`, que terminou; a retomada dela só reexecuta
+    step_in(&p, "run", &y, 0, "exec-sexta", None);
+    let (_, jy) = step_in(&p, "resume", &y, 1, "exec-sexta", None);
+    let est = |j: &Path| py(&[script("estado.py").as_os_str(), x.join("r.wal").as_os_str(), j.as_os_str()]);
+    let (code, doc, out) = est(&jx);
+    assert_eq!((code, doc["ligacao"].as_str()), (Some(3), Some("conferida")), "{out}");
+    let (code, _, out) = est(&jy);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("nonce"), "{out}");
+    let missao = |j: &Path| {
+        py(&[
+            script("missao.py").as_os_str(),
+            "--execucao".as_ref(),
+            x.join("r.wal").as_os_str(),
+            x.join("r.run0.jsonl").as_os_str(),
+            j.as_os_str(),
+        ])
+    };
+    let (code, doc, out) = missao(&jx);
+    assert_eq!((code, doc["missao"]["concluida"].as_bool()), (Some(3), Some(false)), "{out}");
+    let (code, _, out) = missao(&jy);
+    assert_eq!(code, Some(2), "{out}");
+    // e o journal do `run` de Y no lugar do `run` de X
+    let (code, _, out) = py(&[
+        script("missao.py").as_os_str(),
+        "--execucao".as_ref(),
+        x.join("r.wal").as_os_str(),
+        y.join("r.run0.jsonl").as_os_str(),
+        jx.as_os_str(),
+    ]);
+    assert_eq!(code, Some(2), "{out}");
+    // a identidade do passo está nos dois lados: no `start` do journal e na marca da fita
+    let start = &jsonl(&jx)[0]["detail"]["step"];
+    assert_eq!((start["run"].as_str(), start["n"].as_u64()), (Some("exec-sexta"), Some(1)), "{start}");
+    let marca = jsonl(&x.join("r.wal.tape")).into_iter().rfind(|e| e["kind"] == "resume").unwrap();
+    assert_eq!(marca["detail"]["nonce"], start["nonce"]);
 }
 
 /// MÉDIA-D da terceira rodada: a queda entre o journal (a chamada gravada) e a fita (o retorno
@@ -1224,7 +1275,10 @@ fn queda_entre_o_journal_e_a_fita() {
 }
 
 /// MÉDIA-A da terceira rodada: o journal de uma "conciliação" sem nenhuma chamada (o veredito
-/// sem leitura), com o WAL e a fita de uma genuína: sobram retornos na fita.
+/// sem leitura), com o WAL e a fita de uma genuína. Desde 06/12 a ligação é pela identidade do
+/// passo, não pelas chamadas: um journal de OUTRA conciliação é recusado pelo `nonce`; o journal
+/// da própria conciliação REESCRITO (o `nonce` copiado e a cadeia refeita) passa. É o limite
+/// declarado "o hash não é assinatura", travado aqui.
 #[cfg(unix)]
 #[test]
 fn journal_de_conciliacao_sem_chamadas() {
@@ -1241,10 +1295,17 @@ fn journal_de_conciliacao_sem_chamadas() {
         })
         .collect();
     let fake = f.p.dir.join("sem-chamadas.jsonl");
-    std::fs::write(&fake, rechain(forged)).unwrap();
-    let (code, _, out) = missao_py(&f.p, &[Conc { journal: fake, ..genuine }]);
+    std::fs::write(&fake, rechain(forged.clone())).unwrap();
+    let (code, doc, out) = missao_py(&f.p, &[Conc { journal: fake, ..genuine.clone() }]);
+    assert_eq!((code, doc["missao"]["situacao"].as_str()), (Some(0), Some("cobrado_e_atendivel")), "limite: {out}");
+    // o mesmo journal sem chamadas, com outro `nonce` (o de outra conciliação): recusado
+    let mut outro = forged;
+    outro[0]["detail"]["step"]["nonce"] = json!("00000000000000000000000000000000");
+    let fake2 = f.p.dir.join("sem-chamadas-outro.jsonl");
+    std::fs::write(&fake2, rechain(outro)).unwrap();
+    let (code, _, out) = missao_py(&f.p, &[Conc { journal: fake2, ..genuine }]);
     assert_eq!(code, Some(2), "{out}");
-    assert!(out.contains("outra execução"), "{out}");
+    assert!(out.contains("nonce"), "{out}");
 }
 
 /// A-2: morta antes da intenção da cobrança: nada saiu, mas a execução não acabou. A missão não é
