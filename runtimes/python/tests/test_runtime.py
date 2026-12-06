@@ -169,7 +169,9 @@ class PoliticasAridade(unittest.TestCase):
     aridade diferente é `R0110`, nunca `TypeError` nem argumento descartado."""
 
     def setUp(self):
-        self.rt = Runtime.__new__(Runtime)  # o avaliador não usa o estado do runtime
+        # do estado do runtime, o avaliador só usa a pilha de políticas em avaliação (E7.1-R)
+        self.rt = Runtime.__new__(Runtime)
+        self.rt._policy_stack = []
 
     def test_n_argumentos_na_ordem(self):
         def policy_P(R, a, b, c, d, e, f, g):
@@ -227,6 +229,7 @@ class PoliticasRecursao(unittest.TestCase):
 
     def setUp(self):
         self.rt = Runtime.__new__(Runtime)
+        self.rt._policy_stack = []
 
     def test_autorrecursao_e_r0111(self):
         def policy_R(R, a):
