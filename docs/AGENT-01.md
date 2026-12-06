@@ -928,3 +928,12 @@ Depois da correção da 8ª, os 8 956 retratos da matriz dela foram reavaliados:
 - os três casos da MÉDIA residual saem com a ligação conferida.
 
 A correção da 8ª não passou por uma nona rodada.
+
+**Mutações, rodada final.** Uma rodada inteira de `bench/agent01/mutacoes_a3.py` sobre `9728727`,
+com a árvore limpa: **72 de 72 detectadas** (`bench/agent01/mutacoes_a3.json`). Por arquivo: 25
+de `estado.py`, 11 de `relacao.py`, 20 de `missao.py`, 10 do programa, 3 do provedor e 3 do
+executor (`athc`/`arx`: a marca e o journal com o mesmo `nonce`, a identidade no `start`).
+
+As passadas sobre `002fcec` (64 de 68, em `mutacoes_a3_rodada3.json`) e `2711f1f` (70 de 70)
+estão registradas. As quatro que sobreviveram na primeira (E-14, E-19, R-7, M-18) eram
+conferências mortas só pelos testes das heurísticas retiradas e ganharam testes diretos.
