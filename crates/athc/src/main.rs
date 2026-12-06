@@ -886,16 +886,16 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             w.crash_mode = CrashMode::Kill;
         }
         let gen = arx.resume.as_ref().map_or(0, |r| r.generation) + 1;
-        // A3: a identidade do passo, primeiro na fita, depois no `start` do journal
+        // A3: a identidade do passo. O nonce e o journal vêm ANTES da marca na fita: uma falha
+        // aqui (o gerador, o `--journal`) não deixa um passo marcado sem journal (7ª revisão)
         let nonce = arx::step_nonce()?;
-        // (sem fita, um WAL anterior à RC5: o passo fica sem identidade, como antes)
+        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}; nada foi executado"))?;
         if let Some(t) = in_tape.as_mut() {
             t.append(0.0, "resume", json!({ "generation": gen, "nonce": nonce }));
             arx.step = Some(json!({ "run": run_id, "n": gen, "nonce": nonce }));
         }
         arx.wal = Some(w);
         arx.tape = in_tape;
-        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}"))?;
     } else if let Some(wp) = opts.one("wal") {
         // todo efeito não reversível precisa de chave: sem ela não há intenção a persistir
         for i in &c.module.items {
@@ -916,6 +916,10 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
                 w.log.entries.len()
             ));
         }
+        // A3: o nonce do passo 0 e o journal, antes do cabeçalho do WAL: uma falha aqui não deixa
+        // uma execução começada (7ª revisão)
+        let nonce = arx::step_nonce()?;
+        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}; nada foi executado"))?;
         if let Some(k) = opts.one("kill-at") {
             let (point, n) = k.split_once(':').ok_or("--kill-at espera ponto:N")?;
             let point = CrashPoint::parse(point).ok_or(
@@ -955,7 +959,6 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             std::fs::rename(&tp, format!("{wp}.tape.orphan")).map_err(|e| e.to_string())?;
         }
         let mut t = Wal::open(tp).map_err(|e| e.to_string())?;
-        let nonce = arx::step_nonce()?;
         t.append(
             0.0,
             "origin",
@@ -963,7 +966,6 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         );
         arx.tape = Some(t);
         arx.step = Some(json!({ "run": run_id, "n": 0, "nonce": nonce }));
-        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}"))?;
     } else if opts.one("kill-at").is_some() {
         return Err("`--kill-at` exige `--wal`".into());
     }

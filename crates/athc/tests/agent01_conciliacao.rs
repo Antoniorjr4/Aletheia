@@ -1229,6 +1229,33 @@ fn retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao() {
     assert_eq!(marca["detail"]["nonce"], start["nonce"]);
 }
 
+/// MÉDIA da sétima rodada: uma falha ao abrir o journal (aqui, um diretório no lugar dele) depois
+/// de a fita marcar o passo deixava o passo marcado sem journal, e a missão nunca mais podia ser
+/// concluída. O nonce e o journal vêm antes da marca: a falha não muda a fita nem o WAL.
+#[cfg(unix)]
+#[test]
+fn falha_ao_abrir_o_journal_nao_marca_o_passo() {
+    let p = play_as(&CASOS[0].sc, "setima-jdir");
+    let x = p.dir.join("X");
+    let (code, j0) = step_in(&p, "run", &x, 0, "exec-setima", None);
+    assert_eq!(code, Some(0));
+    let (tape, wal) = (std::fs::read(x.join("r.wal.tape")).unwrap(), std::fs::read(x.join("r.wal")).unwrap());
+    std::fs::create_dir_all(x.join("r.resume1.jsonl")).unwrap();
+    let (code, _) = step_in(&p, "resume", &x, 1, "exec-setima", None);
+    assert_ne!(code, Some(0));
+    assert_eq!(std::fs::read(x.join("r.wal.tape")).unwrap(), tape, "a fita não muda");
+    assert_eq!(std::fs::read(x.join("r.wal")).unwrap(), wal, "o WAL não muda");
+    let (code, doc, out) = py(&[script("estado.py").as_os_str(), x.join("r.wal").as_os_str(), j0.as_os_str()]);
+    assert_eq!((code, doc["ligacao"].as_str()), (Some(0), Some("conferida")), "{out}");
+    // o mesmo no `run`: nada é gravado
+    let y = p.dir.join("Y");
+    std::fs::create_dir_all(y.join("r.run0.jsonl")).unwrap();
+    let (code, _) = step_in(&p, "run", &y, 0, "exec-setima-y", None);
+    assert_ne!(code, Some(0));
+    assert!(std::fs::metadata(y.join("r.wal")).map_or(true, |m| m.len() == 0), "o WAL não começa");
+    assert!(!y.join("r.wal.tape").exists(), "a fita não começa");
+}
+
 /// MÉDIA-D da terceira rodada: a queda entre o journal (a chamada gravada) e a fita (o retorno
 /// ainda não gravado). Emulada pelos prefixos dos três arquivos de uma execução real; depois,
 /// a retomada real. Nenhum utilitário pode recusar esses registros.

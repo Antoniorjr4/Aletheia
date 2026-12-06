@@ -164,6 +164,18 @@ def marcas(fita):
     return out
 
 
+def _segmento_vazio(fita, passo):
+    """A fita não registra nada no passo `passo` depois da marca dele (nem entrada, nem retorno,
+    nem valor da recuperação): o passo não chegou a executar nada."""
+    n = -1
+    for e in fita:
+        if e.get("kind") in ("origin", "resume"):
+            n += 1
+        elif n == passo:
+            return False
+    return 0 <= passo <= n
+
+
 def ligacao(wal, journal, fita, passo=None, nome="journal"):
     """O journal é o do passo `passo` DESTA execução (A3, decisão de 06/12)?
 
@@ -174,12 +186,27 @@ def ligacao(wal, journal, fita, passo=None, nome="journal"):
     de outro passo (2).
 
     Devolve "conferida", ou "nao_conferida" quando não há o que conferir: journal sem `step`
-    (gravado antes da A3) ou vazio (o processo morreu antes de gravar o `start`). Sem ligação
-    conferida, `missao.py` não declara a missão concluída."""
+    (gravado antes da A3, e a marca do passo na fita também sem `nonce`) ou vazio com o passo
+    tendo executado algo na fita. Sem ligação conferida, `missao.py` não declara a missão
+    concluída.
+
+    O journal VAZIO de um passo que a fita marca e em que ela não registra nada depois da marca
+    é o do processo que morreu entre gravar a marca e gravar o `start`: o passo não executou
+    nada, e a ligação conta como conferida (7ª revisão: sem isso, a missão nunca mais podia ser
+    concluída). O journal sem `step` num passo cuja marca na fita tem `nonce` não acontece em
+    registro genuíno (o mesmo `athc` grava os dois): é de outra execução (2)."""
+    ms = marcas(fita) if fita is not None else []
+    if passo is None:
+        passo = len(ms) - 1
     if not journal:
-        return "nao_conferida"
+        vazio_genuino = fita is not None and 0 <= passo < len(ms) and ms[passo] is not None and _segmento_vazio(fita, passo)
+        return "conferida" if vazio_genuino else "nao_conferida"
     step = journal[0].get("detail", {}).get("step") if journal[0].get("kind") == "start" else None
     if step is None:
+        if 0 <= passo < len(ms) and ms[passo] is not None:
+            raise OutraExecucao(
+                f"{nome} de outra execução: não traz a identidade do passo, e a marca do passo {passo} na fita traz"
+            )
         return "nao_conferida"
     if not isinstance(step, dict) or not all(k in step for k in ("run", "n", "nonce")):
         raise OutraExecucao(f"{nome}: a identidade do passo (`step`) está incompleta")
@@ -187,9 +214,6 @@ def ligacao(wal, journal, fita, passo=None, nome="journal"):
         raise OutraExecucao(f"{nome} de outra execução: `run` {step['run']!r}, e o WAL é de {wal[0]['detail'].get('run')!r}")
     if fita is None:
         raise OutraExecucao(f"{nome}: traz a identidade do passo, e a fita da execução não foi dada")
-    ms = marcas(fita)
-    if passo is None:
-        passo = len(ms) - 1
     if step["n"] != passo:
         raise OutraExecucao(
             f"{nome} é do passo {step['n']}, e devia ser o do passo {passo} (a fita marca {len(ms)} passo(s)): "

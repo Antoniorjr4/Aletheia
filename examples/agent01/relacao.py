@@ -68,7 +68,11 @@ def registros(wal, journals, fita=None, exigir_fita=False):
         estado.conferir_fita(wal, fita)
         passos = len(estado.marcas(fita))
         if passos != len(journals):
-            raise OutraExecucao(f"a fita tem {passos} passo(s) e foram dados {len(journals)} journal(s): dê todos, em ordem")
+            raise OutraExecucao(
+                f"a fita tem {passos} passo(s) e foram dados {len(journals)} journal(s): dê todos, em ordem (o de um "
+                "passo que a fita marca e cujo journal não existe vai como arquivo vazio; um journal vazio de um "
+                "passo que a fita não marca não é um passo)"
+            )
     for i, j in enumerate(journals):
         ligacoes.append(estado.ligacao(wal, j, fita, i, f"journal {i}"))
     ops = {}

@@ -27,14 +27,6 @@ fn tape_scope(id: &str, slot: u32) -> String {
     blake3::hash(format!("aletheia/v1/tape\n{id}\n{slot}").as_bytes()).to_hex().to_string()
 }
 
-/// O selo de uma fita na âncora: (escopo, marca, registros selados).
-pub type TapeSeal = (u32, anchor::Mark, u64);
-
-/// **A conferência da fita contra a âncora** (`L0008`). Devolve quantas fitas desta execução
-/// (programa, execução) a âncora já marcou e, para uma retomada (`resuming`), o escopo cuja
-/// marca se compromete com um prefixo de `entries`: `(escopo, marca, registros selados)`. Se
-/// há marcas e nenhuma passa por esta fita, ela foi reescrita, truncada, apagada ou trocada.
-/// É chamada **antes de qualquer envio**: `athc resume` a faz antes da fase de recuperação.
 /// O `nonce` de um passo de uma execução durável: 128 bits do gerador do sistema, em hexadecimal.
 /// Liga o journal do passo à marca do passo na fita; não é segredo nem assinatura.
 pub fn step_nonce() -> Result<String, String> {
@@ -44,6 +36,14 @@ pub fn step_nonce() -> Result<String, String> {
     Ok(b.iter().map(|x| format!("{x:02x}")).collect())
 }
 
+/// O selo de uma fita na âncora: (escopo, marca, registros selados).
+pub type TapeSeal = (u32, anchor::Mark, u64);
+
+/// **A conferência da fita contra a âncora** (`L0008`). Devolve quantas fitas desta execução
+/// (programa, execução) a âncora já marcou e, para uma retomada (`resuming`), o escopo cuja
+/// marca se compromete com um prefixo de `entries`: `(escopo, marca, registros selados)`. Se
+/// há marcas e nenhuma passa por esta fita, ela foi reescrita, truncada, apagada ou trocada.
+/// É chamada **antes de qualquer envio**: `athc resume` a faz antes da fase de recuperação.
 pub fn tape_verify(
     a: &mut dyn anchor::Anchor,
     program: &str,

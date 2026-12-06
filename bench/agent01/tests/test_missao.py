@@ -133,7 +133,9 @@ class Conc:
             rets.append(ev("ret", key="k1", tool="refund", dt_us=2000, r={"ok": {"t": "re_x"}}))
         if self.end:
             j.append(ev("end", aborted_by_handler=False, result=self.result) if self.result is not None else ev("abort", code="R0601"))
-        fita = chain([ev("origin", run=self.tape_run, program=program, nonce=self.tape_nonce)] + rets) if self.tape else None
+        origem = ev("origin", run=self.tape_run, program=program) if self.legado else ev(
+            "origin", run=self.tape_run, program=program, nonce=self.tape_nonce)
+        fita = chain([origem] + rets) if self.tape else None
         return chain(wal), chain(j), fita
 
 
@@ -158,8 +160,8 @@ class Relacao(unittest.TestCase):
         wal2 = wal + [ev("escalate", key="k1", reason="sem resposta", observed={"id": PI})]
         w, js = execucao(wal2, [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER])
         self.assertEqual(relacao.registros(w, js)["cobranca"]["id"], PI)
-        # o valor que `recover --retry-escalated` gravou na fita
-        fita = chain([ev("origin", run="r", program="p", nonce="n0"), ev("value", key="k1", value={"t": PI})])
+        # o valor que `recover --retry-escalated` gravou na fita (registros anteriores à A3)
+        fita = chain([ev("origin", run="r", program="p"), ev("value", key="k1", value={"t": PI})])
         w, js = execucao(wal + [ev("close", key="k1", status="done", evidence="reply")], [ev("mint", key="k1"), ev("transfer", key="k1", tool="charge"), HANDLER])
         self.assertEqual(relacao.registros(w, js, fita)["cobranca"]["id"], PI)
 
@@ -228,10 +230,20 @@ class Relacao(unittest.TestCase):
             with self.assertRaises(OutraExecucao, msg=nome) as c:
                 relacao.registros(w, js, fita)
             self.assertIn(msg, str(c.exception), nome)
-        # um journal sem a identidade (anterior à A3) ou vazio: não é erro, mas a relação não
-        # fica conferida
-        self.assertEqual(relacao.registros(w, [chain([START]), resume1], fita)["ligacao"], "nao_conferida")
-        self.assertEqual(relacao.registros(w, [[], resume1], fita)["ligacao"], "nao_conferida")
+        # um journal sem a identidade num passo cuja marca tem nonce: de outra execução
+        with self.assertRaises(OutraExecucao) as c:
+            relacao.registros(w, [chain([START]), resume1], fita)
+        self.assertIn("journal 0", str(c.exception))
+        # sem a identidade, com a marca também sem nonce (o passo gravado antes da A3): não é
+        # erro, mas a relação não fica conferida
+        velha = chain([ev("origin", run="r", program="p"), ev("resume", generation=1, nonce="n1")])
+        self.assertEqual(relacao.registros(w, [chain([START]), resume1], velha)["ligacao"], "nao_conferida")
+        # (7ª revisão) o journal vazio de um passo que não executou nada (o processo morreu entre a
+        # marca e o `start`): conta como ligado; com o passo tendo executado algo, não
+        self.assertEqual(relacao.registros(w, [[], resume1], fita)["ligacao"], "conferida")
+        fita_com_algo = chain([ev("origin", run="r", program="p", nonce="n0"), ev("input", n=1, v={"t": "x"}),
+                               ev("resume", generation=1, nonce="n1")])
+        self.assertEqual(relacao.registros(w, [[], resume1], fita_com_algo)["ligacao"], "nao_conferida")
         # sem fita, um journal com a identidade não tem com o que ser conferido
         with self.assertRaises(OutraExecucao):
             relacao.registros(w, [run0])
