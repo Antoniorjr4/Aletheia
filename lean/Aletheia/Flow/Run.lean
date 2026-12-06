@@ -57,7 +57,47 @@ def field? (f : String) : V → Option V
   | .rcd _ fs => fs.lookup f
   | _ => none
 
-partial def prim (op : String) (vs : List V) : Option V :=
+/-- **E7.1.** As políticas dos casos de aridade chamadas diretamente (`prim "policy:N"`), escritas
+aqui de forma independente dos corpos `.ath` e dos runtimes (o termo de F não carrega o corpo da
+política, só o nome e os argumentos):
+* `Qk(a₁, …, aₖ)` vale se a junção `a₁/a₂/…/aₖ` contém `a/o`: depende de cada argumento e da ordem;
+* `Wk(a₁, …, aₖ) = Qk(a₂, …, aₖ, a₁)`: política que chama outra, com os argumentos girados;
+* `Ek(a₁, …, aₖ) = a₁ == "no" || Qk(a₁, …, aₖ)`: avaliação condicional;
+* `U4(a, b, c, d) = Q2(a, d)`: parâmetros não usados;
+* `P(t) = t != "no"`, a política do `refine` do mundo "e4", agora também chamada diretamente.
+Aridade diferente da do nome: sem valor (falha). Igual em `crates/athc/tests/ciclo2_e4.rs`. -/
+def polQ (k : Nat) (xs : List V) : Option V :=
+  if xs.length == k then (xs.mapM str?).map fun ss => .bool (contains ("/".intercalate ss) "a/o") else none
+
+def pol (name : String) (vs : List V) : Option V :=
+  match name.toList with
+  | ['P'] => match vs with
+    | [v] => some (.bool (!veq v (.str "no")))
+    | _ => none
+  | ['U', '4'] => match vs with
+    | [a, _, _, d] => polQ 2 [a, d]
+    | _ => none
+  | 'Q' :: ds => (String.mk ds).toNat?.bind fun k => polQ k vs
+  | 'W' :: ds => (String.mk ds).toNat?.bind fun k => match vs with
+    | v :: rest => if vs.length == k then polQ k (rest ++ [v]) else none
+    | [] => none
+  | 'E' :: ds => (String.mk ds).toNat?.bind fun k =>
+    if vs.length != k then none
+    else match vs with
+      | .str "no" :: _ => some (.bool true)
+      | _ => polQ k vs
+  | _ => none
+
+/-- **E7.1.** Os contratos `requires` das ferramentas `chqK` e `chwK`: `QK` e `WK` sobre os
+argumentos, sem a capacidade. -/
+def reqPol (t : String) (vs : List V) : Bool :=
+  let args := vs.filter fun v => match v with | .str "%cap" => false | .str "%key" => false | _ => true
+  let holds : Option V → Bool := fun r => match r with | some (.bool true) => true | _ => false
+  if t.startsWith "chq" then holds (pol ("Q" ++ t.drop 3) args)
+  else if t.startsWith "chw" then holds (pol ("W" ++ t.drop 3) args)
+  else true
+
+partial def prim0 (op : String) (vs : List V) : Option V :=
   match op, vs with
   | "==", [a, b] => some (.bool (veq a b))
   | "!=", [a, b] => some (.bool (!veq a b))
@@ -107,6 +147,10 @@ where
         if names.length == xs.length then some (.rcd name (names.zip xs)) else none
       | _ => none
     else none
+
+/-- As primitivas do mundo "e4"; as chamadas diretas de política vão a `pol` (E7.1). -/
+def prim (op : String) (vs : List V) : Option V :=
+  if op.startsWith "policy:" then pol (op.drop 7) vs else prim0 op vs
 
 /-- O primeiro argumento que não é a capacidade nem a chave. -/
 def arg1 (vs : List V) : String :=
@@ -220,7 +264,7 @@ def within (s : String) : Nat := ((s.splitOn "@").headD "0").toNat!
 
 def orc (salt : String) (sites : List (String × Ex)) : Orc where
   prim := prim
-  req := fun t vs => t != "chk" || arg1 vs != "boom"
+  req := fun t vs => (t != "chk" || arg1 vs != "boom") && reqPol t vs
   tool := tool
   ack := fun t vs => lat t vs ≤ declared
   msg := fun _ _ => .str "falha"

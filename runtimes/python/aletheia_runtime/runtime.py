@@ -673,18 +673,27 @@ class Runtime:
         return v
 
     def call_policy(self, fn, args: list) -> bool:
-        if len(args) == 2:  # política com estado chamada por outra política
-            return self._policy2(fn, args[0], args[1])
-        return self._policy(fn, args[0] if args else None)
+        """E7.1, a chamada direta: os N argumentos, já avaliados da esquerda para a direita pelo
+        código emitido, ligados aos N parâmetros, na ordem."""
+        return self._apply_policy(fn, list(args))
 
-    def _policy2(self, fn, arg, accepted) -> bool:
-        v = fn(self, arg, accepted)
-        if type(v) is not bool:
-            raise RtErr("R0109", "política não devolveu Bool")
-        return v
+    def _policy_refine(self, fn, v) -> bool:
+        """`refine … by P`: a política do plano decide sobre o valor proposto (`E0024`)."""
+        return self._apply_policy(fn, [v])
 
-    def _policy(self, fn, arg) -> bool:
-        v = fn(self, arg)
+    def _policy_keeping(self, fn, x, kept: list, stateful: bool) -> bool:
+        """`keeping … by Q`: o elemento e, se `Q` declara o segundo parâmetro, a lista dos que ela
+        já aceitou neste plano (`E0437`). A forma vem do uso, não da aridade da chamada."""
+        return self._apply_policy(fn, [x, list(kept)] if stateful else [x])
+
+    def _apply_policy(self, fn, args: list) -> bool:
+        """E7.1, o avaliador único das políticas. Aridade diferente da declarada é erro de
+        execução registrado (`R0110`), nunca `TypeError` nem argumento descartado."""
+        n = fn.__code__.co_argcount - 1  # o primeiro parâmetro é o runtime (`R`)
+        if n == 0 or len(args) != n:
+            name = fn.__name__.removeprefix("policy_")
+            raise RtErr("R0110", f"política `{name}`: {n} parâmetro(s) declarado(s), {len(args)} argumento(s) recebido(s)")
+        v = fn(self, *args)
         if type(v) is not bool:
             raise RtErr("R0109", "política não devolveu Bool")
         return v
@@ -1249,7 +1258,7 @@ class Runtime:
         kept, dropped = [], []
         for x in v.fields[pos][1]:
             # em ordem; com estado, a política vê a lista dos que já aceitou neste plano
-            ok = self._policy2(q, x, list(kept)) if stateful else self._policy(q, x)
+            ok = self._policy_keeping(q, x, kept, stateful)
             (kept if ok else dropped).append(x)
         if whole and dropped:  # `keeping all`: uma recusa basta para nada ficar
             kept, dropped = [], list(v.fields[pos][1])
@@ -1281,7 +1290,7 @@ class Runtime:
                 v = self._prune(v, keep, attempt)
                 if v is _MISSING:
                     continue
-            accepted = self._policy(policy, v)
+            accepted = self._policy_refine(policy, v)
             if accepted and lifted:
                 tool = self._lifted_violation(v, lifted)
                 if tool is not None:

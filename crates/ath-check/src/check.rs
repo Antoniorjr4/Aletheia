@@ -1598,6 +1598,23 @@ impl<'m> Ctx<'m> {
         self.pc_span = None;
         self.used.clear();
         self.ret = None;
+        // **E7.1: política sem parâmetros.** Uma política decide sobre um valor: o `refine` lhe passa
+        // o proposto (`E0024`), o `keeping` o elemento (`E0437`), a chamada direta os argumentos.
+        // Sem parâmetro, o veredito não depende de nenhum valor do programa: é uma constante, ou
+        // depende só da fotografia confiável (`s.…`), e nenhum uso a admite. Nenhum programa do corpus
+        // a declara. Recusar fecha a forma em vez de deixar os runtimes inventarem o que ligar.
+        if p.params.is_empty() {
+            self.push(
+                Diag::new(
+                    E0,
+                    "E0025",
+                    format!("a política `{}` não declara parâmetros", p.name.name),
+                    p.name.span,
+                    "uma política decide sobre pelo menos um valor",
+                )
+                .help("declare o valor julgado, `policy P(x: T) -> Bool`, ou use uma expressão `Bool` no lugar da chamada"),
+            );
+        }
         let mut names: HashSet<&str> = HashSet::new();
         for prm in &p.params {
             if !names.insert(prm.name.name.as_str()) {
