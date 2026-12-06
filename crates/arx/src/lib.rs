@@ -297,6 +297,9 @@ pub struct Arx<'m> {
     sent_at: std::collections::BTreeMap<String, u64>,
     /// v1.0-RC8: o que o último `refine` com `keeping` deixou de fora (para `as nome`)
     last_dropped: Option<Vec<Value>>,
+    /// **E7.1-R.** As políticas em avaliação, da mais externa à mais interna. Reentrar numa delas é
+    /// recursão (`R0111`); passar de `POLICY_DEPTH_MAX` é cadeia funda demais (`R0112`).
+    policy_stack: Vec<&'m str>,
     /// o módulo declara `bind`, e o host desta execução é a ligação (`bind::BoundHost`)
     pub binds: bool,
     pub bound: bool,
@@ -469,6 +472,7 @@ impl<'m> Arx<'m> {
             wall: wall_clock,
             sent_at: Default::default(),
             last_dropped: None,
+            policy_stack: Vec::new(),
             binds: false,
             bound: false,
             tape: None,
@@ -2381,9 +2385,26 @@ impl<'m> Arx<'m> {
             )
             .into());
         }
+        // **E7.1-R: a defesa contra recursão.** O verificador recusa política recursiva e cadeia mais
+        // funda que o limite (`C0001`, `C0002`); um programa que chegue aqui sem ele para com erro
+        // registrado em vez de estourar a pilha do processo. Dentro de `atomic`, é uma falha como
+        // qualquer outra do corpo: a saga compensa o que foi aplicado.
+        let name: &'m str = p.name.name.as_str();
+        if self.policy_stack.contains(&name) {
+            return Err(rt("R0111", format!("política `{name}` recursiva: já está em avaliação")).into());
+        }
+        if self.policy_stack.len() >= ath_codex::POLICY_DEPTH_MAX {
+            return Err(rt(
+                "R0112",
+                format!("cadeia de políticas mais funda que {} níveis em `{name}`", ath_codex::POLICY_DEPTH_MAX),
+            )
+            .into());
+        }
         let saved = std::mem::take(&mut self.scopes);
         self.scopes = vec![p.params.iter().map(|prm| prm.name.name.clone()).zip(args).collect()];
+        self.policy_stack.push(name);
         let r = self.eval(&p.body);
+        self.policy_stack.pop();
         self.scopes = saved;
         match r? {
             Value::Bool(b) => Ok(b),

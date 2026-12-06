@@ -1150,3 +1150,59 @@ fn e7_os_casos_distinguem_as_mutacoes() {
     }
     assert!(missing.is_empty(), "mutações não distinguidas pelos casos executados: {missing:?}");
 }
+
+// ------------------------------------------------------------------ E7.1-R: recursão dentro de `atomic`
+
+/// Compila sem as recusas da E7.1-R (`C0001` da autorrecursão, `C0002`), para exercitar a defesa
+/// dos runtimes.
+fn compile_unchecked(src: &str) -> athc::Compiled {
+    let module = ath_syntax::parse_module_all(src).unwrap_or_else(|e| panic!("{e:?}"));
+    let check = ath_check::check_module_with(&module, ath_check::FlowMode::Legacy);
+    assert!(check.ok(), "{:?}", check.diags.iter().map(|d| (&d.code, &d.msg)).collect::<Vec<_>>());
+    let codex = ath_codex::address_unchecked(&module).unwrap();
+    athc::Compiled { module, check, codex }
+}
+
+/// **E7.1-R: a defesa dos runtimes dentro e fora de `atomic`.** Uma política recursiva (que o
+/// compilador recusa) executada sem ele. Fora de saga, a execução aborta com `R0111` e nada mais
+/// chega ao host. Dentro de `atomic`, depois de uma operação compensável aplicada, a recursão é uma
+/// falha do corpo como qualquer outra: a saga compensa o que foi aplicado (`release` de `a`) e o
+/// programa segue pelo `on failure`. Nenhuma obrigação se perde, e o ARX e o Python têm o mesmo
+/// traço. Antes da defesa, o ARX estourava a pilha do processo e o Python saía com `RecursionError`
+/// depois do `hold`, sem compensar.
+#[test]
+fn e7r_recursao_dentro_e_fora_de_atomic() {
+    let head = format!("{HEAD}policy R(t: Text[..16]) -> Bool = t == \"zz\" || R(t)\n");
+    let prog = |body: &str| format!("{head}{AGENT}  on go({SIG}) {EFFECTS} {{\n    {body}\n  }}\n}}\n");
+    // o compilador recusa
+    let inside = prog("let r = atomic recover okp(c) {\n      hold(c, \"a\")\n      if R(x) { hold(c, \"b\") }\n      \"ok\"\n    } on failure(e) { \"f\" } on compensation_failed(cf) { \"cf\" }\n    r");
+    let codes: Vec<String> = athc::compile(&inside).err().unwrap_or_default().into_iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["C0001"], "o compilador recusa a política recursiva");
+    let c = compile_unchecked(&inside);
+    // x = "a": R("a") recorre; x = "zz": R("zz") é verdadeira sem recorrer (o curto-circuito)
+    let rec = Args { x: "a", y: "ok", n: 0, salt: "s0" };
+    let (x, p) = (run_arx(&c, &rec), run_python(&c, "e7r/dentro", &rec));
+    assert_eq!(x, p, "ARX × Python, recursão dentro de atomic");
+    assert_eq!(
+        x.trace,
+        vec![
+            json!({ "call": "hold", "args": ["a"] }),
+            json!({ "call": "release", "args": ["a"] }),
+            json!({ "call": "okp", "args": [] })
+        ],
+        "a operação aplicada antes da recursão é compensada, a sonda `recover` confere, e `hold b` não acontece"
+    );
+    assert_eq!(x.result, json!({ "r": "ok", "v": "f" }), "o programa segue pelo `on failure`");
+    let fine = Args { x: "zz", y: "ok", n: 0, salt: "s0" };
+    let (x, p) = (run_arx(&c, &fine), run_python(&c, "e7r/dentro-ok", &fine));
+    assert_eq!(x, p, "ARX × Python, sem recursão");
+    assert_eq!(x.result, json!({ "r": "ok", "v": "ok" }));
+    assert_eq!(x.trace.len(), 2, "hold a, hold b; nada a compensar: {:?}", x.trace);
+    // fora de saga: aborta, e a chamada seguinte não acontece
+    let outside = prog("echo(c, \"antes\")\n    if R(x) { echo(c, \"depois\") } else { echo(c, \"senao\") }");
+    let c = compile_unchecked(&outside);
+    let (x, p) = (run_arx(&c, &rec), run_python(&c, "e7r/fora", &rec));
+    assert_eq!(x, p, "ARX × Python, recursão fora de saga");
+    assert_eq!(x.trace, vec![json!({ "call": "echo", "args": ["antes"] })]);
+    assert_eq!(x.result, json!({ "r": "fail" }));
+}

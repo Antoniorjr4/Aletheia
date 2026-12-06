@@ -30,7 +30,7 @@ pub fn compile_with(src: &str, mode: ath_check::FlowMode) -> Result<Compiled, Ve
     }
     inline_snapshot_vars(&mut module, &check.facts.anchor_vars);
     let codex = ath_codex::address(&module)
-        .map_err(|m| vec![Diag::new(Stratum::E0, "C0001", m, ath_syntax::Span::default(), "")])?;
+        .map_err(|m| vec![Diag::new(Stratum::E0, ath_codex::error_code(&m), m, ath_syntax::Span::default(), "")])?;
     Ok(Compiled { module, check, codex })
 }
 

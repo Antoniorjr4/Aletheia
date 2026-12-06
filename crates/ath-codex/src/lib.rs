@@ -4,7 +4,7 @@
 //! metadados — renomear não muda nenhum hash.
 
 use ath_syntax::ast::*;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -41,6 +41,17 @@ fn digest(s: &str) -> String {
 }
 
 pub fn address(m: &Module) -> Result<Codex, String> {
+    address_with(m, true)
+}
+
+/// `address` sem as recusas da E7.1-R (política que chama a si mesma, cadeia funda demais). Só para
+/// os testes da defesa dos runtimes, que precisam executar o que o compilador recusa.
+#[doc(hidden)]
+pub fn address_unchecked(m: &Module) -> Result<Codex, String> {
+    address_with(m, false)
+}
+
+fn address_with(m: &Module, enforce: bool) -> Result<Codex, String> {
     let items: HashMap<&str, &Item> = m.items.iter().map(|i| (i.name(), i)).collect();
     let mut owner: HashMap<String, String> = HashMap::new();
     for item in &m.items {
@@ -51,13 +62,23 @@ pub fn address(m: &Module) -> Result<Codex, String> {
         }
     }
     let mut deps: HashMap<String, Vec<String>> = HashMap::new();
+    let mut selfcalls: HashSet<String> = HashSet::new();
     for item in &m.items {
         let mut d = Vec::new();
         Deps { items: &items, owner: &owner, out: &mut d }.item(item);
         d.sort();
         d.dedup();
+        // **E7.1-R.** A referência a si mesmo sai do grafo: um tipo pode citar a si mesmo, e a forma
+        // canônica a escreve como `?nome`. Por isso o `visit` abaixo nunca via a autorrecursão de uma
+        // política; ela fica registrada em `selfcalls` e é recusada por `policy_graph`.
+        if matches!(item, Item::Policy(_)) && d.iter().any(|n| n == item.name()) {
+            selfcalls.insert(item.name().to_string());
+        }
         d.retain(|n| n != item.name());
         deps.insert(item.name().to_string(), d);
+    }
+    if enforce {
+        policy_graph(m, &deps, &selfcalls)?;
     }
 
     let mut hashes: HashMap<String, String> = HashMap::new();
@@ -77,6 +98,82 @@ pub fn address(m: &Module) -> Result<Codex, String> {
     let order: HashMap<&str, usize> = m.items.iter().enumerate().map(|(i, it)| (it.name(), i)).collect();
     entries.sort_by_key(|e| order.get(e.name.as_str()).copied().unwrap_or(usize::MAX));
     Ok(Codex { entries, root })
+}
+
+/// **E7.1-R: o limite das cadeias de políticas.** Uma política que chama outra, que chama outra…:
+/// a profundidade é o número de políticas ativas ao mesmo tempo no caminho mais longo. O grafo já é
+/// acíclico aqui (`visit`). Os runtimes avaliam a chamada na própria pilha, e o limite é o mesmo
+/// neles (`R0112`): um programa aceito nunca aborta por profundidade.
+pub const POLICY_DEPTH_MAX: usize = 64;
+
+/// O código do diagnóstico de um erro de `address`.
+pub fn error_code(msg: &str) -> &'static str {
+    if msg.starts_with("cadeia de políticas") {
+        "C0002"
+    } else {
+        "C0001"
+    }
+}
+
+/// **E7.1-R: o grafo de chamadas entre políticas.** Recusa a política que chama a si mesma, os
+/// ciclos de qualquer tamanho e as cadeias mais fundas que `POLICY_DEPTH_MAX`. Roda antes do
+/// `visit`, com pilha explícita: o `visit` é recursivo, e uma cadeia de milhares de políticas
+/// estouraria a pilha do próprio compilador antes de ser medida. Depois daqui, o `visit` desce no
+/// máximo `POLICY_DEPTH_MAX` níveis por políticas.
+fn policy_graph(m: &Module, deps: &HashMap<String, Vec<String>>, selfcalls: &HashSet<String>) -> Result<(), String> {
+    const UNSUPPORTED: &str = "(recursão entre definições não é suportada no Marco Zero)";
+    // na ordem do módulo: o diagnóstico é determinístico
+    let order: Vec<&str> = m
+        .items
+        .iter()
+        .filter_map(|i| if let Item::Policy(p) = i { Some(p.name.name.as_str()) } else { None })
+        .collect();
+    if let Some(p) = order.iter().find(|p| selfcalls.contains(**p)) {
+        return Err(format!("ciclo de definições envolvendo `{p}`: a política chama a si mesma {UNSUPPORTED}"));
+    }
+    let policies: HashSet<&str> = order.iter().copied().collect();
+    let callees = |p: &str| -> Vec<&str> {
+        deps.get(p).map(|d| d.iter().map(String::as_str).filter(|n| policies.contains(n)).collect()).unwrap_or_default()
+    };
+    // busca em profundidade iterativa: 1 = em visita, 2 = pronta (com a profundidade)
+    let mut state: HashMap<&str, u8> = HashMap::new();
+    let mut depth: HashMap<&str, usize> = HashMap::new();
+    let mut worst: Option<(&str, usize)> = None;
+    for &start in &order {
+        if state.contains_key(start) {
+            continue;
+        }
+        let mut stack: Vec<(&str, Vec<&str>, usize)> = vec![(start, callees(start), 0)];
+        state.insert(start, 1);
+        while let Some((node, kids, next)) = stack.last_mut() {
+            if let Some(&k) = kids.get(*next) {
+                *next += 1;
+                match state.get(k) {
+                    Some(2) => {}
+                    Some(_) => return Err(format!("ciclo de definições envolvendo `{k}` {UNSUPPORTED}")),
+                    None => {
+                        state.insert(k, 1);
+                        stack.push((k, callees(k), 0));
+                    }
+                }
+            } else {
+                let d = 1 + kids.iter().map(|k| depth[k]).max().unwrap_or(0);
+                let node = *node;
+                depth.insert(node, d);
+                state.insert(node, 2);
+                if d > POLICY_DEPTH_MAX && worst.is_none_or(|(_, w)| d > w) {
+                    worst = Some((node, d));
+                }
+                stack.pop();
+            }
+        }
+    }
+    match worst {
+        Some((p, d)) => Err(format!(
+            "cadeia de políticas com {d} níveis a partir de `{p}` (o limite é {POLICY_DEPTH_MAX}: os runtimes avaliam cada chamada na própria pilha)"
+        )),
+        None => Ok(()),
+    }
 }
 
 fn visit(

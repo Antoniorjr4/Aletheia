@@ -1,0 +1,161 @@
+[
+  {
+    "mutacao": "Codex: a autorrecursão não é registrada (o comportamento anterior à E7.1-R)",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread 'e7r_autorrecursao_recusada' (11528) panicked at crates/athc/tests/e7_recursao.rs:83:9:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread 'e7r_recursao_dentro_e_fora_de_atomic' (11773) panicked at crates/athc/tests/ciclo2_e4.rs:1180:5:"
+    }
+  },
+  {
+    "mutacao": "Codex: o grafo de políticas não é conferido",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (12640) panicked at crates/athc/tests/e7_recursao.rs:301:13:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread 'e7r_recursao_dentro_e_fora_de_atomic' (12865) panicked at crates/athc/tests/ciclo2_e4.rs:1180:5:"
+    }
+  },
+  {
+    "mutacao": "Codex: o limite de profundidade aceita um nível a mais",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (13850) panicked at crates/athc/tests/e7_recursao.rs:259:44:"
+    }
+  },
+  {
+    "mutacao": "Codex: a profundidade pelo ramo mais curto, não pelo mais longo",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (15008) panicked at crates/athc/tests/e7_recursao.rs:264:9:"
+    }
+  },
+  {
+    "mutacao": "Codex: ciclo entre políticas aceito (em `policy_graph` e no `visit`)",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread 'e7r_ciclos_de_duas_tres_e_mais_recusados' (22877) panicked at crates/athc/tests/e7_recursao.rs:100:9:"
+    }
+  },
+  {
+    "mutacao": "ARX: sem a recusa da reentrada (R0111)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (17235) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": ""
+    }
+  },
+  {
+    "mutacao": "ARX: sem o limite de profundidade (R0112)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (18213) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+    }
+  },
+  {
+    "mutacao": "ARX: a política não sai da pilha ao terminar",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread 'e7r_grafos_aciclicos_legitimos_aceitos' (19205) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+    }
+  },
+  {
+    "mutacao": "ARX: o limite do runtime um nível abaixo do limite do compilador",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (20180) panicked at crates/athc/tests/e7_recursao.rs:213:5:"
+    }
+  },
+  {
+    "mutacao": "Python: sem a recusa da reentrada (R0111)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (21151) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+    }
+  },
+  {
+    "mutacao": "Python: sem o limite de profundidade (R0112)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (21462) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+    }
+  },
+  {
+    "mutacao": "Python: a política não sai da pilha ao terminar",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread 'e7r_grafos_aciclicos_legitimos_aceitos' (21648) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+    }
+  },
+  {
+    "mutacao": "Python: limite diferente do compilador",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (21819) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+    }
+  }
+]
