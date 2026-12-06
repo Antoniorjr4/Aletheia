@@ -119,8 +119,8 @@ uso:
       --retry-escalated
                   tenta de novo as operações escaladas cujo provedor tem protocolo (o serviço
                   estava fora do ar, ou o programa transferiu a obrigação); opaque continua escalada
-      saída: 0 nada pendente · 3 há operações que exigem intervenção · 2 erro (WAL ilegível,
-      corrompido, ausente ou de outro programa)
+      saída: 0 nada pendente no WAL (não diz se o programa chegou ao fim) · 3 há operações que
+      exigem intervenção · 2 erro (WAL ilegível, corrompido, ausente ou de outro programa)
   athc emit <arquivo.ath> --target py [--out programa.py]
       emite o programa para Python sobre o aletheia_runtime (segunda realização da semântica do ARX)";
 
@@ -886,12 +886,16 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             w.crash_mode = CrashMode::Kill;
         }
         let gen = arx.resume.as_ref().map_or(0, |r| r.generation) + 1;
+        // A3: a identidade do passo. O nonce e o journal vêm ANTES da marca na fita: uma falha
+        // aqui (o gerador, o `--journal`) não deixa um passo marcado sem journal (7ª revisão)
+        let nonce = arx::step_nonce()?;
+        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}; nada foi executado"))?;
         if let Some(t) = in_tape.as_mut() {
-            t.append(0.0, "resume", json!({ "generation": gen }));
+            t.append(0.0, "resume", json!({ "generation": gen, "nonce": nonce }));
+            arx.step = Some(json!({ "run": run_id, "n": gen, "nonce": nonce }));
         }
         arx.wal = Some(w);
         arx.tape = in_tape;
-        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}"))?;
     } else if let Some(wp) = opts.one("wal") {
         // todo efeito não reversível precisa de chave: sem ela não há intenção a persistir
         for i in &c.module.items {
@@ -912,6 +916,10 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
                 w.log.entries.len()
             ));
         }
+        // A3: o nonce do passo 0 e o journal, antes do cabeçalho do WAL: uma falha aqui não deixa
+        // uma execução começada (7ª revisão)
+        let nonce = arx::step_nonce()?;
+        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}; nada foi executado"))?;
         if let Some(k) = opts.one("kill-at") {
             let (point, n) = k.split_once(':').ok_or("--kill-at espera ponto:N")?;
             let point = CrashPoint::parse(point).ok_or(
@@ -951,9 +959,13 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             std::fs::rename(&tp, format!("{wp}.tape.orphan")).map_err(|e| e.to_string())?;
         }
         let mut t = Wal::open(tp).map_err(|e| e.to_string())?;
-        t.append(0.0, "origin", json!({ "run": run_id, "program": c.codex.root, "trusted": trusted_hash }));
+        t.append(
+            0.0,
+            "origin",
+            json!({ "run": run_id, "program": c.codex.root, "trusted": trusted_hash, "nonce": nonce }),
+        );
         arx.tape = Some(t);
-        arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}"))?;
+        arx.step = Some(json!({ "run": run_id, "n": 0, "nonce": nonce }));
     } else if opts.one("kill-at").is_some() {
         return Err("`--kill-at` exige `--wal`".into());
     }
@@ -2022,7 +2034,10 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
                 // Λgent-01, A2: a guarda da janela bloqueou o reenvio; reenviar de novo não é a saída
                 println!("    {k}: reenvio bloqueado pela janela de idempotência na última recuperação ({why}) — o efeito pode ter acontecido; confira no provedor. `--retry-escalated` só reenvia dentro da janela");
             } else {
-                println!("    {k}: escalada sem resposta conclusiva — tente `athc recover --retry-escalated` com o provedor no ar");
+                // Λgent-01, A3 (dívida B6 da quarta revisão): reenviar só resolve se o provedor
+                // estava fora do ar; uma resposta guardada (um `500`, um estado de negócio não
+                // final) volta igual a cada reenvio com a mesma chave
+                println!("    {k}: escalada sem resposta conclusiva — `athc recover --retry-escalated` reenvia com a mesma chave (dentro da janela, se declarada); se o provedor devolver a mesma resposta guardada, ela se repete e a obrigação continua escalada: confira no provedor");
             }
         }
         for s in &sagas {
@@ -2033,7 +2048,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
         }
     } else {
         println!(
-            "{} nada pendente: toda intenção tem desfecho com evidência e nenhuma saga ficou aberta",
+            "{} nada pendente no WAL: toda intenção tem desfecho com evidência e nenhuma saga ficou aberta. Isto não diz se o programa chegou ao fim: o WAL registra as operações com chave, não o programa (o journal registra; uma execução interrompida continua com `athc resume`)",
             st.green("✓")
         );
     }

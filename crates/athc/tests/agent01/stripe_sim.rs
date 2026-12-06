@@ -30,6 +30,16 @@
 //!
 //! O relógio do provedor é do teste (`advance`): nada aqui espera 24 h de verdade. As falhas são
 //! roteirizadas por rota e por número da chamada (`fault`).
+//!
+//! **Leituras por identificador (Λgent-01, A3).** `GET /v1/payment_intents/{id}`,
+//! `GET /v1/charges/{id}` e `GET /v1/refunds/{id}` devolvem o objeto como está agora. A cobrança
+//! concluída cria o objeto `charge` (`latest_charge`), com `amount_refunded` e `refunded`, que
+//! os estornos atualizam (a documentação não diz se um estorno `pending` já conta em
+//! `amount_refunded`; aqui conta desde a criação e sai se o estorno falhar). Os estados que mudam
+//! depois (o cliente autentica, o estorno pendente conclui ou falha) são roteirizados pelo teste:
+//! na hora (`set_status`) ou na `n`-ésima leitura do objeto (`status_on_read`). O campo
+//! `amount_refunded` no objeto `payment_intent` é uma simplificação deste provedor (a v1 o tem só
+//! na `charge`); o agente não o lê.
 #![allow(dead_code)]
 
 use serde_json::{json, Map, Value as Json};
@@ -96,6 +106,12 @@ struct State {
     customers: BTreeMap<String, Customer>,
     intents: BTreeMap<String, Json>,
     refunds: BTreeMap<String, Json>,
+    /// (A3) as cobranças concluídas, pelo identificador `ch_…`
+    charges: BTreeMap<String, Json>,
+    /// (A3) quantas vezes cada objeto foi lido por identificador
+    reads: BTreeMap<String, u64>,
+    /// (A3) mudanças de estado roteirizadas: (objeto, na `n`-ésima leitura, estado novo)
+    on_read: Vec<(String, u64, String)>,
     idem: BTreeMap<String, Entry>,
     faults: Vec<(String, u64, Fault)>,
     calls: BTreeMap<String, u64>,
@@ -292,7 +308,9 @@ impl State {
                 }
                 _ => {
                     pi["status"] = json!("succeeded");
-                    pi["latest_charge"] = json!(self.id("ch"));
+                    let ch = self.id("ch");
+                    self.new_charge(&ch, &pi);
+                    pi["latest_charge"] = json!(ch);
                     resp(200, pi.clone())
                 }
             }
@@ -355,12 +373,82 @@ impl State {
         });
         self.intents.get_mut(&pid).unwrap()["amount_refunded"] =
             json!(pi["amount_refunded"].as_i64().unwrap() + amount);
+        self.refund_on_charge(pi["latest_charge"].as_str().unwrap_or_default(), amount);
         self.refunds.insert(id, re.clone());
         resp(200, re)
     }
 
+    /// (A3) O objeto `charge` de uma cobrança concluída.
+    fn new_charge(&mut self, ch: &str, pi: &Json) {
+        self.charges.insert(
+            ch.to_string(),
+            json!({
+                "id": ch, "object": "charge", "amount": pi["amount"], "amount_refunded": 0, "refunded": false,
+                "currency": pi["currency"], "customer": pi["customer"], "payment_intent": pi["id"],
+                "status": "succeeded", "created": self.now,
+            }),
+        );
+    }
+
+    /// (A3) Um estorno de `amount` (positivo) ou a volta de um estorno que falhou (negativo).
+    fn refund_on_charge(&mut self, ch: &str, amount: i64) {
+        if let Some(c) = self.charges.get_mut(ch) {
+            let total = c["amount_refunded"].as_i64().unwrap_or(0) + amount;
+            c["amount_refunded"] = json!(total);
+            c["refunded"] = json!(total == c["amount"].as_i64().unwrap_or(-1));
+        }
+    }
+
+    /// (A3) O estado de um objeto muda depois da criação, como no provedor: o cliente autentica
+    /// (`requires_action` → `succeeded`, e nasce a `charge`) ou desiste (`canceled`); o estorno
+    /// pendente conclui (`succeeded`) ou falha (`failed`, e o valor volta a contar como cobrado).
+    fn apply_status(&mut self, id: &str, status: &str) {
+        if let Some(pi) = self.intents.get(id).cloned() {
+            let mut pi = pi;
+            if status == "succeeded" && pi["status"] != "succeeded" {
+                let ch = self.id("ch");
+                self.new_charge(&ch, &pi);
+                pi["latest_charge"] = json!(ch);
+            }
+            pi["status"] = json!(status);
+            self.intents.insert(id.to_string(), pi);
+        } else if let Some(re) = self.refunds.get(id).cloned() {
+            let mut re = re;
+            if status == "failed" && re["status"] != "failed" {
+                let amount = re["amount"].as_i64().unwrap_or(0);
+                let pid = re["payment_intent"].as_str().unwrap_or_default().to_string();
+                if let Some(pi) = self.intents.get_mut(&pid) {
+                    pi["amount_refunded"] = json!(pi["amount_refunded"].as_i64().unwrap_or(0) - amount);
+                }
+                self.refund_on_charge(re["charge"].as_str().unwrap_or_default(), -amount);
+            }
+            re["status"] = json!(status);
+            self.refunds.insert(id.to_string(), re);
+        } else {
+            panic!("set_status: objeto desconhecido {id}");
+        }
+    }
+
+    /// (A3) Conta a leitura de `id` e aplica a mudança roteirizada para esta leitura, se houver.
+    fn count_read(&mut self, id: &str) {
+        let n = self.reads.entry(id.to_string()).or_insert(0);
+        *n += 1;
+        let n = *n;
+        let due: Vec<String> =
+            self.on_read.iter().filter(|(o, k, _)| o == id && *k == n).map(|(_, _, s)| s.clone()).collect();
+        self.on_read.retain(|(o, k, _)| !(o == id && *k == n));
+        for s in due {
+            self.apply_status(id, &s);
+        }
+    }
+
     fn read(&mut self, r: &Req) -> Resp {
         let segs: Vec<&str> = r.path.trim_matches('/').split('/').collect();
+        if let ["v1", "payment_intents" | "refunds" | "charges", id] = segs.as_slice() {
+            if !matches!(*id, "search") {
+                self.count_read(id);
+            }
+        }
         match segs.as_slice() {
             ["v1", "customers", id] => match self.customers.get(&pct(id)) {
                 Some(c) => resp(200, json!({ "id": pct(id), "object": "customer", "description": c.description })),
@@ -416,6 +504,10 @@ impl State {
             ["v1", "refunds", id] => match self.refunds.get(*id) {
                 Some(x) => resp(200, x.clone()),
                 None => error(404, "invalid_request_error", "resource_missing", "No such refund"),
+            },
+            ["v1", "charges", id] => match self.charges.get(*id) {
+                Some(x) => resp(200, x.clone()),
+                None => error(404, "invalid_request_error", "resource_missing", "No such charge"),
             },
             _ => error(404, "invalid_request_error", "url_invalid", "rota desconhecida"),
         }
@@ -705,6 +797,9 @@ impl Sim {
             customers,
             intents: BTreeMap::new(),
             refunds: BTreeMap::new(),
+            charges: BTreeMap::new(),
+            reads: BTreeMap::new(),
+            on_read: Vec::new(),
             idem: BTreeMap::new(),
             faults: Vec::new(),
             calls: BTreeMap::new(),
@@ -746,6 +841,23 @@ impl Sim {
     }
     pub fn refunds(&self) -> Vec<Json> {
         self.st.lock().unwrap().refunds.values().cloned().collect()
+    }
+    /// (A3) As cobranças concluídas (objetos `charge`).
+    pub fn charges(&self) -> Vec<Json> {
+        self.st.lock().unwrap().charges.values().cloned().collect()
+    }
+    /// (A3) O estado de um `payment_intent` ou de um estorno muda agora.
+    pub fn set_status(&self, id: &str, status: &str) {
+        self.st.lock().unwrap().apply_status(id, status);
+    }
+    /// (A3) O estado muda na `nth`-ésima leitura do objeto por identificador (contada desde o
+    /// início do provedor), antes de a resposta ser montada.
+    pub fn status_on_read(&self, id: &str, nth: u64, status: &str) {
+        self.st.lock().unwrap().on_read.push((id.into(), nth, status.into()));
+    }
+    /// (A3) Quantas vezes o objeto foi lido por identificador.
+    pub fn reads_of(&self, id: &str) -> u64 {
+        self.st.lock().unwrap().reads.get(id).copied().unwrap_or(0)
     }
     pub fn log(&self) -> Vec<Json> {
         self.st.lock().unwrap().log.clone()
