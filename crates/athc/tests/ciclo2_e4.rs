@@ -917,3 +917,236 @@ fn e4_tripe_lean_arx_python_nos_gerados() {
     }
     assert!(t.fail_runs > 0 && t.fail_runs < t.runs, "desfechos: {t:?}");
 }
+
+// ------------------------------------------------------------------ E7.1: políticas de N argumentos
+
+/// **E7.1: as políticas chamadas diretamente, com qualquer aridade, no tripé.** O termo de F
+/// traduz a chamada `Q(a₁, …, aₖ)` para `prim "policy:Q" [a₁, …, aₖ]`, sem o corpo da política: o
+/// valor vem do oráculo do mundo "e4" (`pol` em `lean/Aletheia/Flow/Run.lean`), escrito à parte dos
+/// corpos `.ath` e dos dois runtimes. As famílias:
+///
+/// * `Qk(a₁, …, aₖ)`: a junção `a₁/…/aₖ` contém `a/o` (depende de cada posição e da ordem);
+/// * `Wk`: chama `Qk` com os argumentos girados (política que chama política);
+/// * `Ek`: `a₁ == "no" || Qk(…)` (avaliação condicional);
+/// * `U4(a, b, c, d) = Q2(a, d)` (parâmetros não usados);
+/// * `P`, a política do `refine` do mundo, chamada diretamente;
+/// * os contratos `requires` de `chqK` (`QK`) e `chwK` (`WK`).
+///
+/// `e7_os_casos_distinguem_as_mutacoes` confere, com um terceiro avaliador (`q_ref`, abaixo), que
+/// os argumentos efetivamente executados distinguem descartar, substituir, trocar e girar
+/// argumentos: sem isso, a concordância dos três não diria nada sobre essas falhas.
+const E7_MAX: usize = 9;
+
+fn e7_params(k: usize) -> String {
+    (1..=k).map(|i| format!("a{i}: Text")).collect::<Vec<_>>().join(", ")
+}
+
+fn e7_args(k: usize) -> Vec<String> {
+    (1..=k).map(|i| format!("a{i}")).collect()
+}
+
+fn e7_head() -> String {
+    let mut h = String::from(HEAD);
+    for k in 1..=E7_MAX {
+        let join = e7_args(k).join(" ++ \"/\" ++ ");
+        h.push_str(&format!("policy Q{k}({}) -> Bool = contains({join}, \"a/o\")\n", e7_params(k)));
+    }
+    for k in [3, 7, 9] {
+        let a = e7_args(k);
+        let rot: Vec<String> = a[1..].iter().chain(std::iter::once(&a[0])).cloned().collect();
+        h.push_str(&format!("policy W{k}({}) -> Bool = Q{k}({})\n", e7_params(k), rot.join(", ")));
+    }
+    for k in [3, 8] {
+        h.push_str(&format!(
+            "policy E{k}({}) -> Bool = a1 == \"no\" || Q{k}({})\n",
+            e7_params(k),
+            e7_args(k).join(", ")
+        ));
+    }
+    h.push_str("policy U4(a: Text, b: Text, c: Text, d: Text) -> Bool = Q2(a, d)\n");
+    for (t, p, k) in [("chq3", "Q3", 3), ("chq7", "Q7", 7), ("chw7", "W7", 7), ("chw9", "W9", 9)] {
+        h.push_str(&format!(
+            "tool {t}(c: Cap[Bank.Pay], {}) -> Unit ! {{ Bank.Pay }} reversible latency 1.0\n  requires {p}({})\n",
+            e7_params(k),
+            e7_args(k).join(", ")
+        ));
+    }
+    h
+}
+
+fn e7_program(body: &str) -> String {
+    format!("{}{AGENT}  on go({SIG}) {EFFECTS} {{\n    {body}\n  }}\n}}\n", e7_head())
+}
+
+/// Os átomos dos argumentos: as entradas do handler e literais escolhidos para que `a/o` apareça
+/// e desapareça conforme a posição (`a` antes de `ok`, `ba/o` sozinho).
+const E7_POOL: [&str; 6] = ["x", "y", "\"a\"", "\"ok\"", "\"no\"", "\"ba/o\""];
+
+/// O avaliador de referência do teste, o terceiro, escrito à parte do Lean e dos runtimes.
+fn q_ref(args: &[String]) -> bool {
+    args.join("/").contains("a/o")
+}
+
+fn resolve(atom: &str, a: &Args) -> String {
+    match atom {
+        "x" => a.x.to_string(),
+        "y" => a.y.to_string(),
+        lit => lit.trim_matches('"').to_string(),
+    }
+}
+
+/// Os programas gerados: `(nome, corpo, chamada direta de Qk com estes átomos, se houver)`.
+fn e7_programs() -> Vec<(String, String, Option<Vec<&'static str>>)> {
+    let mut out = Vec::new();
+    let mut r = 0x05EE_DE71_u64;
+    let mut pick = |n: usize| -> Vec<&'static str> {
+        (0..n)
+            .map(|_| {
+                r = r.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+                E7_POOL[((r >> 33) % E7_POOL.len() as u64) as usize]
+            })
+            .collect()
+    };
+    // além dos sorteados, os desenhados: para cada posição `i`, `a` em `i` e `ok` em `i + 1` (descartar,
+    // substituir ou trocar **qualquer** posição muda o veredito de algum deles), e `ok` no começo com
+    // `a` no fim (girar muda)
+    let adjacent: fn(usize, usize) -> Vec<&'static str> = |k, i| {
+        let mut v = vec!["\"no\""; k];
+        v[i] = "\"a\"";
+        v[i + 1] = "\"ok\"";
+        v
+    };
+    let wrap: fn(usize) -> Vec<&'static str> = |k| {
+        let mut v = vec!["\"no\""; k];
+        v[0] = "\"ok\"";
+        v[k - 1] = "\"a\"";
+        v
+    };
+    for k in 1..=E7_MAX {
+        let mut designed: Vec<Vec<&'static str>> =
+            if k == 1 { vec![vec!["\"ba/o\""]] } else { (0..k - 1).map(|i| adjacent(k, i)).collect() };
+        if k > 1 {
+            designed.push(wrap(k));
+        }
+        for (s, at) in designed.into_iter().enumerate() {
+            let body = format!("let v = if Q{k}({}) {{ \"t\" }} else {{ \"f\" }}\n    echo(c, v)", at.join(", "));
+            out.push((format!("Q{k}/d{s}"), body, Some(at)));
+        }
+        for s in 0..4 {
+            let at = pick(k);
+            let body = format!("let v = if Q{k}({}) {{ \"t\" }} else {{ \"f\" }}\n    echo(c, v)", at.join(", "));
+            out.push((format!("Q{k}/{s}"), body, Some(at)));
+        }
+    }
+    for (p, k) in [("W3", 3), ("W7", 7), ("W9", 9), ("E3", 3), ("E8", 8), ("U4", 4)] {
+        for s in 0..3 {
+            let at = pick(k);
+            let body = format!("let v = if {p}({}) {{ \"t\" }} else {{ \"f\" }}\n    echo(c, v)", at.join(", "));
+            out.push((format!("{p}/{s}"), body, None));
+        }
+    }
+    for (t, k) in [("chq3", 3), ("chq7", 7), ("chw7", 7), ("chw9", 9)] {
+        for s in 0..3 {
+            let at = pick(k);
+            out.push((format!("{t}/{s}"), format!("{t}(c, {})\n    \"ok\"", at.join(", ")), None));
+        }
+    }
+    // a direta da política do `refine`; e a ordem de avaliação dos argumentos, com efeitos neles
+    // (`echo` falha com `zz`, `get` com `boom`: a primeira que falha decide o que chega ao host)
+    out.push(("P/direta".into(), "if P(x) { echo(c, y) } else { echo(c, \"n\") }".into(), None));
+    out.push(("ordem/3".into(), "if Q3(echo(c, x), get(c, y), \"ok\") { \"t\" } else { \"f\" }".into(), None));
+    out.push((
+        "ordem/aninhada".into(),
+        "if Q2(echo(c, y), echo(c, x)) && W3(get(c, x), \"ok\", echo(c, y)) { \"t\" } else { \"f\" }".into(),
+        None,
+    ));
+    out
+}
+
+#[test]
+fn e7_politicas_de_n_argumentos_no_tripe() {
+    let mut t = Tally::default();
+    let mut verdicts = std::collections::BTreeMap::<usize, (usize, usize)>::new();
+    for (name, body, direct) in e7_programs() {
+        let src = e7_program(&body);
+        // nenhum destes programas pode ficar fora do compilador: todos são da forma aceita
+        let c = athc::compile(&src).or_else(|_| athc::compile_with(&src, ath_check::FlowMode::Legacy));
+        assert!(
+            c.is_ok(),
+            "{name}: não compila {:?}\n{src}",
+            c.err().map(|d| d.iter().map(|x| x.code.clone()).collect::<Vec<_>>())
+        );
+        t.programs += 1;
+        assert!(tripod(&format!("e7/{name}"), &src, &mut t), "{name}: fora de F\n{src}");
+        if let Some(at) = direct {
+            for a in &ARGS {
+                let v: Vec<String> = at.iter().map(|x| resolve(x, a)).collect();
+                let e = verdicts.entry(at.len()).or_default();
+                if q_ref(&v) {
+                    e.0 += 1
+                } else {
+                    e.1 += 1
+                }
+            }
+        }
+    }
+    assert_eq!(t.not_compiled, 0);
+    // cada aridade tem vereditos verdadeiros e falsos: a política decide, não é constante no teste
+    for k in 1..=E7_MAX {
+        let (tr, fa) = verdicts.get(&k).copied().unwrap_or_default();
+        assert!(tr > 0 && fa > 0, "Q{k}: {tr} verdadeiro(s), {fa} falso(s): o caso não distingue");
+    }
+    eprintln!("E7.1 tripé: {t:?}");
+}
+
+/// **Os casos distinguem as falhas da classe?** Para cada aridade `k ≥ 2`, cada mutação (descartar
+/// o i-ésimo argumento, isto é, ligá-lo ao vazio; substituí-lo pelo seguinte; trocá-lo com o
+/// seguinte; girar; inverter) e, nas três primeiras, **cada posição `i`**, algum caso executado no
+/// tripé tem veredito diferente sob a mutação. Para
+/// `k = 1`, o descarte. O avaliador de referência é `q_ref`, não o Lean nem um runtime.
+#[test]
+fn e7_os_casos_distinguem_as_mutacoes() {
+    type Mut = fn(&[String], usize) -> Vec<String>;
+    let muts: [(&str, Mut); 5] = [
+        ("descarta", |v, i| {
+            let mut w = v.to_vec();
+            w[i] = String::new();
+            w
+        }),
+        ("substitui", |v, i| {
+            let mut w = v.to_vec();
+            w[i] = v[(i + 1) % v.len()].clone();
+            w
+        }),
+        ("troca", |v, i| {
+            let mut w = v.to_vec();
+            w.swap(i, (i + 1) % v.len());
+            w
+        }),
+        ("gira", |v, _| v[1..].iter().chain(std::iter::once(&v[0])).cloned().collect()),
+        ("inverte", |v, _| v.iter().rev().cloned().collect()),
+    ];
+    let mut missing = Vec::new();
+    for k in 1..=E7_MAX {
+        let execs: Vec<Vec<String>> = e7_programs()
+            .into_iter()
+            .filter_map(|(_, _, d)| d)
+            .filter(|at| at.len() == k)
+            .flat_map(|at| ARGS.iter().map(move |a| at.iter().map(|x| resolve(x, a)).collect::<Vec<_>>()))
+            .collect();
+        for (name, m) in &muts {
+            if k == 1 && *name != "descarta" {
+                continue;
+            }
+            // descartar, substituir e trocar: **cada** posição tem de ser distinguida por algum caso
+            // executado (revisão independente, MÉDIA 3); as permutações: a forma inteira
+            let positions: Vec<usize> = if matches!(*name, "gira" | "inverte") { vec![0] } else { (0..k).collect() };
+            for i in positions {
+                if !execs.iter().any(|v| q_ref(v) != q_ref(&m(v, i))) {
+                    missing.push(format!("Q{k}: {name} na posição {i}"));
+                }
+            }
+        }
+    }
+    assert!(missing.is_empty(), "mutações não distinguidas pelos casos executados: {missing:?}");
+}

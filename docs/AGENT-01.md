@@ -1007,6 +1007,7 @@ Com W1–W4, os registros bastam:
 Se alguma condição falha, a execução agiu: a decisão é humana, com consulta ao provedor. A consulta ao provedor também serve de defesa adicional se o fsync do armazenamento for duvidoso.
 
 **Procedimento**
+0. **Pressuposto: nenhuma execução concorrente sobre os mesmos registros** (nenhum `run`, `resume` ou `recover` em andamento, nem outro processo com acesso ao WAL, à fita ou aos journals) durante todo o procedimento. Se essa condição não puder ser estabelecida, não recomendar reinício automático: a decisão é humana, com consulta ao provedor (diretriz de 06/12).
 1. **Não** rodar `resume` neste WAL. Ele executa e cobra (9ª revisão, `b2-resume-novo`), e um `run` depois dele cobra de novo (`b2-doc-apos-resume`: duas cobranças).
 2. Copiar (`cp -a`) para `investigacao-<run>-<data>/` o WAL, os `.lock`, a fita, a `.orphan` e os journals, com sha256 de cada um.
 3. Conferir W1–W4 na cópia. Se uma falhar, parar.
@@ -1023,5 +1024,7 @@ A 9ª revisão executou o procedimento nos três estados: missão 0 com 1 cobran
 | D2 | `athc resume` com falha ao abrir o journal diz "nada foi executado" depois de a fase 1 ter reenviado e fechado operações | BAIXA |
 | D3 | `_segmento_vazio` também ignora um `value` gravado ao vivo, quando a chave depois é fechada pela recuperação (queda em `confirmed:N`). A docstring ("o passo não executou nada") é mais estreita do que a regra. Sem veredito diferente do journal real nos 6 casos medidos. `journal.rs:44` ignora erro de escrita: um disco cheio pode produzir um journal vazio genuíno; no último passo, o resultado é 3 | BAIXA |
 | D4 | o `run` renomeia a fita para `.orphan` por cima de uma `.orphan` existente, e a anterior se perde; o `resume` não confere o `run` da fita contra o do WAL (anterior à A3) | BAIXA |
-| D5 | o comentário do `conciliacao.ath` sobre a imutabilidade dos campos (10.12) | BAIXA |
+| D5 | o comentário do `conciliacao.ath` sobre a imutabilidade dos campos (10.12). **Corrigida na E7.1** (`docs/E7-1.md`) | BAIXA |
 | D6 | a conciliação lê `amount`, não `amount_received`, nem `capture_method` (H-S1, 10.12) | MÉDIA, para a A4 |
+
+Classificação da diretriz de 06/12: D1, D2 e D4 são **bloqueios operacionais da A4**; D3 fica como dívida técnica; D5 foi corrigida na primeira alteração de código seguinte (E7.1); D6 se resolve na preparação da A4.

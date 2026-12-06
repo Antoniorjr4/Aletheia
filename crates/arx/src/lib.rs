@@ -1195,7 +1195,7 @@ impl<'m> Arx<'m> {
                                 }
                                 _ => String::new(),
                             };
-                            let accepted = self.eval_policy(p, v.clone())?;
+                            let accepted = self.eval_policy_refine(p, v.clone())?;
                             // M-I: as obrigações `requires` levantadas para este `refine`, sobre o
                             // valor proposto; uma violação é uma recusa, com retentativa e `else`
                             if accepted {
@@ -2339,29 +2339,50 @@ impl<'m> Arx<'m> {
             return self.call_tool(t, vals);
         }
         if let Some(p) = self.policies.get(callee.name.as_str()).copied() {
+            // **E7.1: a chamada direta.** Os N argumentos, avaliados da esquerda para a direita
+            // (como em F: `prim "policy:N"` sobre todos), ligados aos N parâmetros, na ordem.
             let mut vals = Vec::new();
             for a in args {
                 vals.push(self.eval(a)?);
             }
-            let mut it = vals.into_iter();
-            let arg = it.next().unwrap_or(Value::Unit);
-            return Ok(Value::Bool(self.eval_policy_with(p, arg, it.next())?));
+            return Ok(Value::Bool(self.apply_policy(p, vals)?));
         }
         Err(rt("R0108", format!("função `{}` desconhecida", callee.name)).into())
     }
 
-    fn eval_policy(&mut self, p: &'m PolicyDecl, arg: Value) -> R<bool> {
-        self.eval_policy_with(p, arg, None)
+    /// **`refine … by P`**: a política do plano decide sobre o valor proposto, o único argumento
+    /// (o verificador exige um parâmetro, `E0024`).
+    fn eval_policy_refine(&mut self, p: &'m PolicyDecl, v: Value) -> R<bool> {
+        self.apply_policy(p, vec![v])
     }
 
-    /// A política de `keeping` com estado: o segundo argumento é a lista dos já aceitos.
-    fn eval_policy_with(&mut self, p: &'m PolicyDecl, arg: Value, accepted: Option<Value>) -> R<bool> {
-        let saved = std::mem::take(&mut self.scopes);
-        let mut frame = vec![(p.params[0].name.name.clone(), arg)];
-        if let (Some(acc), Some(param)) = (accepted, p.params.get(1)) {
-            frame.push((param.name.name.clone(), acc));
+    /// **`keeping … by Q`**: a política do elemento recebe o elemento e, se declara o segundo
+    /// parâmetro, a lista dos que ela já aceitou neste plano (`E0437`). A forma vem do uso, não
+    /// da aridade observada na chamada.
+    fn eval_policy_keeping(&mut self, q: &'m PolicyDecl, x: Value, kept: &[Value]) -> R<bool> {
+        let args = if q.params.len() == 2 { vec![x, Value::List(kept.to_vec())] } else { vec![x] };
+        self.apply_policy(q, args)
+    }
+
+    /// **E7.1: o avaliador único das políticas.** Liga cada parâmetro ao argumento da mesma
+    /// posição e avalia o corpo num escopo só com eles. Aridade diferente da declarada é erro de
+    /// execução registrado (`R0110`), nunca pânico nem argumento descartado: o verificador já a
+    /// recusa (`E0007`, `E0024`, `E0437`, `E0025`), e isto é a defesa do runtime.
+    fn apply_policy(&mut self, p: &'m PolicyDecl, args: Vec<Value>) -> R<bool> {
+        if p.params.is_empty() || args.len() != p.params.len() {
+            return Err(rt(
+                "R0110",
+                format!(
+                    "política `{}`: {} parâmetro(s) declarado(s), {} argumento(s) recebido(s)",
+                    p.name.name,
+                    p.params.len(),
+                    args.len()
+                ),
+            )
+            .into());
         }
-        self.scopes = vec![frame];
+        let saved = std::mem::take(&mut self.scopes);
+        self.scopes = vec![p.params.iter().map(|prm| prm.name.name.clone()).zip(args).collect()];
         let r = self.eval(&p.body);
         self.scopes = saved;
         match r? {
@@ -2668,12 +2689,10 @@ impl<'m> Arx<'m> {
         };
         let Value::List(items) = std::mem::replace(&mut fields[pos].1, Value::Unit) else { unreachable!() };
         let (mut kept, mut dropped) = (Vec::new(), Vec::new());
-        let stateful = q.params.len() == 2;
         let proposed = if k.all { items.clone() } else { Vec::new() };
         for x in items {
             // Em ordem. Um erro ao avaliar a política aborta o `refine`: nunca vira aceitação.
-            let acc = stateful.then(|| Value::List(kept.clone()));
-            if self.eval_policy_with(q, x.clone(), acc)? {
+            if self.eval_policy_keeping(q, x.clone(), &kept)? {
                 kept.push(x);
             } else {
                 dropped.push(x);
