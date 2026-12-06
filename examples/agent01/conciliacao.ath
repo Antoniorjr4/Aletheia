@@ -28,11 +28,13 @@ module agent01.conciliacao
 --   * o acompanhamento de estados não finais é limitado: até três leituras do estado por
 --     execução, sem espera real entre elas. Esperar é repetir a conciliação mais tarde;
 --   * cada campo é uma leitura (`bind` lê um campo por rota): cliente, pedido, valor e moeda são
---     leituras separadas do mesmo objeto, em instantes diferentes. Não são imutáveis: cliente e
---     pedido (`description`) podem ser atualizados a qualquer momento pela chave secreta ou pelo
---     Dashboard; valor e moeda, só antes da confirmação (sob H-S1, a confirmação é atômica com a
---     criação). Uma alteração entre as leituras faz o vínculo falhar (missão desconhecida); o
---     veredito é uma composição sobre a janela da conciliação (docs/AGENT-01.md, 10.12);
+--     leituras separadas do mesmo objeto, em instantes diferentes. Não são imutáveis. Pela
+--     documentação pública da Stripe (hipótese, não conferida no Sandbox): cliente e pedido
+--     (`description`) podem ser atualizados a qualquer momento pela chave secreta ou pelo
+--     Dashboard; valor e moeda, só antes da confirmação (sob H-S1, atômica com a criação). Uma
+--     alteração entre as leituras pode fazer o vínculo falhar (missão desconhecida) ou, editando
+--     e desfazendo, passar pelos valores da linha; nunca associa o identificador a outro pedido.
+--     O veredito é uma composição sobre a janela da conciliação (docs/AGENT-01.md, 10.12);
 --   * sem identificador (por exemplo, `500` guardado na cobrança) não há o que ler: a missão é
 --     desconhecida, e a API não consulta por chave (L5).
 --

@@ -1007,15 +1007,13 @@ fn e7_programs() -> Vec<(String, String, Option<Vec<&'static str>>)> {
             })
             .collect()
     };
-    // além dos sorteados, dois desenhados por aridade: `a`, `ok` no começo (descartar, substituir,
-    // trocar e inverter mudam o veredito) e `ok` no começo com `a` no fim (girar muda)
-    let lead: fn(usize) -> Vec<&'static str> = |k| {
-        if k == 1 {
-            return vec!["\"ba/o\""];
-        }
+    // além dos sorteados, os desenhados: para cada posição `i`, `a` em `i` e `ok` em `i + 1` (descartar,
+    // substituir ou trocar **qualquer** posição muda o veredito de algum deles), e `ok` no começo com
+    // `a` no fim (girar muda)
+    let adjacent: fn(usize, usize) -> Vec<&'static str> = |k, i| {
         let mut v = vec!["\"no\""; k];
-        v[0] = "\"a\"";
-        v[1] = "\"ok\"";
+        v[i] = "\"a\"";
+        v[i + 1] = "\"ok\"";
         v
     };
     let wrap: fn(usize) -> Vec<&'static str> = |k| {
@@ -1025,7 +1023,11 @@ fn e7_programs() -> Vec<(String, String, Option<Vec<&'static str>>)> {
         v
     };
     for k in 1..=E7_MAX {
-        let designed = if k == 1 { vec![lead(1)] } else { vec![lead(k), wrap(k)] };
+        let mut designed: Vec<Vec<&'static str>> =
+            if k == 1 { vec![vec!["\"ba/o\""]] } else { (0..k - 1).map(|i| adjacent(k, i)).collect() };
+        if k > 1 {
+            designed.push(wrap(k));
+        }
         for (s, at) in designed.into_iter().enumerate() {
             let body = format!("let v = if Q{k}({}) {{ \"t\" }} else {{ \"f\" }}\n    echo(c, v)", at.join(", "));
             out.push((format!("Q{k}/d{s}"), body, Some(at)));
@@ -1097,9 +1099,10 @@ fn e7_politicas_de_n_argumentos_no_tripe() {
     eprintln!("E7.1 tripé: {t:?}");
 }
 
-/// **Os casos distinguem as falhas da classe?** Para cada aridade `k ≥ 2` e cada mutação (descartar
-/// o i-ésimo argumento, isto é, ligá-lo ao vazio; substituí-lo pelo primeiro; trocar dois vizinhos;
-/// girar; inverter), algum caso executado no tripé tem veredito diferente sob a mutação. Para
+/// **Os casos distinguem as falhas da classe?** Para cada aridade `k ≥ 2`, cada mutação (descartar
+/// o i-ésimo argumento, isto é, ligá-lo ao vazio; substituí-lo pelo seguinte; trocá-lo com o
+/// seguinte; girar; inverter) e, nas três primeiras, **cada posição `i`**, algum caso executado no
+/// tripé tem veredito diferente sob a mutação. Para
 /// `k = 1`, o descarte. O avaliador de referência é `q_ref`, não o Lean nem um runtime.
 #[test]
 fn e7_os_casos_distinguem_as_mutacoes() {
@@ -1135,11 +1138,13 @@ fn e7_os_casos_distinguem_as_mutacoes() {
             if k == 1 && *name != "descarta" {
                 continue;
             }
-            // descartar e substituir: alguma posição distinguível; as permutações: a forma inteira
+            // descartar, substituir e trocar: **cada** posição tem de ser distinguida por algum caso
+            // executado (revisão independente, MÉDIA 3); as permutações: a forma inteira
             let positions: Vec<usize> = if matches!(*name, "gira" | "inverte") { vec![0] } else { (0..k).collect() };
-            let hit = positions.iter().any(|&i| execs.iter().any(|v| q_ref(v) != q_ref(&m(v, i))));
-            if !hit {
-                missing.push(format!("Q{k}: {name}"));
+            for i in positions {
+                if !execs.iter().any(|v| q_ref(v) != q_ref(&m(v, i))) {
+                    missing.push(format!("Q{k}: {name} na posição {i}"));
+                }
             }
         }
     }
