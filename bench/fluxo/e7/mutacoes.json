@@ -12,10 +12,10 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (16575) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (17026) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (17120) panicked at crates/athc/tests/e7_aridade.rs:343:9:",
-      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (17290) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (18540) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (18992) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (19086) panicked at crates/athc/tests/e7_aridade.rs:343:9:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (19256) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:"
     }
   },
   {
@@ -31,11 +31,11 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (18267) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (18533) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (18571) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (18761) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (18917) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (20234) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (20503) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (20542) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (20732) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (20887) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
     }
   },
   {
@@ -51,11 +51,11 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (19731) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (20000) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (20038) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (20227) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (20383) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (21703) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (21969) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (22007) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (22196) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (22354) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
     }
   },
   {
@@ -71,11 +71,11 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (21197) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (21463) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (21501) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (21692) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (21847) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (23170) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (23436) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (23476) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (23665) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (23820) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
     }
   },
   {
@@ -91,7 +91,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (22672) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (24637) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
     }
   },
   {
@@ -107,8 +107,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (29804) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (30168) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (998) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (1362) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
     }
   },
   {
@@ -124,8 +124,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (1494) panicked at crates/athc/tests/e7_aridade.rs:353:9:",
-      "ciclo1_keeping:": "thread 'autorizacao_integral' (1828) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (6010) panicked at crates/athc/tests/e7_aridade.rs:353:9:",
+      "ciclo1_keeping:": "thread 'autorizacao_integral' (6344) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
     }
   },
   {
@@ -141,9 +141,9 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (2635) panicked at crates/athc/tests/ciclo2_e4.rs:316:5:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (3082) panicked at crates/athc/tests/e7_aridade.rs:86:5:",
-      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (3175) panicked at crates/athc/tests/e7_aridade.rs:86:5:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (7151) panicked at crates/athc/tests/ciclo2_e4.rs:316:5:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (7599) panicked at crates/athc/tests/e7_aridade.rs:86:5:",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (7692) panicked at crates/athc/tests/e7_aridade.rs:86:5:"
     }
   },
   {
@@ -159,10 +159,10 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (3634) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (3804) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (3842) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (3971) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (8146) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (8316) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (8356) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (8485) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
     }
   },
   {
@@ -178,10 +178,10 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (4075) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (4246) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (4284) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (4413) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (8592) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (8762) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (8800) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (8932) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
     }
   },
   {
@@ -197,7 +197,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (7443) panicked at crates/athc/tests/e7_aridade.rs:86:5:"
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (12813) panicked at crates/athc/tests/e7_aridade.rs:86:5:"
     }
   },
   {
@@ -213,8 +213,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (10558) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (10686) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (16779) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (16910) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
     }
   },
   {
@@ -230,10 +230,10 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (11167) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
-      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (11433) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (11471) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
-      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (11836) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (17386) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (17654) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (17695) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (18066) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
     }
   },
   {
@@ -244,7 +244,40 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (12385) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (18608) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  },
+  {
+    "mutacao": "oráculo do Lean: `Qk` descarta o 4º argumento em aridade ≥ 7 (mutação da revisão independente)",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (18854) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  },
+  {
+    "mutacao": "ARX: descarta o argumento do meio da chamada direta (liga ao vazio)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (21049) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  },
+  {
+    "mutacao": "Python: troca o 2º e o 3º argumentos da chamada direta",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (22125) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:"
     }
   },
   {
@@ -255,7 +288,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (12629) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (22515) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
     }
   },
   {
@@ -266,7 +299,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (15113) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (25848) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
     }
   }
 ]

@@ -203,9 +203,13 @@ class PoliticasAridade(unittest.TestCase):
         self.assertTrue(self.rt._policy_keeping(policy_K, 3, [1, 2], True))
         self.assertFalse(self.rt._policy_keeping(policy_K, 2, [1, 2], True))
         self.assertTrue(self.rt._policy_keeping(policy_Q, 3, [9, 9, 9], False))
-        # a lista passada ao `keeping` é uma cópia: a política não altera os já aceitos
+        # a lista passada ao `keeping` é uma cópia: uma política que a alterasse não muda os aceitos
+        def policy_M(R, x, aceitos):
+            aceitos.append(x)
+            return True
+
         kept = [1]
-        self.rt._policy_keeping(policy_K, 3, kept, True)
+        self.assertTrue(self.rt._policy_keeping(policy_M, 3, kept, True))
         self.assertEqual(kept, [1])
 
     def test_politica_que_nao_devolve_bool_e_r0109(self):
