@@ -237,9 +237,8 @@ fn e7r_grafos_aciclicos_legitimos_aceitos() {
     for a in [0, 2, 3, 9] {
         assert_eq!(both(&c, &format!("duas-{a}"), a), Ok(json!(true)), "a = {a}");
     }
-    // depois de uma falha dentro de uma política, a pilha da defesa não fica suja: a execução
-    // seguinte no mesmo processo não é possível (um handler por execução), mas duas chamadas no
-    // mesmo handler, a primeira num ramo curto, sim
+    // a mesma cadeia chamada mais de uma vez no mesmo handler: cada chamada sai da pilha da defesa
+    // ao terminar (a pilha depois de uma falha está em `ciclo2_e4.rs`, dentro de `atomic`)
     let c = athc::compile(&prog(&chain(3), "P3(a) || P3(a) || P2(a)")).unwrap();
     assert_eq!(both(&c, "cadeia-3", 1), Ok(json!(false)));
     assert_eq!(both(&c, "cadeia-3b", 7), Ok(json!(true)));
@@ -264,6 +263,17 @@ fn e7r_limite_de_profundidade() {
         assert_eq!(codes(&prog(&fork, "Top(a)")), ["C0002"], "64 + 1 pelo ramo longo");
         let fork = format!("{}policy Top(a: Int[0..9]) -> Bool = P1(a) || P{}(a)\n", chain(MAX), MAX - 1);
         assert_eq!(codes(&prog(&fork, "Top(a)")), Vec::<String>::new(), "63 + 1 cabe");
+        // o ramo longo em qualquer posição entre as chamadas (a ordem dos nomes não decide): a
+        // cadeia longa `A1 … A64` vem antes da folha `Z` na ordem alfabética, e a `P…` vem depois de `F`
+        let chain_a = chain(MAX).replace("policy P", "policy A").replace("= P", "= A");
+        for (leaf, long, pols) in [("Z", format!("A{MAX}"), &chain_a), ("F", format!("P{MAX}"), &chain(MAX))] {
+            for body in [format!("{leaf}(a) || {long}(a)"), format!("{long}(a) || {leaf}(a)")] {
+                let fork = format!(
+                    "{pols}policy {leaf}(a: Int[0..9]) -> Bool = a > 5\npolicy Top(a: Int[0..9]) -> Bool = {body}\n"
+                );
+                assert_eq!(codes(&prog(&fork, "Top(a)")), ["C0002"], "64 + 1 pelo ramo longo: {body}");
+            }
+        }
         // mesmo sem uso pelo handler, e com milhares de níveis (o compilador não estoura a própria pilha
         // ao medir)
         assert_eq!(codes(&prog(&chain(MAX + 1), "a > 1")), ["C0002"]);

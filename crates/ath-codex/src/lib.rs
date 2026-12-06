@@ -103,7 +103,9 @@ fn address_with(m: &Module, enforce: bool) -> Result<Codex, String> {
 /// **E7.1-R: o limite das cadeias de políticas.** Uma política que chama outra, que chama outra…:
 /// a profundidade é o número de políticas ativas ao mesmo tempo no caminho mais longo. O grafo já é
 /// acíclico aqui (`visit`). Os runtimes avaliam a chamada na própria pilha, e o limite é o mesmo
-/// neles (`R0112`): um programa aceito nunca aborta por profundidade.
+/// neles (`R0112`): um programa aceito nunca chega ao `R0112`. O limite conta políticas, não a
+/// pilha do processo: o aninhamento de expressões dentro de cada corpo soma à pilha e não é medido
+/// aqui (dívida declarada em `docs/E7-1-R.md`).
 pub const POLICY_DEPTH_MAX: usize = 64;
 
 /// O código do diagnóstico de um erro de `address`.

@@ -211,6 +211,8 @@ class Runtime:
         # `await` conta o prazo por ele (Ciclo 2, E4, revisões A1 e A1')
         self.ticks_us = 0
         self.next_key = 1
+        # E7.1-R: as políticas em avaliação, da mais externa à mais interna (`_apply_policy`)
+        self._policy_stack = []
         self.committing = False
         self.agent = None
         self.sagas: list = []
@@ -697,7 +699,7 @@ class Runtime:
             raise RtErr("R0110", f"política `{name}`: {n} parâmetro(s) declarado(s), {len(args)} argumento(s) recebido(s)")
         # E7.1-R, a defesa contra recursão: o verificador recusa política recursiva e cadeia mais
         # funda que o limite (C0001, C0002); sem ele, erro registrado em vez de `RecursionError`
-        stack = self.__dict__.setdefault("_policy_stack", [])
+        stack = self._policy_stack
         if fn in stack:
             name = fn.__name__.removeprefix("policy_")
             raise RtErr("R0111", f"política `{name}` recursiva: já está em avaliação")

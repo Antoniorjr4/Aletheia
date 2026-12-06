@@ -8,8 +8,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread 'e7r_autorrecursao_recusada' (11528) panicked at crates/athc/tests/e7_recursao.rs:83:9:",
-      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread 'e7r_recursao_dentro_e_fora_de_atomic' (11773) panicked at crates/athc/tests/ciclo2_e4.rs:1180:5:"
+      "e7_recursao:": "thread 'e7r_autorrecursao_recusada' (13486) panicked at crates/athc/tests/e7_recursao.rs:83:9:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (13751) panicked at crates/athc/tests/ciclo2_e4.rs:1190:5:"
     }
   },
   {
@@ -21,8 +21,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (12640) panicked at crates/athc/tests/e7_recursao.rs:301:13:",
-      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread 'e7r_recursao_dentro_e_fora_de_atomic' (12865) panicked at crates/athc/tests/ciclo2_e4.rs:1180:5:"
+      "e7_recursao:": "thread 'e7r_autorrecursao_recusada' (14614) panicked at crates/athc/tests/e7_recursao.rs:83:9:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (14854) panicked at crates/athc/tests/ciclo2_e4.rs:1190:5:"
     }
   },
   {
@@ -34,7 +34,32 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (13850) panicked at crates/athc/tests/e7_recursao.rs:259:44:"
+      "e7_recursao:": "thread '<unnamed>' (15847) panicked at crates/athc/tests/e7_recursao.rs:258:44:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (16013) panicked at crates/athc/tests/ciclo2_e4.rs:1231:5:"
+    }
+  },
+  {
+    "mutacao": "Codex: a profundidade pelo último ramo, não pelo mais longo",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (17011) panicked at crates/athc/tests/e7_recursao.rs:274:17:"
+    }
+  },
+  {
+    "mutacao": "Codex: a profundidade pelo primeiro ramo, não pelo mais longo",
+    "arquivo": "crates/ath-codex/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_recursao:": "thread '<unnamed>' (18179) panicked at crates/athc/tests/e7_recursao.rs:263:9:"
     }
   },
   {
@@ -46,7 +71,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (15008) panicked at crates/athc/tests/e7_recursao.rs:264:9:"
+      "e7_recursao:": "thread '<unnamed>' (19355) panicked at crates/athc/tests/e7_recursao.rs:263:9:"
     }
   },
   {
@@ -58,7 +83,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread 'e7r_ciclos_de_duas_tres_e_mais_recusados' (22877) panicked at crates/athc/tests/e7_recursao.rs:100:9:"
+      "e7_recursao:": "thread 'e7r_ciclos_de_duas_tres_e_mais_recusados' (20401) panicked at crates/athc/tests/e7_recursao.rs:100:9:"
     }
   },
   {
@@ -70,8 +95,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (17235) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
-      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": ""
+      "e7_recursao:": "thread '<unnamed>' (21563) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
     }
   },
   {
@@ -83,7 +107,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (18213) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+      "e7_recursao:": "thread '<unnamed>' (22571) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (22882) panicked at crates/athc/tests/ciclo2_e4.rs:1234:5:"
     }
   },
   {
@@ -95,7 +120,20 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread 'e7r_grafos_aciclicos_legitimos_aceitos' (19205) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+      "e7_recursao:": "thread 'e7r_grafos_aciclicos_legitimos_aceitos' (23586) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (23881) panicked at crates/athc/tests/ciclo2_e4.rs:1195:5:"
+    }
+  },
+  {
+    "mutacao": "ARX: a política só sai da pilha quando termina sem erro",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (24892) panicked at crates/athc/tests/ciclo2_e4.rs:1195:5:"
     }
   },
   {
@@ -107,7 +145,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (20180) panicked at crates/athc/tests/e7_recursao.rs:213:5:"
+      "e7_recursao:": "thread '<unnamed>' (25592) panicked at crates/athc/tests/e7_recursao.rs:213:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (25871) panicked at crates/athc/tests/ciclo2_e4.rs:1234:5:"
     }
   },
   {
@@ -119,7 +158,7 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (21151) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+      "e7_recursao:": "thread '<unnamed>' (26579) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
     }
   },
   {
@@ -131,7 +170,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (21462) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+      "e7_recursao:": "thread '<unnamed>' (26912) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (27084) panicked at crates/athc/tests/ciclo2_e4.rs:1234:5:"
     }
   },
   {
@@ -143,7 +183,20 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread 'e7r_grafos_aciclicos_legitimos_aceitos' (21648) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+      "e7_recursao:": "thread 'e7r_grafos_aciclicos_legitimos_aceitos' (27115) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (27271) panicked at crates/athc/tests/ciclo2_e4.rs:1195:5:"
+    }
+  },
+  {
+    "mutacao": "Python: a política só sai da pilha quando termina sem erro",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "e7_recursao:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (27470) panicked at crates/athc/tests/ciclo2_e4.rs:1195:5:"
     }
   },
   {
@@ -155,7 +208,8 @@
     ],
     "detectada": true,
     "falharam": {
-      "e7_recursao:": "thread '<unnamed>' (21819) panicked at crates/athc/tests/e7_recursao.rs:212:5:"
+      "e7_recursao:": "thread '<unnamed>' (27496) panicked at crates/athc/tests/e7_recursao.rs:212:5:",
+      "ciclo2_e4:e7r_recursao_dentro_e_fora_de_atomic": "thread '<unnamed>' (27668) panicked at crates/athc/tests/ciclo2_e4.rs:1234:5:"
     }
   }
 ]
