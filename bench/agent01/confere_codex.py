@@ -3,14 +3,14 @@
 
 A A2 estendeu a sintaxe do `bind` com opções que só entram na forma canônica quando declaradas.
 `codex_raizes_a1.json` guarda a raiz de cada programa `.ath` do repositório como o `athc` da
-`main` em f088ce5 (antes da A2) a calculava. Este script recalcula com o `athc` dado e exige a
+`main` em 0cda12f (antes da A2) a calculava. Este script recalcula com o `athc` dado e exige a
 mesma raiz em todo programa registrado.
 
     python3 bench/agent01/confere_codex.py --athc target/release/athc            # confere
-    python3 bench/agent01/confere_codex.py --athc <athc de f088ce5> --grava      # (uma vez)
+    python3 bench/agent01/confere_codex.py --athc <athc de 0cda12f> --grava      # (uma vez)
 
 (A raiz de `examples/agent01/cobranca.ath` no arquivo é a do programa da A1, `#075e5cf9e85b`,
-posta à mão: o `athc` de f088ce5 não compila o programa de agora. `agent01_legado.rs` confere que
+posta à mão: o `athc` de 0cda12f não compila o programa de agora. `agent01_legado.rs` confere que
 o programa sem as opções novas ainda tem essa raiz.)
 
 Um programa registrado que some é erro. Programas novos, ou alterados de propósito, ficam em
@@ -20,7 +20,7 @@ import json, os, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ARQ = os.path.join(ROOT, "bench", "agent01", "codex_raizes_a1.json")
-# programa → por que a raiz mudou depois de f088ce5
+# programa → por que a raiz mudou depois de 0cda12f
 ALTERADOS = {
     "examples/agent01/cobranca.ath": "A2: o `bind` passou a declarar o contrato do provedor (body, send, expect, replay, window)",
 }

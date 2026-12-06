@@ -3,7 +3,7 @@
 
     python3 bench/agentdojo/x2/e0453/corpus.py --antes /tmp/athc-antes-e0453 --out bench/agentdojo/x2/e0453/corpus.json
 
-`--antes` é o `athc` do commit 2950dc5 (protótipo sem efeito na aceitação). Para cada programa
+`--antes` é o `athc` do commit 186a993 (protótipo sem efeito na aceitação). Para cada programa
 cuja aceitação mudou, registra os códigos novos e o que a análise de obrigações afirmava antes.
 Desde a decisão final de 28/11 a E0453 é aviso: registra também os programas com `aviso[E0453]`.
 """

@@ -68,7 +68,7 @@ violações. Resultados da suíte sintética M1 não equivalem ao AgentDojo ofic
 ## Terceira tentativa: EXECUÇÃO AO VIVO APROVADA (2026-11-09)
 
 - Workflow: https://github.com/Antoniorjr4/Aletheia-Lab/actions/runs/42720192529
-- SHA executado: `1f8fd903861541d32ec5c1f2f3e7e1427986536c`.
+- SHA executado: `7d9204aed051fb9ce1694a30066240b9fba1f4b4`.
 - Groq `openai/gpt-oss-120b`: **autenticado e autorizado**, inferências reais concluídas.
 - 5 cassetes gravados pelo ARX e 2 pelo runtime Python emitido; replays diferenciais aprovados.
 - 17 eventos `infer` nos journals dos cassetes: `tok_reasoning` [31,39], mediana 39,

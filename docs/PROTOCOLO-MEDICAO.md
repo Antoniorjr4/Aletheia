@@ -8,7 +8,7 @@ método à vista.
 ## 0. O que a medição responde e o que não responde
 
 **Pergunta.** Sobre uma população definida de programas, com que frequência o checker atual
-(`6f77888`) aceita um programa inseguro para E0412, D15 ou E0440, e com que frequência recusa um
+(`ec90acf`) aceita um programa inseguro para E0412, D15 ou E0440, e com que frequência recusa um
 programa para o qual não se acha violação?
 
 **O que a taxa medida não representa:**

@@ -2,7 +2,7 @@
 
 Os dois defeitos foram achados pela revisão independente do lote pós-M11
 ([bench/m11/diagnostico/REVISAO-INDEPENDENTE.md](../m11/diagnostico/REVISAO-INDEPENDENTE.md)).
-Os dois vêm de antes: o compilador congelado `223fb53` também os tem.
+Os dois vêm de antes: o compilador congelado `0e33b10` também os tem.
 
 - **B1:** a análise trata argumentos de elementos diferentes da mesma lista endossada como se fossem
   do mesmo elemento.
@@ -11,4 +11,4 @@ Os dois vêm de antes: o compilador congelado `223fb53` também os tem.
 
 `casos/` tem as reproduções, os controles (situações em que a origem comum é comprovável), os
 mundos e os roteiros. `relatorio.py` roda cada caso no compilador dado e nos dois runtimes, sem rede
-e sem modelo real. `antes.json` foi gerado **antes do reparo**, com o compilador de `e79c04b`.
+e sem modelo real. `antes.json` foi gerado **antes do reparo**, com o compilador de `18884cb`.

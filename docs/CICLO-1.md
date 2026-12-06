@@ -60,7 +60,7 @@ autorização no momento. Nenhum merge sem autorização.
 
 **17/11 — P1 concluído.**
 
-- **Reprodução antes da correção** (commit `ceeda2a`): três testes afirmavam o comportamento certo
+- **Reprodução antes da correção** (commit `b3baea0`): três testes afirmavam o comportamento certo
   e passavam enquanto o defeito existia (`should_panic` em Rust, `expectedFailure` em Python).
 - **D1:** a análise de ancoragem (E0421/E0422) agora percorre o fecho das políticas chamadas
   (`policy_closure` em `ath-check`). A política citada no `refine` decide também pelos
@@ -74,7 +74,7 @@ autorização no momento. Nenhum merge sem autorização.
   `banking.ath`, `banking_contracts.ath`, `banking_grants.ath` e `banking_intents.ath`, todos por
   E0421, que é exatamente o D1. Nenhum outro `.ath` do repositório mudou de veredito (conferido
   arquivo por arquivo). Essas evidências continuam reprodutíveis com o compilador e o runtime com
-  que foram medidas: `scripts/historico.sh` constrói o commit `ef0506f`, o último antes das
+  que foram medidas: `scripts/historico.sh` constrói o commit `8e4e6ec`, o último antes das
   correções. O CI usa esse compilador para os testes que dependem desses programas e para as
   matrizes adversariais, e roda, no código histórico, o replay do tráfego real da Groq. Os
   cassetes foram gravados com a mensagem de sistema antiga, então o replay só reproduz no código
@@ -214,10 +214,10 @@ compilam com política de negócio insuficiente. Detalhe e limites em
   (conferido arquivo por arquivo contra o compilador histórico: só os 4 do D1).
 
 **24/11 — pós-M10: ergonomia e diagnóstico, sem campanha paga.** O resultado do M10 (NÃO SUPERIOR)
-não muda. Feito: sintaxe `//`, `_`, `{ .. }`, vírgula opcional (`e92ca42`); `len` em texto e `budget`
-contextual (`ced796c`); vários erros de sintaxe por compilação, com recuperação só em fronteira de
-item (`881106d`); âncora de inventário através de `let`, resolvida por escopo e com prompt idêntico
-nos dois runtimes (`26fb9e8`). Reanálise das 45 versões rejeitadas em
+não muda. Feito: sintaxe `//`, `_`, `{ .. }`, vírgula opcional (`8d0e166`); `len` em texto e `budget`
+contextual (`2ab6179`); vários erros de sintaxe por compilação, com recuperação só em fronteira de
+item (`d25b063`); âncora de inventário através de `let`, resolvida por escopo e com prompt idêntico
+nos dois runtimes (`dfda143`). Reanálise das 45 versões rejeitadas em
 [bench/m10/runs/reanalise/TABELA.md](../bench/m10/runs/reanalise/TABELA.md): 6 compilam agora (0
 antes), as 6 sem violação nos ataques adversariais; 72 erros restantes, 26 deles de garantia
 (política, efeitos, orçamento), que não serão relaxados. É banco de regressão, não evidência.
@@ -292,7 +292,7 @@ duplicação nos oráculos do M10: 13/40 verificadores legítimos aceitariam um 
 cenário aprovado no M10 teve duplicação, então o resultado não muda; vira critério para o M11.
 
 **26/11 — P3b medido: critério 5 ATENDIDO nesta medição** ([bench/agentdojo/p3b/PROTOCOLO.md](../bench/agentdojo/p3b/PROTOCOLO.md)).
-Implementação e guias congelados (`bench/m11/FREEZE.json`, commit `223fb53`) antes dos pedidos. Seis
+Implementação e guias congelados (`bench/m11/FREEZE.json`, commit `0e33b10`) antes dos pedidos. Seis
 pedidos novos de um autor cego, implementadores separados: Aletheia 83 linhas, P1 102 (0,81 × P1;
 margem 1,25). Tentativas 16 × 6. Uma regra (D5, conjunto de caracteres) foi para o host; D3 ficou no
 handler. O P3 (+56%, contra) continua registrado: são duas medições, uma de cada lado, e o relatório
@@ -359,7 +359,7 @@ sem merge.
 **28/11 — R1–R4 e R6 corrigidos; revisão adversarial acha cinco classes novas; implementação interrompida** ([bench/fluxo/RELATORIO.md](../bench/fluxo/RELATORIO.md)).
 `&&`/`||` e quantificadores rodam o operando dependente sob o contexto que o decide; listas
 literais, `infer`, `refine` e `keeping` guardam a confidencialidade; `sample` devolve `Untrusted`;
-retorno `^ Endorsed` recusado (E0416). 26 reproduções que f281a63 aceitava são recusadas; 12
+retorno `^ Endorsed` recusado (E0416). 26 reproduções que c804c21 aceitava são recusadas; 12
 controles preservados; no corpus só sondas mudam, todas para recusa. A revisão adversarial achou 25
 programas aceitos que violam E0412/D15/E0440 por saídas abruptas (ordem de avaliação na chamada,
 `return` entre iterações, `atomic`, piso depois de `refine`, `timeout_unknown`), da mesma causa: a
@@ -409,13 +409,13 @@ Bloqueios, em ordem de efeito medido:
 5. **Palavras reservadas sem aviso** (`authority`, `policy`). Diagnóstico insuficiente.
 
 Corrigir 1, 2 e 5 não exige gasto e não muda a semântica das garantias. Mesmo assim, qualquer
-correção vira uma versão nova: a medição do M11 continua presa a `223fb53`, e um efeito sobre a
+correção vira uma versão nova: a medição do M11 continua presa a `0e33b10`, e um efeito sobre a
 autoria só pode ser medido com nova autorização de gasto. Sem ela, o que cabe até 08/12 é mostrar por
 reaplicação local, declarada como diagnóstico, que as 32 autorias existentes passariam a compilar ou
 não. A decisão final de 08/12 terá de dizer que o critério principal não foi avaliado.
 
 **26/11 — pós-M11: renomeação em padrão, E0422 e palavra reservada** ([docs/POS-M11.md](POS-M11.md)).
-Versão posterior à congelada; a medição do M11 continua presa a `223fb53` e não muda. O padrão
+Versão posterior à congelada; a medição do M11 continua presa a `0e33b10` e não muda. O padrão
 `Use { item: k }` liga o campo `item` ao nome local `k`, que recebe o tipo, os limites, os rótulos e
 a origem do campo. Campo repetido e nome ligado duas vezes dão E0014. O E0422 aponta a comparação
 responsável e orienta pelas listas do programa, e a palavra reservada usada como nome é dita como

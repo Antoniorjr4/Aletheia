@@ -1,5 +1,5 @@
 # v1.0-RC5.1: os quatro achados da revisão da RC5, como testes que falham
-# commit base: c6778c2 (release/v1.0-rc5)
+# commit base: f8432f1 (release/v1.0-rc5)
 $ cargo test -p athc --test rc5 -- an_ill_typed a_rewritten an_accepted ; cargo test -p arx only_the_own_host
 test a_provider_cannot_hand_the_program_an_ill_typed_value ... ok
 test an_accepted_request_is_not_a_completed_effect ... FAILED

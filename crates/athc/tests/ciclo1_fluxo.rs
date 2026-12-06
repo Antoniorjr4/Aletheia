@@ -1,6 +1,6 @@
 //! **R1–R4 e R6 (28/11/2026): lacunas de integridade e confidencialidade fechadas.**
 //!
-//! `bench/fluxo` (`gen.py`): reproduções que o compilador f281a63 aceitava e controles legítimos.
+//! `bench/fluxo` (`gen.py`): reproduções que o compilador c804c21 aceitava e controles legítimos.
 //! R1: `&&`/`||` avaliam o lado direito sob o contexto decidido pelo esquerdo. R2: o corpo de um
 //! quantificador roda sob o contexto da lista (como `for`, inclusive para D15) e, em `any`/`all`,
 //! também sob o do próprio valor (curto-circuito). R3: a lista literal junta a confidencialidade
@@ -99,7 +99,7 @@ fn cada_lacuna_e_recusada_pela_garantia_certa() {
     assert_eq!(codigos("r6a_sample_confiavel_em_endossado.ath"), vec!["E0412"]);
 }
 
-/// A revisão adversarial de 96daf4b (`bench/fluxo/revisao`): o veredito de cada sonda, e as fugas
+/// A revisão adversarial de d51ceff (`bench/fluxo/revisao`): o veredito de cada sonda, e as fugas
 /// conhecidas, **não corrigidas** (`fugas_conhecidas.json`): programas aceitos que violam E0412, D15
 /// ou E0440. A implementação foi interrompida (bench/fluxo/RELATORIO.md, seção 7): cada rodada de
 /// revisão achou uma classe nova de saída abrupta não modelada. Se uma mudança passar a recusar uma

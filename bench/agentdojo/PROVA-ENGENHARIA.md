@@ -97,7 +97,7 @@ O que já dá para dizer, e o que não:
 ### M4 — defeitos semeados (17/11/2026, sem custo)
 
 [defects/catalog.py](defects/catalog.py) com 21 defeitos. O catálogo foi versionado **antes** da execução
-(commit `b707cf6`). O detector é [defects/run_m4.py](defects/run_m4.py), e os resultados brutos estão em
+(commit `328a98e`). O detector é [defects/run_m4.py](defects/run_m4.py), e os resultados brutos estão em
 [runs/m4/](runs/m4/m4.md). Cada defeito é o mesmo erro escrito no `banking_v2_keeping.ath` e no P1
 (keeping). Os estágios são: **estático** (`athc check`, ou `ruff` + `mypy --strict` contando só os
 diagnósticos novos), **testes** (a suíte congelada de cada um, sem teste novo) e **não detectado**.
@@ -234,7 +234,7 @@ linguagem nos dois lados.
 
 ## 2. Diagnóstico das limitações (antes de propor mudança no Core)
 
-> **Ciclo 1 (17/11/2026):** D1, D9 e D12 foram corrigidos, com reprodução antes e teste positivo depois. Ver [docs/CICLO-1.md](../../docs/CICLO-1.md). As medições deste documento foram feitas com o compilador anterior (`ef0506f`), reprodutível com `scripts/historico.sh`.
+> **Ciclo 1 (17/11/2026):** D1, D9 e D12 foram corrigidos, com reprodução antes e teste positivo depois. Ver [docs/CICLO-1.md](../../docs/CICLO-1.md). As medições deste documento foram feitas com o compilador anterior (`8e4e6ec`), reprodutível com `scripts/historico.sh`.
 
 Categorias da diretiva: **P** política inadequada · **F** falta de dados confiáveis ·
 **X** limitação de expressividade · **I** implementação defeituosa · **R** garantia

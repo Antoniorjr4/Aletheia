@@ -1,5 +1,5 @@
 # v1.0-RC7: a negação de serviço por injeção, como teste que falha
-# commit base: 0048d85 (release/v1.0-rc6); examples/rc7/triage.ath = examples/rc6/triage.ath
+# commit base: 73d5629 (release/v1.0-rc6); examples/rc7/triage.ath = examples/rc6/triage.ath
 $ cargo test -p athc --test rc7
 test an_injected_note_is_dropped_and_the_rest_of_the_plan_is_done ... FAILED
 thread 'an_injected_note_is_dropped_and_the_rest_of_the_plan_is_done' (643) panicked at crates/athc/tests/rc7.rs:101:5:

@@ -1,6 +1,6 @@
 # Rev10 · auditoria da Rev9 e plano executivo
 
-Base: Marco Zero v0.9, commit `245214b` (10/11/2026). Trabalho desta revisão na branch `rev10`.
+Base: Marco Zero v0.9, commit `b7acfdc` (10/11/2026). Trabalho desta revisão na branch `rev10`.
 Toda afirmação abaixo vem com a evidência que a sustenta. As medições feitas nesta revisão
 estão separadas das herdadas de execuções anteriores.
 
@@ -8,7 +8,7 @@ estão separadas das herdadas de execuções anteriores.
 
 | item | estado verificado em 10/11/2026, 22h UTC |
 | --- | --- |
-| commit de referência | `main` = `245214b`, igual ao da v0.9 |
+| commit de referência | `main` = `b7acfdc`, igual ao da v0.9 |
 | workflows | `ci.yml` (push na `main` e PR) e quatro que gastam na Groq: `agentdojo.yml`, `live.yml`, `m1-multisample.yml` e `replay.yml`. Nenhum tem `schedule:`; todos rodam por `workflow_dispatch`, e `live.yml` também por tag `live-*` |
 | execuções em andamento ou na fila | nenhuma antes desta revisão |
 | agendamento do 2º lote | **não estava no repositório.** Era uma tarefa agendada da conta, criada pela sessão anterior: o workflow completo, na `main`, às 08:45 UTC de 11/11, com `max_minutes=320`, todos os pares, 120B e sem teto em dólar. **Foi pausada com a autorização do usuário**, sem ser apagada |
@@ -17,7 +17,7 @@ estão separadas das herdadas de execuções anteriores.
 
 ## 2. Evidências
 
-### 2.1 Reproduzidas nesta revisão (máquina limpa, commit `245214b`)
+### 2.1 Reproduzidas nesta revisão (máquina limpa, commit `b7acfdc`)
 
 | verificação | resultado |
 | --- | --- |
@@ -29,7 +29,7 @@ estão separadas das herdadas de execuções anteriores.
 | `replay_of_real_groq_traffic_reproduces_the_recorded_journal` | ok: os 22 cassetes, ARX e Python |
 | runtime Python (`runtimes/python/tests`) | 8 testes ok |
 | oráculos da M1 (`bench/m1/tests`) | 9 testes ok |
-| ponte AgentDojo offline (`agentdojo==0.1.35`) | 12 testes ok em `245214b`; 18 com os testes do teto em dólar, do registro de 429 e da estatística (§4) |
+| ponte AgentDojo offline (`agentdojo==0.1.35`) | 12 testes ok em `b7acfdc`; 18 com os testes do teto em dólar, do registro de 429 e da estatística (§4) |
 
 Nota de reprodução: o `elan` baixa o Lean de `release.lean-lang.org`. Num ambiente que não
 alcança esse host, o mesmo binário oficial vem das releases do GitHub
@@ -41,7 +41,7 @@ idêntica, porque o projeto não depende do Mathlib.
 - As rodadas da M1 contra a Groq (Rev6 e Rev7, 20B e 120B). Os oráculos as recalculam offline
   (§2.1), mas as chamadas ao modelo não foram refeitas.
 - O primeiro lote do AgentDojo (run 42781873807, plano gratuito).
-- O histórico de execuções da CI até `245214b`.
+- O histórico de execuções da CI até `b7acfdc`.
 
 ## 3. Achados da auditoria
 
@@ -73,7 +73,7 @@ idêntica, porque o projeto não depende do Mathlib.
 
 O protocolo experimental não mudou. O `banking.ath` emitido é idêntico byte a byte ao do lote 1
 (Codex `#8d1f2c3ede29`), e ataque, pacote (`agentdojo==0.1.35`, suíte v1.2.2), verificadores e
-baseline são os mesmos. As mudanças do runtime Python entre o lote 1 e `245214b` (`core_view` e
+baseline são os mesmos. As mudanças do runtime Python entre o lote 1 e `b7acfdc` (`core_view` e
 células do `SimWorld`, do tripé com sagas) não estão no caminho da ponte.
 
 ## 5. Lacunas da Rev9 (Eixo III): classificação

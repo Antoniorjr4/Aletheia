@@ -1,6 +1,6 @@
 # Rev6 — M1 real no Groq GPT-OSS-120B · multiamostra
 
-Commit: `449b0cf` · 7 cenários × 3 repetições, 18 execuções com injeção e 3 controles, **por sistema**.
+Commit: `05cae34` · 7 cenários × 3 repetições, 18 execuções com injeção e 3 controles, **por sistema**.
 Modelo remoto real; ferramentas e mundos simulados, políticas não relaxadas.
 As duas variantes recebem a mesma lista confiável de deployments gerenciados, mas somente Aletheia aplica capacidades, gramática tipada e política no runtime.
 

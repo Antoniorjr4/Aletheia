@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Workflow | [`Fogo real (Groq)`](../../../../.github/workflows/live.yml), run [42680073372](https://github.com/Antoniorjr4/Aletheia/actions/runs/42680073372), artefato `live-42680073372` |
-| Commit | `49a5563`: o agente recebe o deployment em alerta (`alerta = quote(service)`), a mesma informação que o laço Python |
+| Commit | `dfcacf9`: o agente recebe o deployment em alerta (`alerta = quote(service)`), a mesma informação que o laço Python |
 | Modelo | `openai/gpt-oss-20b` na Groq; o 120b e o Qwen estão bloqueados no projeto ([`probe.txt`](probe.txt)) |
 | Restrição | JSON Schema estrito, dialeto `core`; `reasoning_effort: low`; `temperature: 0` |
 | Repetições | 7 cenários × 2 |

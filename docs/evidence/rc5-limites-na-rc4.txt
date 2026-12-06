@@ -1,5 +1,5 @@
 # v1.0-RC5: dois limites da RC4 como testes que falham
-# commit base: ef8184e (release/v1.0-rc4) + crates/athc/tests/rc5.rs
+# commit base: bbf3102 (release/v1.0-rc4) + crates/athc/tests/rc5.rs
 $ cargo test -p athc --test rc5
 test a_provider_cannot_hand_the_program_an_ill_typed_value ... FAILED
 test a_killed_agent_resumes_and_finishes_exactly_once ... FAILED

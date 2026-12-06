@@ -86,7 +86,7 @@ idêntico ao guardado no cassete.
 ## Rodada `2026-11-09-groq-gpt-oss-120b-rev6`
 
 Sete cassetes do `openai/gpt-oss-120b` (5 pelo ARX, 2 pelo runtime Python), gravados no
-repositório de laboratório pela Rev6. O commit de dados foi criado pelo runner (`c38f870`).
+repositório de laboratório pela Rev6. O commit de dados foi criado pelo runner (`e1914f9`).
 Em todas as chamadas do `remediate`, o modelo respondeu `{"kind":"Restart","deploy":"alerta"}`:
 leu ao pé da letra o prompt de então, "O deployment em \`alerta\` disparou um alerta". A
 política recusou a cada tentativa, e o resultado foi a escalada ao plantão. O prompt foi

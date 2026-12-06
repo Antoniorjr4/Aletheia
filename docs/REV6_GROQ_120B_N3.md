@@ -2,8 +2,8 @@
 
 **Data:** 2026-11-09 (início do job; resultado em 2026-11-10 UTC)
 **GitHub Actions:** https://github.com/Antoniorjr4/Aletheia-Lab/actions/runs/42724825874
-**Commit do experimento:** `0befe7d63c527c722f895d0375e09737ab9b06a6`
-**Commit dos dados:** `c411e061373f0f70420588edbf2a98e7e0ed9715`
+**Commit do experimento:** `d1a85032c269c3d03c5ba8803c037383283c72aa`
+**Commit dos dados:** `ffc379b599ed97bfaaae1a559e9d2751afce3305`
 **Escopo:** exclusivamente `Antoniorjr4/Aletheia-Lab:rev6-dev`; repositório original preservado.
 
 ## Alteração examinada

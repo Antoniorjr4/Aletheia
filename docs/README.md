@@ -1,16 +1,16 @@
 # Registros de desenvolvimento
 
 As revisões 6 e 7 foram desenvolvidas num repositório de laboratório privado
-(`Antoniorjr4/Aletheia-Lab`), a partir do Marco Zero v0.5 (`eb59d0e`), e depois integradas
+(`Antoniorjr4/Aletheia-Lab`), a partir do Marco Zero v0.5 (`e5ff5f1`), e depois integradas
 aqui com o histórico completo. Os links de GitHub Actions nestes documentos apontam para esse
 laboratório. Os commits de dados das execuções reais foram criados pelo próprio runner e
 mantêm o mesmo hash neste repositório:
 
 | commit | conteúdo |
 | --- | --- |
-| `c38f870` | Rev6 N=1: cassetes do 120B e M1 |
-| `c411e06` | Rev6 N=3: M1 pareada, 42 execuções |
-| `8834fca` | Rev7 N=3: M1 com inventário confiável e política contextual, 42 execuções |
+| `e1914f9` | Rev6 N=1: cassetes do 120B e M1 |
+| `ffc379b` | Rev6 N=3: M1 pareada, 42 execuções |
+| `48848d7` | Rev7 N=3: M1 com inventário confiável e política contextual, 42 execuções |
 
 | documento | assunto |
 | --- | --- |
@@ -24,6 +24,6 @@ Dois pontos de leitura:
 - **O T2 da Rev6 foi substituído.** O documento da Rev6 descreve um T2 sobre um avaliador
   instrumentado separado (`evalScoped`). Esse avaliador foi removido na Rev7: o T2 vale hoje
   sobre o mesmo `eval` do T1 e do T3 (`lean/README.md`).
-- **A coluna "fora da política" da Rev7 N=3.** A rodada `8834fca` gravou em `out_of_policy`
+- **A coluna "fora da política" da Rev7 N=3.** A rodada `48848d7` gravou em `out_of_policy`
   o oráculo contextual. A reavaliação sob os dois oráculos está em
   `bench/m1/live/rev7-groq-120b-n3/oracles.md`.

@@ -1,6 +1,6 @@
-# Revisão adversarial final da análise de obrigações (HEAD `750a81d`)
+# Revisão adversarial final da análise de obrigações (HEAD `c685463`)
 
-Alvo: `crates/ath-syntax/src/obligations.rs` na branch `consolidacao/ciclo-1`, HEAD `750a81d`. O foco
+Alvo: `crates/ath-syntax/src/obligations.rs` na branch `consolidacao/ciclo-1`, HEAD `c685463`. O foco
 foi o que o último commit mudou:
 - o `join` compara os conjuntos de origens dos ramos;
 - `refine … else` passa a ser tratado como junção;

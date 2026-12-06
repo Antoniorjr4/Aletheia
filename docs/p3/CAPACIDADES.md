@@ -93,7 +93,7 @@ journal idêntico byte a byte). Corrigido a partir dos achados:
 
 ## Reproduções dirigidas (26/11, pedidas pelo dono do projeto)
 
-Três casos encontrados por leitura do verificador. Os três **compilavam** em `cbc3e52`; agora são
+Três casos encontrados por leitura do verificador. Os três **compilavam** em `ab13988`; agora são
 recusados, com teste em `crates/athc/tests/ciclo1_revisao.rs`:
 
 | caso | antes | agora |

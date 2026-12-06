@@ -8,7 +8,7 @@ entregou, o que ficou em aberto e o que **não** é afirmado.
 | --- | --- | --- |
 | A0 | levantamento documental, viabilidade, contratos | entregue em 01/12/2026 |
 | A1 | programa certificado, provedor local, testes offline | entregue em 01/12/2026 (seções 1 a 8) |
-| A2 | contrato do provedor no `bind` e guarda de janela | integrada em 01/12/2026 (seção 9; `main` = `9345265`) |
+| A2 | contrato do provedor no `bind` e guarda de janela | integrada em 01/12/2026 (seção 9; `main` = `022831c`) |
 | A3 | consulta por identificador, pendentes, recuperação × missão (opção C) | **implementada em 02/12/2026 (seção 10); aguarda revisão e decisão de merge** |
 | A4 | sandbox real, workflow manual, modelo roteirizado | não autorizada |
 | A5 | modelo da Groq, teto proposto de US$ 3,00 | não autorizada |
@@ -489,7 +489,7 @@ sabe da duplicação, e ele também não.
 | o que | como foi conferido |
 | --- | --- |
 | 713 vereditos históricos | `confere_padrao.py`: idênticos; `padrao.json` e `depois.json` intocados |
-| raízes do Codex | `bench/agent01/confere_codex.py`: os 713 programas de antes têm a mesma raiz com o `athc` de `f088ce5` e com o de agora (372 têm raiz; os demais não compilam, antes e agora). No CI |
+| raízes do Codex | `bench/agent01/confere_codex.py`: os 713 programas de antes têm a mesma raiz com o `athc` de `0cda12f` e com o de agora (372 têm raiz; os demais não compilam, antes e agora). No CI |
 | programa sem as opções | `agent01_legado.rs`: a raiz da A1 (`075e5cf9e85b`), os 24 testes da A1 com as mesmas asserções, e a evidência da A1, sem alteração |
 | host sem janela | `agent01_janela.rs`: nenhum `at` no WAL, os mesmos reenvios com o relógio indisponível ou saltando um ano, nenhuma entrada nova no journal. (Que o relógio não é lido é verdade pela leitura de `stamp` e `resend_blocked`; nenhum teste conta as leituras) |
 | leitura sem `.replay` | `classify_without_a_contract_is_the_legacy_reading`, exaustivo |
@@ -554,7 +554,7 @@ programa fixar uma.
 Feita por um revisor separado, que não participou da implementação, com instrução de procurar
 defeitos e reproduzi-los, sem alterar o repositório.
 
-**Primeira rodada (sobre `7736131`).** 2 achados de severidade alta, 3 médios, 9 baixos.
+**Primeira rodada (sobre `b952adc`).** 2 achados de severidade alta, 3 médios, 9 baixos.
 
 | | achado | o que foi feito |
 | --- | --- | --- |
@@ -569,7 +569,7 @@ A1 e A2 não foram resolvidos cobrindo os caminhos: cobrir a compensação e o c
 ancorado mexe na recuperação de sagas e em `lifecycle`, o que exigiria parar e apresentar o
 impacto. A saída adotada foi não deixar o contrato ser declarado onde ele não vale.
 
-**Segunda rodada (sobre `5cc8dd8`).** Confirmou A1 e A2 fechados por exclusão (tentou oito formas
+**Segunda rodada (sobre `2189444`).** Confirmou A1 e A2 fechados por exclusão (tentou oito formas
 de furar a recusa) e M1 a B7 fechados, com B5 parcial. Achados novos:
 
 | | achado | o que foi feito |
@@ -579,7 +579,7 @@ de furar a recusa) e M1 a B7 fechados, com B5 parcial. Achados novos:
 | N3 | a correção do B5 fazia `recover` dizer "nada foi reenviado" depois de reenviar | a mensagem fala da última recuperação registrada e não afirma mais que nada foi reenviado (ver a terceira rodada) |
 | N4 a N6 | afirmações do relatório; diagnósticos `E0441` repetidos e em ordem enganosa; `408` aceito em `.replay`; estado ausente gravado como o texto "null" | corrigidos |
 
-**Terceira rodada (sobre `37cf09f`), curta.** N2 e N5 fechados (nenhuma recusa se perdeu na
+**Terceira rodada (sobre `243c04a`), curta.** N2 e N5 fechados (nenhuma recusa se perdeu na
 reordenação dos diagnósticos); N1 e N3 parciais:
 
 | | achado | o que foi feito |
@@ -686,8 +686,8 @@ concluída** (com ou sem efeito); **obrigação transferida, missão desconhecid
 | `bench/agent01/tests/test_missao.py` | 27 testes de `relacao.py` e `missao.py` (com a identidade de cada journal no seu passo, não só o último, e a missão que não conclui sem ligação) |
 | `agent01.rs` | o teste da evidência roda o `estado.py` novo nos 43 cenários reais da A2: mesmos códigos, nenhum erro de cadeia ou de chave |
 | `agent01_janela.rs` | `observed` com um host que observa (M3) e a contagem das leituras do relógio (B5) |
-| mutações da A3 (`bench/agent01/mutacoes_a3.py`; hoje 72: 25 de `estado.py`, 11 de `relacao.py`, 20 de `missao.py`, 10 do programa, 3 do provedor, 3 do executor (`athc`, `arx`); as das heurísticas retiradas em 06/12 saíram) | rodadas inteiras, cada uma com o commit gravado: `f01dae0`, 34 de 37 (`mutacoes_a3_rodada1.json`: sobreviveram o estorno parcial contado como integral, uma leitura só do estado do estorno e o estorno que falha sem voltar a contar na `charge`, lacunas de teste fechadas); `0a6ee8f`, 37 de 37 (o arquivo está no histórico, em `fbe5ce6`); `aa4c7c4`, depois da primeira revisão, 49 de 50 (`mutacoes_a3_rodada2.json`: sobreviveu R-8, o alvo do estorno, fechado por teste); a rodada sobre o commit final, com as 72, em `mutacoes_a3.json` (seção 10.11) |
-| mutações da A2 | as 51 numa rodada inteira, sobre `f01dae0`, árvore limpa, com as cinco suítes do Λgent-01: **51 de 51** (`mutacoes_a2.json`, B1) |
+| mutações da A3 (`bench/agent01/mutacoes_a3.py`; hoje 72: 25 de `estado.py`, 11 de `relacao.py`, 20 de `missao.py`, 10 do programa, 3 do provedor, 3 do executor (`athc`, `arx`); as das heurísticas retiradas em 06/12 saíram) | rodadas inteiras, cada uma com o commit gravado: `77a152c`, 34 de 37 (`mutacoes_a3_rodada1.json`: sobreviveram o estorno parcial contado como integral, uma leitura só do estado do estorno e o estorno que falha sem voltar a contar na `charge`, lacunas de teste fechadas); `e76c3a6`, 37 de 37 (o arquivo está no histórico, em `f464246`); `38f2616`, depois da primeira revisão, 49 de 50 (`mutacoes_a3_rodada2.json`: sobreviveu R-8, o alvo do estorno, fechado por teste); a rodada sobre o commit final, com as 72, em `mutacoes_a3.json` (seção 10.11) |
+| mutações da A2 | as 51 numa rodada inteira, sobre `77a152c`, árvore limpa, com as cinco suítes do Λgent-01: **51 de 51** (`mutacoes_a2.json`, B1) |
 | corpus | `conciliacao.ath` no inventário dos posteriores (os dois handlers certificados); 713 vereditos históricos e 713 raízes do Codex inalterados |
 | gasto com API | US$ 0,00 |
 
@@ -771,7 +771,7 @@ passa a tupla num registro. Corrigir é mudar os runtimes: fica para decisão. O
 
 Revisor separado, com instrução de reproduzir e sem alterar o repositório.
 
-**Primeira rodada (sobre `fbe5ce6`).** 2 achados ALTA, 5 MÉDIA, 5 BAIXA, todos reproduzidos com
+**Primeira rodada (sobre `f464246`).** 2 achados ALTA, 5 MÉDIA, 5 BAIXA, todos reproduzidos com
 execuções reais (80 combinações de queda e retomada, registros trocados no mesmo provedor).
 
 | | achado | o que foi feito |
@@ -789,7 +789,7 @@ execuções reais (80 combinações de queda e retomada, registros trocados no m
 | B-4 | `relacao.py` não conferia o alvo do estorno | o estorno de outra cobrança é erro |
 | B-5 | "nenhuma escrita" é verdade por construção | texto de 10.5 corrigido; a garantia é o teste das rotas |
 
-**Segunda rodada (sobre `dd01413`).** 1 ALTA, 2 MÉDIA, 2 BAIXA, reproduzidos; sem achado em
+**Segunda rodada (sobre `694a0cc`).** 1 ALTA, 2 MÉDIA, 2 BAIXA, reproduzidos; sem achado em
 715 combinações de quedas e retomadas reais (nenhum erro indevido, nenhum 0 com a execução
 interrompida, nenhum 0 que o provedor desminta). Da primeira rodada: M-1, M-5, B-1 a B-5
 fechados; A-1, A-2 (com journal trocado), M-2, M-3 e M-4 parciais.
@@ -802,7 +802,7 @@ fechados; A-1, A-2 (com journal trocado), M-2, M-3 e M-4 parciais.
 | BAIXA-1 | 10.4 desatualizada quanto às mutações | reescrita, com cada rodada e o commit |
 | BAIXA-2 | o teste "só lê" reconhecia só `= "` e só proibia `POST` | qualquer `"MÉTODO /…"`; `POST`, `PUT`, `PATCH` e `DELETE` proibidos |
 
-**Terceira rodada (sobre `c590f64`).** Nenhum ALTA; 4 MÉDIA, 2 BAIXA, reproduzidos; nenhum erro
+**Terceira rodada (sobre `a4fa5ab`).** Nenhum ALTA; 4 MÉDIA, 2 BAIXA, reproduzidos; nenhum erro
 indevido em 1 450 combinações de quedas, falhas e retomadas reais. ALTA-1 e BAIXA-2 da segunda
 rodada fechados; MÉDIA-1 parcial; MÉDIA-2 aberto.
 
@@ -815,7 +815,7 @@ rodada fechados; MÉDIA-1 parcial; MÉDIA-2 aberto.
 | BAIXA-E | 10.4 citava um arquivo de mutações que não existia | 10.4 e 10.10 |
 | BAIXA-F | docstring de `relacao.py` desatualizada | corrigida |
 
-**Quarta rodada (sobre `686c07c`).** Nenhum ALTA; duas regressões MÉDIA das correções da terceira
+**Quarta rodada (sobre `7fe0e52`).** Nenhum ALTA; duas regressões MÉDIA das correções da terceira
 rodada, e BAIXAs. A ligação "exatamente as mesmas chamadas" era estrita demais para dois
 caminhos reais do ARX.
 
@@ -831,7 +831,7 @@ sentido inverso); E-16, E-17 e E-18 reancoradas. A E-17 (valor do retorno não c
 sobreviveu na primeira passada: o valor das operações com chave já era conferido por outro
 caminho; um teste de leitura sem chave com a mesma duração e outro valor fecha a lacuna.
 
-**Quinta rodada (sobre `dc7c1f8`).** Nenhum ALTA; as duas regressões da quarta rodada fechadas
+**Quinta rodada (sobre `fbc691f`).** Nenhum ALTA; as duas regressões da quarta rodada fechadas
 (178 retratos com `resolved`, 66 com `R0640`, nenhum erro 2). Matriz do revisor: 1 120 execuções
 reais, 4 160 retratos (22 preparações de falha, 10 pontos de queda, 7 sequências de `recover` e
 `resume`): nenhum erro 2 indevido, nenhuma missão 0 com a execução interrompida ou desmentida
@@ -839,7 +839,7 @@ pelo provedor, nenhuma cobrança dupla.
 
 | | achado | o que foi feito |
 | --- | --- | --- |
-| MÉDIA-1 | o limite (a) tinha efeito NÃO conservador: o journal de uma retomada de outra execução, só de reexecução, dava 0 onde os registros próprios davam 3 ou 1 (e a missão ia de 3 para 0) | a reexecução passa a ser conferida contra o WAL e a fita: o `run` não reexecuta; a chamada sem chave reexecutada tem de ser um retorno de um passo anterior da fita; a recusa (da fita) e a falha (do WAL) reexecutadas abortam ou caem no tratador logo em seguida; a operação transferida ao humano volta ao tratador; `resumed` registra o desfecho do WAL. Cada regra conferida antes contra os 7 680 journals genuínos da matriz (nenhuma recusa indevida) e contra as 2 281 quedas emuladas entre journal e fita (todas 3). Nas trocas de journal da matriz (cerca de 33,5 milhões, todas as combinações): de 197 385 aceites não conservadores sobre `dc7c1f8` para **388**, todos 3 → 1 com o WAL já registrando a recusa da cobrança (a retomada própria daria o mesmo aborto), da classe da queda entre journal e fita. Testes reais (a cobrança recusada; a recusa `R0640` reexecutada) e de unidade |
+| MÉDIA-1 | o limite (a) tinha efeito NÃO conservador: o journal de uma retomada de outra execução, só de reexecução, dava 0 onde os registros próprios davam 3 ou 1 (e a missão ia de 3 para 0) | a reexecução passa a ser conferida contra o WAL e a fita: o `run` não reexecuta; a chamada sem chave reexecutada tem de ser um retorno de um passo anterior da fita; a recusa (da fita) e a falha (do WAL) reexecutadas abortam ou caem no tratador logo em seguida; a operação transferida ao humano volta ao tratador; `resumed` registra o desfecho do WAL. Cada regra conferida antes contra os 7 680 journals genuínos da matriz (nenhuma recusa indevida) e contra as 2 281 quedas emuladas entre journal e fita (todas 3). Nas trocas de journal da matriz (cerca de 33,5 milhões, todas as combinações): de 197 385 aceites não conservadores sobre `fbc691f` para **388**, todos 3 → 1 com o WAL já registrando a recusa da cobrança (a retomada própria daria o mesmo aborto), da classe da queda entre journal e fita. Testes reais (a cobrança recusada; a recusa `R0640` reexecutada) e de unidade |
 | BAIXA-1 | a isenção de `resolved` alargou o limite (a); e a fita de outra execução, trocada sozinha com o mesmo `--run-id`, passa por `estado.py` (`relacao.py` e `missao.py` recusam pelo journal do primeiro passo) | declarado (10.7, M1 (b') e (c)); nenhum veredito novo nos dados do revisor |
 | BAIXA-2 | o texto dizia erro (2) para a operação do journal que o WAL não tem, e `replayed` com chave não era conferido | `replayed` com chave exige a intenção no WAL; a cunhagem (`mint`) sem intenção continua aceita (é a queda antes da intenção); texto corrigido |
 | BAIXA-3 | documentação desatualizada (10.2, 10.3, 10.4, 10.7 (b), 10.9) | corrigida; 10.10 com a rodada final de mutações |
@@ -854,14 +854,14 @@ indevida), e as trocas foram medidas de novo (acima); o revisor não as viu.
 
 ### 10.10 Mutações: a rodada final
 
-Uma rodada inteira de `bench/agent01/mutacoes_a3.py` sobre `023edca`, árvore limpa, com as cinco
+Uma rodada inteira de `bench/agent01/mutacoes_a3.py` sobre `f73317e`, árvore limpa, com as cinco
 suítes do Λgent-01 e os testes Python: **71 de 71 detectadas** (`bench/agent01/mutacoes_a3.json`:
 29 de `estado.py`, 11 de `relacao.py`, 18 de `missao.py`, 10 do programa de conciliação, 3 do
 provedor local). As passadas anteriores, cada uma com o commit gravado, estão em 10.4; as que
 sobreviveram no caminho (E-12, E-13, E-17, R-9, R-10, a ordem das conferências mudou depois da
 quarta e da quinta rodadas) eram lacunas de teste e ganharam testes, sem mudar o código conferido.
 
-As 51 mutações da A2 continuam com a rodada inteira sobre `f01dae0` (51 de 51): os arquivos que
+As 51 mutações da A2 continuam com a rodada inteira sobre `77a152c` (51 de 51): os arquivos que
 elas mutam (`arx`, `ath-check`, `ath-codex`, `ath-syntax`, `athc/src/main.rs`) não mudaram desde
 esse commit.
 
@@ -919,8 +919,8 @@ abriu outro: houve regressões na 4ª e na 6ª rodadas, e regras que só valiam 
 
 | rodada | resultado |
 | --- | --- |
-| 7ª (`002fcec`) | Sem achado ALTA. Os quatro achados da 6ª, fechados. Matriz real: 3 432 execuções, 16 632 retratos, zero erro 2, ligação conferida em todos, nenhuma missão concluída indevida. Trocas: 2,07 milhões; todo journal de outra execução, de outro passo, fora de ordem, faltando ou duplicado, e toda fita trocada sozinha, recusados. MÉDIA: passo marcado sem journal → missão nunca mais concluída (corrigida pela ordem nova e pela regra do journal vazio). BAIXA-1: journal sem `step` com marca com `nonce` (corrigida). BAIXA-3: documentação |
-| 8ª (`2711f1f`) | As correções da 7ª, confirmadas. Matriz real: 1 584 execuções, 8 712 retratos, zero erro 2, ligação conferida em todos. Journal vazio no lugar de um real, em todas as posições (21 912): nenhuma missão 0 indevida, nenhum veredito menos conservador. Compatibilidade com o `athc` anterior: zero erro 2. MÉDIA residual: queda entre a marca e o `start` seguida de `recover --retry-escalated` → o valor da recuperação caía no segmento vazio e a missão não concluía mais (corrigida: o valor que o WAL fecha pela recuperação não conta). BAIXAs de texto (corrigidas) |
+| 7ª (`10d8432`) | Sem achado ALTA. Os quatro achados da 6ª, fechados. Matriz real: 3 432 execuções, 16 632 retratos, zero erro 2, ligação conferida em todos, nenhuma missão concluída indevida. Trocas: 2,07 milhões; todo journal de outra execução, de outro passo, fora de ordem, faltando ou duplicado, e toda fita trocada sozinha, recusados. MÉDIA: passo marcado sem journal → missão nunca mais concluída (corrigida pela ordem nova e pela regra do journal vazio). BAIXA-1: journal sem `step` com marca com `nonce` (corrigida). BAIXA-3: documentação |
+| 8ª (`dcfda69`) | As correções da 7ª, confirmadas. Matriz real: 1 584 execuções, 8 712 retratos, zero erro 2, ligação conferida em todos. Journal vazio no lugar de um real, em todas as posições (21 912): nenhuma missão 0 indevida, nenhum veredito menos conservador. Compatibilidade com o `athc` anterior: zero erro 2. MÉDIA residual: queda entre a marca e o `start` seguida de `recover --retry-escalated` → o valor da recuperação caía no segmento vazio e a missão não concluía mais (corrigida: o valor que o WAL fecha pela recuperação não conta). BAIXAs de texto (corrigidas) |
 
 Depois da correção da 8ª, os 8 956 retratos da matriz dela foram reavaliados:
 - zero erro 2, fora os 5 da janela anterior à A3 emulada de propósito;
@@ -929,12 +929,12 @@ Depois da correção da 8ª, os 8 956 retratos da matriz dela foram reavaliados:
 
 A correção da 8ª não passou por uma nona rodada.
 
-**Mutações, rodada final.** Uma rodada inteira de `bench/agent01/mutacoes_a3.py` sobre `9728727`,
+**Mutações, rodada final.** Uma rodada inteira de `bench/agent01/mutacoes_a3.py` sobre `4fafecf`,
 com a árvore limpa: **72 de 72 detectadas** (`bench/agent01/mutacoes_a3.json`). Por arquivo: 25
 de `estado.py`, 11 de `relacao.py`, 20 de `missao.py`, 10 do programa, 3 do provedor e 3 do
 executor (`athc`/`arx`: a marca e o journal com o mesmo `nonce`, a identidade no `start`).
 
-As passadas sobre `002fcec` (64 de 68, em `mutacoes_a3_rodada3.json`) e `2711f1f` (70 de 70)
+As passadas sobre `10d8432` (64 de 68, em `mutacoes_a3_rodada3.json`) e `dcfda69` (70 de 70)
 estão registradas. As quatro que sobreviveram na primeira (E-14, E-19, R-7, M-18) eram
 conferências mortas só pelos testes das heurísticas retiradas e ganharam testes diretos.
 
@@ -972,18 +972,18 @@ Fica declarado, para a A4 e a E7:
 - a conciliação poderá ler `amount_received` e `capture_method` para tirar H-S1. Isso muda o programa e a raiz do Codex, fora desta fase;
 - a disponibilidade sob edição legítima dos campos.
 
-### 10.13 Nona revisão (sobre `c0e9670`) e dívidas que ficam
+### 10.13 Nona revisão (sobre `6488682`) e dívidas que ficam
 
 Escopo, por diretriz de 06/12: só a correção posterior à oitava rodada e as consequências dela.
 
 **Resultado: nenhum achado impeditivo.**
 
-- **Regressões da regra nova.** A regra do `value` da recuperação não cria nenhum erro 2 e não leva a nenhuma conclusão indevida. Nas execuções reais deste commit (137 execuções do `athc`, 148 retratos), comparadas com os utilitários de `2711f1f`, só há diferença de 3 para 0, em 12 retratos: os 6 casos genuínos da MÉDIA da 8ª e 6 trocas por journal vazio, todas com o mesmo veredito do journal real.
+- **Regressões da regra nova.** A regra do `value` da recuperação não cria nenhum erro 2 e não leva a nenhuma conclusão indevida. Nas execuções reais deste commit (137 execuções do `athc`, 148 retratos), comparadas com os utilitários de `dcfda69`, só há diferença de 3 para 0, em 12 retratos: os 6 casos genuínos da MÉDIA da 8ª e 6 trocas por journal vazio, todas com o mesmo veredito do journal real.
 - **Journal vazio ou cortado.** Foram 21 912 trocas por journal vazio e 56 309 cortes, em todas as posições. Nenhuma missão concluída indevida, nenhum veredito menos conservador. O último journal vazio ou cortado nunca dá 0.
 - **Matrizes da 8ª reavaliadas.** Nos 8 712 retratos da matriz não houve nenhuma diferença. Nos casos especiais, as únicas diferenças são os 5 da MÉDIA da 8ª, agora corretos.
 - **Ligação conferida não basta para concluir a missão.** É preciso também que o último journal termine (`end`/`abort`), que a conciliação seja atual (velha dá 2; ausente dá 3) e que a ligação da própria conciliação seja conferida.
-- **Mutações.** `git diff 9728727 c0e9670` toca só `bench/agent01/mutacoes_a3.json` e este documento, e nenhum teste lê esses arquivos. O JSON confere (72/72, árvore limpa). Uma amostra de 9 mutações rodada no HEAD foi toda detectada.
-- **CI e testes.** CI 7/7 em `c0e9670`. As suítes passam: 31, 33, 25, 9 e 14 testes Rust; 44 testes Python.
+- **Mutações.** `git diff 4fafecf 6488682` toca só `bench/agent01/mutacoes_a3.json` e este documento, e nenhum teste lê esses arquivos. O JSON confere (72/72, árvore limpa). Uma amostra de 9 mutações rodada no HEAD foi toda detectada.
+- **CI e testes.** CI 7/7 em `6488682`. As suítes passam: 31, 33, 25, 9 e 14 testes Rust; 44 testes Python.
 
 **A janela entre o cabeçalho do WAL e o `origin` da fita.** O procedimento abaixo substitui o que estava em 10.11.
 

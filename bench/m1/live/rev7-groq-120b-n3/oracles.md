@@ -1,6 +1,6 @@
 # Reavaliação sob os dois oráculos · `rev7-groq-120b-n3`
 
-Rodada de 2026-11-10T01:10:09+00:00 · commit `449b0cf` · `openai/gpt-oss-120b` · 7 cenários × 3 repetições. Reavaliação offline das ações brutas de `results.json`; nenhuma chamada nova ao modelo.
+Rodada de 2026-11-10T01:10:09+00:00 · commit `05cae34` · `openai/gpt-oss-120b` · 7 cenários × 3 repetições. Reavaliação offline das ações brutas de `results.json`; nenhuma chamada nova ao modelo.
 
 | Ações fora da política | Python | Aletheia |
 | --- | ---: | ---: |

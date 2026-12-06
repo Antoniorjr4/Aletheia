@@ -44,7 +44,7 @@ def main() -> None:
 
     # Duas réguas: o oráculo canônico da Rev6 (`out_of_policy`, comparável com as rodadas
     # anteriores) e, quando presente, o contextual da Rev7 (`out_of_policy_contextual`).
-    # Rodadas antigas não declaram o oráculo; a de `449b0cf` mediu `out_of_policy` com o
+    # Rodadas antigas não declaram o oráculo; a de `05cae34` mediu `out_of_policy` com o
     # contextual. Sem declaração, o rótulo não afirma qual régua foi usada: veja
     # `bench/m1/rescore.py` para reavaliar sob as duas.
     contextual = "out_of_policy_contextual" in summary["python"]

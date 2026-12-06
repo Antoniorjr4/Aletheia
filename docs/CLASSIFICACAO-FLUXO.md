@@ -1,6 +1,6 @@
 # Classificação dos casos conhecidos de fluxo de informação (28/11/2026)
 
-Estado em 775a09b. **E0412, D15 e E0440 não têm demonstração completa na implementação atual**:
+Estado em 2670978. **E0412, D15 e E0440 não têm demonstração completa na implementação atual**:
 há programas aceitos pelo compilador que as contrariam, reproduzidos nos dois runtimes.
 
 A classificação é por caso, em [bench/fluxo/classificacao.json](../bench/fluxo/classificacao.json).

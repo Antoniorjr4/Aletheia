@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Diagnóstico posterior às correções: o compilador congelado (223fb53) × a versão nova, sobre os
+"""Diagnóstico posterior às correções: o compilador congelado (0e33b10) × a versão nova, sobre os
 mesmos arquivos, sem editar nenhum deles.
 
 Para cada programa `.ath`: aceito ou não, códigos e mensagens dos diagnósticos, raiz do Codex e o

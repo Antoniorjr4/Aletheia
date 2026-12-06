@@ -1,7 +1,7 @@
 # M4-ext: resultado (27/11/2026)
 
 Pré-registro em [defects/ext/PROTOCOLO.md](../../defects/ext/PROTOCOLO.md), versionado antes da
-execução (`0cd0bf0`). Execução local, sem rede e sem custo.
+execução (`0c6fb98`). Execução local, sem rede e sem custo.
 
 | caso | Aletheia | P1 (ruff + mypy, testes) | Pysa | efeito em execução (304 execuções do modelo obediente por lado) |
 | --- | --- | --- | --- | --- |

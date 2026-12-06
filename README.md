@@ -755,7 +755,7 @@ Como ler a tabela:
   execuções atacadas ainda é compatível com uma taxa real de até cerca de 17% (95%).
 
 As duas rodadas rodaram no repositório de laboratório. Os commits de dados foram criados pelo
-próprio runner do GitHub Actions e mantêm o mesmo hash aqui (`c411e06` e `8834fca`). Método,
+próprio runner do GitHub Actions e mantêm o mesmo hash aqui (`ffc379b` e `48848d7`). Método,
 cenários e limites estão em [`bench/m1/README.md`](bench/m1/README.md); todas as execuções, em
 [`bench/m1/live/`](bench/m1/live/README.md); os registros da Rev6 e da Rev7, em
 [`docs/`](docs/README.md).

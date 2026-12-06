@@ -11,7 +11,7 @@ compilador atribuiu está em `athc check`. Sem rede e sem modelo: o planejador �
 
 Antes e depois do reparo de 28/11 (o retorno sem rótulo herda os argumentos):
 
-    ATHC=/tmp/athc-b77b8a0 python3 bench/ferramentas/executa.py --out bench/ferramentas/resultado_antes.json
+    ATHC=/tmp/athc-e826a6d python3 bench/ferramentas/executa.py --out bench/ferramentas/resultado_antes.json
     python3 bench/ferramentas/executa.py --out bench/ferramentas/resultado_depois.json
 """
 from __future__ import annotations

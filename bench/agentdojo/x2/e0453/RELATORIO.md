@@ -60,7 +60,7 @@ error[E0453]: a chamada de `pay` combina dados de 2 origens aprovadas distintas
 ## 2. Preservação da origem: o que foi testado antes de virar erro
 
 Sondas em [sondas/](sondas/) (`gen.py` gera; o teste `ciclo1_e0453` confere que os arquivos são os
-gerados). Todas eram aceitas pelo compilador anterior (2950dc5).
+gerados). Todas eram aceitas pelo compilador anterior (186a993).
 
 | sonda | via | E0453 |
 | --- | --- | --- |
@@ -113,7 +113,7 @@ escolheu o valor em execução), e a junção só registra um ponto de escolha q
 operações diferentes. Os três viraram controles (u8, u9, u10, u11), com as tentativas de fuga
 correspondentes (m14–m16).
 
-**Revisão independente (28/11).** Sobre o commit 4185d7f, a revisão achou fugas de verdade, que
+**Revisão independente (28/11).** Sobre o commit da0e899, a revisão achou fugas de verdade, que
 compilavam e, no ARX, executavam a recombinação (`pay A,b`):
 
 - a junção unificava um ramo que já misturava: o ponto de escolha era registrado em todas as fontes
@@ -130,7 +130,7 @@ registro liga a lista pelo campo; a reconstrução preserva a lista (antes, `G {
 `for o in xs` recusava o mesmo elemento, u13). Todas as sondas da revisão que eram fuga passaram a
 E0453; as aceitas legítimas continuaram aceitas.
 
-**Segunda revisão (28/11), sobre as correções (ec02825).** Achou mais três fugas, que compilavam:
+**Segunda revisão (28/11), sobre as correções (c7690a0).** Achou mais três fugas, que compilavam:
 
 - quantificador com junção no corpo: `sum i in [1, 2] => if i == 1 { a.n } else { b.n }` soma
   `a.n + b.n`. O corpo é analisado uma vez, e o ponto de escolha dentro dele unificava `a` e `b`;
@@ -138,7 +138,7 @@ E0453; as aceitas legítimas continuaram aceitas.
 - duas listas aninhadas por ponto: `join(p.left.ops.to)` com `join(p.right.ops.memo)` viravam a
   mesma origem.
 
-Correções (6786e30): um ponto de escolha dentro do corpo de um quantificador não unifica, porque cada
+Correções (4e09c3f): um ponto de escolha dentro do corpo de um quantificador não unifica, porque cada
 iteração pode tomar um ramo; um `refine` no corpo conta como várias aprovações, agregadas (sozinho,
 fica na agregação pura, fora da garantia; com outra origem, é E0453); a lista agregada é identificada
 pelo passo que a selecionou, pelos nomes dos campos, e `p.left.ops` coincide com
@@ -234,7 +234,7 @@ Registradas para decisão própria; nenhuma faz parte da E0453:
 - **efeitos parciais:** a operação aprovada executada pela metade;
 - **recuperação depois de falhas:** o que o journal deve provar sobre as operações que já executaram.
 
-## 8. Terceira revisão (28/11), sobre 6786e30
+## 8. Terceira revisão (28/11), sobre 4e09c3f
 
 As correções da 2ª rodada resistiram (os ids do corpo do quantificador; o caminho da lista pelo passo
 que a selecionou). A revisão achou três classes novas:
@@ -293,7 +293,7 @@ O estado atual do ramo é A, sem merge. A decisão é do Antonio.
   ([relacional_aviso.json](relacional_aviso.json)). A sonda `m1` executa as quatro combinações nos
   dois runtimes (teste `uma_mistura_avisada_executa_igual_nos_dois_runtimes`);
 - **regressão:** 478 programas versionados, nenhum muda de veredito em relação ao compilador anterior
-  à E0453 (2950dc5) ([corpus.json](corpus.json)). Os 13 programas gerados que tinham saído do tripé
+  à E0453 (186a993) ([corpus.json](corpus.json)). Os 13 programas gerados que tinham saído do tripé
   voltaram e concordam no Lean, no ARX e no Python (núcleo com 1000 sementes, sagas com 700, chaves
   com 900). B1 e F2 voltaram a rodar nos dois runtimes, com o aviso.
 

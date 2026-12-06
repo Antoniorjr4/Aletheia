@@ -72,7 +72,7 @@ auditoria posterior achou programas aceitos que as violam, alguns anteriores ao 
 - **Autoria:** M10 e M11 desfavoráveis. A contribuição da familiaridade do modelo com Python não foi
   isolada da contribuição da linguagem, do guia e dos diagnósticos.
 - **Correções pós-M11 sem efeito medido:** renomeação de campo no padrão, texto da E0422, palavra
-  reservada. A medição do M11 continua presa a `223fb53`; o efeito sobre a autoria só se mede com nova
+  reservada. A medição do M11 continua presa a `0e33b10`; o efeito sobre a autoria só se mede com nova
   autoria paga.
 - **Vocabulário de política:** faixa numérica numa linha confiável; conjunto de caracteres (D5 do
   P3b, que foi para o host); relação entre campos de operações diferentes (X2, só aviso).
@@ -86,7 +86,7 @@ auditoria posterior achou programas aceitos que as violam, alguns anteriores ao 
   em `atomic`; uma adversarial de R1–R4/R6 e das extensões de `atomic` (25 fugas, cinco classes). As
   sondas de todas estão versionadas com o veredito conferido em teste.
 - **PR #17**, ramo `consolidacao/ciclo-1`: rascunho, aberto, sem merge. CI verde nos 7 jobs a cada
-  push, inclusive as provas Lean; o último conferido antes deste documento foi 775a09b.
+  push, inclusive as provas Lean; o último conferido antes deste documento foi 2670978.
 
 ## 7. Proposta de Ciclo 2 (não autorizada)
 

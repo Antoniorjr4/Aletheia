@@ -9,8 +9,8 @@ rede. O documento de saída registra o commit testado e se a árvore estava limp
 
     python3 bench/agent01/mutacoes_a3.py [--out bench/agent01/mutacoes_a3.json] [--so E-1,M-2] [--ancoras]
 
-As rodadas inteiras ficam versionadas: `mutacoes_a3_rodada1.json` (f01dae0, 34/37),
-`mutacoes_a3_rodada2.json` (aa4c7c4, 49/50) e `mutacoes_a3.json` (a rodada sobre o commit final,
+As rodadas inteiras ficam versionadas: `mutacoes_a3_rodada1.json` (77a152c, 34/37),
+`mutacoes_a3_rodada2.json` (38f2616, 49/50) e `mutacoes_a3.json` (a rodada sobre o commit final,
 gravada por `--out`).
 """
 import json, os, subprocess, sys

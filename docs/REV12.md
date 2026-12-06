@@ -1,6 +1,6 @@
 # Rev12 — Convergência semântica
 
-Branch `rev12`, a partir de `rev11` (c8e4ceb). Gasto Groq: US$ 0,00 (nenhuma chamada paga, nenhum
+Branch `rev12`, a partir de `rev11` (0280636). Gasto Groq: US$ 0,00 (nenhuma chamada paga, nenhum
 workflow pago, agendamento pausado intocado). Os experimentos oficiais, os journals e a matriz
 adversarial da Rev11 não mudam.
 

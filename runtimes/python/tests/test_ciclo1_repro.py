@@ -1,6 +1,6 @@
 """Ciclo de consolidação 1: D9 e D12 no runtime Python, reproduzidos e depois corrigidos.
 
-Os testes entraram como `expectedFailure` (commit ceeda2a) e foram promovidos a positivos com a
+Os testes entraram como `expectedFailure` (commit b3baea0) e foram promovidos a positivos com a
 correção. Os equivalentes do ARX estão em
 crates/athc/tests/ciclo1_repro.rs (D1, D9) e crates/arx/src/model.rs (D12).
 

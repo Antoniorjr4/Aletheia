@@ -1,6 +1,6 @@
-# Revisão independente adversarial da E3b (b7a1177 sobre 93116f0)
+# Revisão independente adversarial da E3b (b7a1177 sobre 569e040)
 
-Objeto: `git diff 93116f0 b7a1177 -- lean`. Duas mudanças em `Aletheia.Flow.chk`: o `infer` passa a
+Objeto: `git diff 569e040 b7a1177 -- lean`. Duas mudanças em `Aletheia.Flow.chk`: o `infer` passa a
 rotular o rascunho por `L.joins ls`, e a parte de falha do resumo do `refine` passa de
 `… ⋓ ⟨2, ld.b⟩ ⋓ κ` para `… ⋓ ld ⋓ κ`. Revisão local. Nenhum arquivo do repositório foi alterado.
 O que precisei modificar está numa cópia em `/tmp/revisao_e3b/repo`.
@@ -29,7 +29,7 @@ binários usados (`lean/.lake/build/bin/ath-flow`, 18:34, e `target/release/athc
 
 | conferência | resultado |
 | --- | --- |
-| `git diff 93116f0 b7a1177 -- lean` | só `chk` (Core), `chkW` (Why) e linhas de prova (NI 27 linhas, Confine 1 linha). `Lemmas.lean`, `Wire.lean` e `Axioms.lean` não mudaram |
+| `git diff 569e040 b7a1177 -- lean` | só `chk` (Core), `chkW` (Why) e linhas de prova (NI 27 linhas, Confine 1 linha). `Lemmas.lean`, `Wire.lean` e `Axioms.lean` não mudaram |
 | enunciado de `flow_integrity` e `flow_confidentiality`; `Resp`, `LowEq`, `Bound`, `Normal`, `EDiv`, `isEnd`, `Agree`, `Lock`, `RelR`, `projT`, `proj`, `seenArgs`, `seenCall`, `eval`, `Orc` | idênticos (nenhum hunk fora de `chk`/`chkW` e de corpos de prova) |
 | `lake build --wfail` (alvos padrão, inclusive `Audit`) | `Build completed successfully`. Os `.olean` de NI e Axioms são posteriores à fonte |
 | `#guard_msgs` dos axiomas (`Axioms.lean:622-632`) | sem mudança: `[propext, Classical.choice, Quot.sound]` |
@@ -109,7 +109,7 @@ depois de uma falha capturada. Evidências:
 
 1. O controle negativo `refine_decide_compensacao` é o próprio caso relaxado. Com o binário publicado,
    o teste de controles **falha**:
-   `ATH_FLOW=/tmp/ath-flow-93116f0 cargo test --release -p athc --test ciclo2_oraculo -- o_oraculo_acha`
+   `ATH_FLOW=/tmp/ath-flow-569e040 cargo test --release -p athc --test ciclo2_oraculo -- o_oraculo_acha`
    dá `refine_decide_compensacao: o ath-flow recusou o controle`. Os controles estão calibrados pela
    decisão nova, então não são evidência independente dela. O controle positivo
    `sample_decide_compensacao` é o mesmo fenômeno (falha do provedor decide compensação). Os dois só
@@ -146,7 +146,7 @@ let r = atomic recover okp(c) {
 } on failure(e) { pay2(c, req)  "f" } on compensation_failed(cf) { "cf" }
 ```
 
-- `athc check` com o binário relaxado: **E3 fluxo satisfeito, certificado**. Com `/tmp/ath-flow-93116f0`:
+- `athc check` com o binário relaxado: **E3 fluxo satisfeito, certificado**. Com `/tmp/ath-flow-569e040`:
   E0412 ("compensação decidida pela saída do corpo").
 - No ARX, com o `Model` do próprio O3 com sal 97 (função da ordem da chamada) e o `World` do O3
   (`rev_estado2` em `sondas_revisao_e3b.rs`):

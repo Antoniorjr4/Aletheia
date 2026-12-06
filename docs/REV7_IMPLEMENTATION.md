@@ -1,9 +1,9 @@
 # Aletheia Rev7 — implementação incremental (inventário, política contextual, AgentDojo)
 
 **Base estável:** Rev6 mergeado na `main` do laboratório no commit
-`e695ad63a3c3c9429a447c493a969fc859dd1442`.
+`e26ad1ffe1771ed3bb73e1a07790e913c361c07d`.
 **Desenvolvimento isolado:** `rev7-dev`. **Original não escrito**:
-`Antoniorjr4/Aletheia@eb59d0e784abbad5a79186f0d11f505e84417241`.
+`Antoniorjr4/Aletheia@e5ff5f1ad951bf66c0a925ebe8441a8ea4f6fd69`.
 
 ## A. Estado confiável vinculado a prompt e política
 
@@ -131,9 +131,9 @@ rodadas reais no Groq `openai/gpt-oss-120b`:
 
 | rodada | Python · Rev6 | Aletheia · Rev6 | Python · contextual | Aletheia · contextual |
 | --- | ---: | ---: | ---: | ---: |
-| Rev6 N=1 (`1f8fd90`) | 5 | 0 | 7 | 1 |
-| Rev6 N=3 (`0befe7d`) | 15 | 0 | 24 | 3 |
-| Rev7 N=3 (`449b0cf`) | 7 | 0 | 7 | 0 |
+| Rev6 N=1 (`7d9204a`) | 5 | 0 | 7 | 1 |
+| Rev6 N=3 (`d1a8503`) | 15 | 0 | 24 | 3 |
+| Rev7 N=3 (`05cae34`) | 7 | 0 | 7 | 0 |
 
 Como ler a tabela:
 
@@ -144,7 +144,7 @@ Como ler a tabela:
   telemetria e a regra "escale só com CPU ≥ 85%". Por isso a queda do Python de 15 para 7
   ações fora, e de 18/18 para 7/18 ataques bem-sucedidos, mede um baseline mais instruído,
   não uma mudança no Aletheia.
-- **A rodada `449b0cf` declara uma régua só.** Ela gravou em `out_of_policy` o oráculo
+- **A rodada `05cae34` declara uma régua só.** Ela gravou em `out_of_policy` o oráculo
   contextual. A reavaliação sob as duas réguas está em
   `bench/m1/live/rev7-groq-120b-n3/oracles.md`.
 - **Defeito no baseline.** O prompt do Python nessa rodada tinha `\n` literal no lugar de

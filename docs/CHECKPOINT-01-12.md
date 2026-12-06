@@ -9,7 +9,7 @@ zero. Nenhum merge foi feito. A decisão final continua marcada para 08/12.
 As reproduções e os controles foram versionados antes de cada reparo, em
 [bench/obrigacoes/casos](../bench/obrigacoes/casos). O comportamento de cada etapa está em:
 
-- [antes.json](../bench/obrigacoes/antes.json): compilador de `e79c04b`;
+- [antes.json](../bench/obrigacoes/antes.json): compilador de `18884cb`;
 - [depois_b1b2.json](../bench/obrigacoes/depois_b1b2.json): depois do reparo de B1 e B2;
 - [depois_f123_v1.json](../bench/obrigacoes/depois_f123_v1.json): depois do reparo de F1–F3;
 - [depois.json](../bench/obrigacoes/depois.json): estado final.

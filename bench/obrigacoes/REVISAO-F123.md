@@ -1,7 +1,7 @@
 # Revisão adversarial do segundo reparo (F1/F2/F3) da análise de obrigações
 
 Alvo: o diff não commitado de `crates/ath-syntax/src/obligations.rs`, na branch `consolidacao/ciclo-1`
-(HEAD `f267d44`).
+(HEAD `b61d8cc`).
 
 Tudo foi feito localmente. Não usei modelo pago nem `--real`, não disparei workflow e não fiz commit
 nem push. O worktree do usuário ficou como estava. Para compilar o HEAD, criei um worktree temporário
@@ -12,7 +12,7 @@ Compiladores comparados:
 | nome | binário | o que é |
 |---|---|---|
 | **antes** | `/tmp/athc-antes` | antes de B1/B2 |
-| **HEAD** | `/tmp/athc-head` | `f267d44`, com B1/B2 e sem este diff |
+| **HEAD** | `/tmp/athc-head` | `b61d8cc`, com B1/B2 e sem este diff |
 | **diff** | `target/release/athc` | HEAD com o diff em revisão |
 | **fix** | `/tmp/athc-fix` | diff com a correção candidata do fim deste relatório; usado só para validá-la |
 

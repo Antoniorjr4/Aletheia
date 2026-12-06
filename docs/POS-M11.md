@@ -1,6 +1,6 @@
 # Pós-M11: três correções e a reanálise dos arquivos (26/11/2026)
 
-Versão posterior à congelada (`223fb53`). A medição do M11 continua presa a `223fb53`, e os
+Versão posterior à congelada (`0e33b10`). A medição do M11 continua presa a `0e33b10`, e os
 resultados dela não mudam: [bench/m11/AVALIACAO-LOCAL.md](../bench/m11/AVALIACAO-LOCAL.md). Tudo
 aqui é **diagnóstico posterior às correções**: não é campanha nova, não é cega e não diz como o
 modelo teria respondido às mensagens novas. Gasto adicional com API: **US$ 0,00**. A1 e A4 continuam

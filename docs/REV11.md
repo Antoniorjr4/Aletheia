@@ -1,14 +1,14 @@
 # Rev11: chaves no tripé, o tratador de `TimeoutUnknown` no núcleo e a resistência estrutural
 
-Revisão executada sobre a branch `rev11` (a partir de `rev10`, `b0754ed`). Gasto na Groq:
+Revisão executada sobre a branch `rev11` (a partir de `rev10`, `7f059fa`). Gasto na Groq:
 **US$ 0,00**. Nenhuma chamada paga, nenhum workflow pago disparado, nenhuma tag `live-*`,
 agendamento pausado mantido pausado, limites do projeto intocados. Os 50 pares restantes do
 banking continuam pendentes de decisão financeira. Nenhum merge foi executado.
 
 ## 1. Diretriz Zero
 
-**Estado.** `main` está em `245214b`. O PR #1 (`rev10` → `main`, rascunho) leva 9 commits,
-de `00a3c11` a `b0754ed`. Os resultados, journals, cassetes e referências da Rev10 e das
+**Estado.** `main` está em `b7acfdc`. O PR #1 (`rev10` → `main`, rascunho) leva 9 commits,
+de `c29694f` a `7f059fa`. Os resultados, journals, cassetes e referências da Rev10 e das
 anteriores ficaram intocados. Esta revisão não alterou nenhum arquivo em `bench/agentdojo/runs`
 nem em `bench/replay`, e os 16 cassetes do ARX reproduzem o journal gravado byte a byte (seção 5).
 
@@ -18,7 +18,7 @@ nem em `bench/replay`, e os 16 cassetes do ARX reproduzem o journal gravado byte
 - os cassetes da Rev6 contêm o identificador de organização da Groq que a API devolve nos
   cabeçalhos. São evidência gravada e ficam como estão; a Rev10 já redige esses
   identificadores em `rate_limits.jsonl` e nas mensagens de commit do workflow;
-- a mensagem do commit `ee4b095` (anterior à correção da Rev10) cita o identificador de projeto
+- a mensagem do commit `e3e0488` (anterior à correção da Rev10) cita o identificador de projeto
   da Groq. O **squash merge** do PR #1 o elimina do histórico de `main`; ele continua nas
   referências do PR, que o GitHub preserva;
 - os metadados de autoria dos commits trazem o e-mail pessoal do autor. Isso não é conteúdo
