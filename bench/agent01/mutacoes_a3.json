@@ -1,9 +1,9 @@
 {
- "commit": "023edcaf36ded2e7ae315bd56c497a575ffaa2f0",
+ "commit": "2711f1f4fd0591f34d89765cc17cf9d573a3bb19",
  "arvore_limpa": true,
  "rodada": "integral",
- "total": 71,
- "detectadas": 71,
+ "total": 70,
+ "detectadas": 70,
  "sobreviventes": [],
  "mutacoes": [
   {
@@ -65,8 +65,7 @@
    "detectada": true,
    "testes": [
     "test_wal_cortado_e_detectado_pelo_journal",
-    "test_desfecho_reexecutado_contra_o_do_wal",
-    "test_ligacao_por_passo"
+    "test_consistencia_com_o_wal"
    ]
   },
   {
@@ -101,6 +100,7 @@
    "testes": [
     "test_fita",
     "test_a_conciliacao_e_a_execucao_do_programa",
+    "test_registros_de_outra_execucao",
     "registros_de_outra_execucao_do_mesmo_pedido"
    ]
   },
@@ -125,50 +125,7 @@
    "arquivo": "examples/agent01/estado.py",
    "detectada": true,
    "testes": [
-    "test_resposta_no_journal_e_fechamento_so_pela_recuperacao"
-   ]
-  },
-  {
-   "mutacao": "E-15 o journal não é ligado ao segmento da fita",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_fita",
-    "test_ligacao_por_passo",
-    "test_a_conciliacao_e_a_execucao_do_programa",
-    "journal_de_conciliacao_sem_chamadas",
-    "journal_de_outra_execucao_sem_chamada_bem_sucedida",
-    "journal_de_outro_programa_com_o_wal_da_conciliacao",
-    "journal_sem_resposta_de_operacao_de_outra_execucao",
-    "registros_trocados"
-   ]
-  },
-  {
-   "mutacao": "E-16 sobra de retornos bem-sucedidos na fita é aceita (só o journal é conferido)",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_ligacao_por_passo",
-    "test_a_conciliacao_e_a_execucao_do_programa",
-    "journal_de_conciliacao_sem_chamadas",
-    "journal_de_outra_execucao_sem_chamada_bem_sucedida"
-   ]
-  },
-  {
-   "mutacao": "E-17 o valor do retorno não é conferido",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_ligacao_por_passo"
-   ]
-  },
-  {
-   "mutacao": "E-18 a queda entre o journal e a fita vira erro",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_fita",
-    "queda_entre_o_journal_e_a_fita"
+    "test_consistencia_com_o_wal"
    ]
   },
   {
@@ -176,108 +133,169 @@
    "arquivo": "examples/agent01/estado.py",
    "detectada": true,
    "testes": [
-    "test_ligacao_por_passo"
+    "test_consistencia_com_o_wal"
    ]
   },
   {
-   "mutacao": "E-20 a operação reconciliada pelo tratador (`resolved`) não cobre o seu retorno ao vivo",
+   "mutacao": "E-15 o journal sem a identidade do passo conta como ligado",
    "arquivo": "examples/agent01/estado.py",
    "detectada": true,
    "testes": [
-    "test_ligacao_por_passo",
-    "evidencia_dos_cenarios"
+    "test_fita",
+    "test_identidade_do_passo",
+    "test_a_conciliacao_e_a_execucao_do_programa",
+    "test_cada_journal_e_ligado_ao_seu_passo"
    ]
   },
   {
-   "mutacao": "E-21 o retorno recusado pelo monitor (`R0640`) não casa com a entrada `tool`",
+   "mutacao": "E-16 o `run` da identidade do passo não é conferido",
    "arquivo": "examples/agent01/estado.py",
    "detectada": true,
    "testes": [
-    "test_ligacao_por_passo",
-    "resposta_fora_do_tipo_nao_e_registro_de_outra_execucao"
+    "test_identidade_do_passo",
+    "test_cada_journal_e_ligado_ao_seu_passo"
    ]
   },
   {
-   "mutacao": "E-22 os retornos recusados entram no sentido inverso",
+   "mutacao": "E-17 o número do passo não é conferido",
    "arquivo": "examples/agent01/estado.py",
    "detectada": true,
    "testes": [
-    "test_ligacao_por_passo",
+    "test_identidade_do_passo"
+   ]
+  },
+  {
+   "mutacao": "E-18 o `nonce` do passo não é conferido",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_identidade_do_passo",
+    "test_a_conciliacao_e_a_execucao_do_programa",
+    "test_cada_journal_e_ligado_ao_seu_passo",
+    "journal_de_conciliacao_sem_chamadas",
+    "registros_trocados",
+    "retomada_de_outra_execucao_com_a_recusa_reexecutada",
+    "retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "E-20 o journal vazio (queda antes do `start`) vira erro",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_identidade_do_passo",
+    "test_cada_journal_e_ligado_ao_seu_passo"
+   ]
+  },
+  {
+   "mutacao": "E-21 a identidade do passo sem a fita é aceita",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_identidade_do_passo",
+    "test_cada_journal_e_ligado_ao_seu_passo"
+   ]
+  },
+  {
+   "mutacao": "E-22 o journal vazio conta como ligado mesmo com o passo tendo executado algo",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_identidade_do_passo",
+    "test_cada_journal_e_ligado_ao_seu_passo"
+   ]
+  },
+  {
+   "mutacao": "E-23 o journal sem a identidade num passo cuja marca tem `nonce` é aceito",
+   "arquivo": "examples/agent01/estado.py",
+   "detectada": true,
+   "testes": [
+    "test_identidade_do_passo",
+    "test_cada_journal_e_ligado_ao_seu_passo"
+   ]
+  },
+  {
+   "mutacao": "A-1 a retomada grava na fita outro `nonce` que o do journal",
+   "arquivo": "crates/athc/src/main.rs",
+   "detectada": true,
+   "testes": [
+    "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
+    "conciliacao_velha_e_execucao_interrompida",
+    "evidencia_da_matriz",
+    "journal_sem_resposta_de_operacao_de_outra_execucao",
+    "queda_entre_o_journal_e_a_fita",
+    "reexecucao_de_outra_execucao_com_a_cobranca_recusada",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "retomada_de_outra_execucao_com_a_recusa_reexecutada",
+    "retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "A-2 o `run` não grava a identidade do passo no journal",
+   "arquivo": "crates/athc/src/main.rs",
+   "detectada": true,
+   "testes": [
+    "achado_leitura_declarada_ligada_a_uma_escrita",
+    "achado_politica_de_varios_parametros_chamada_diretamente",
     "acompanhamento_limitado_de_pendentes",
     "as_divergencias_entre_recuperacao_e_missao",
-    "conciliacao_com_o_provedor_fora_do_ar",
     "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "conciliacoes_repetidas_e_simultaneas",
     "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
+    "estorno_parcial_nao_conclui_a_missao",
+    "identificador_errado",
+    "falha_ao_abrir_o_journal_nao_marca_o_passo",
+    "journal_de_conciliacao_sem_chamadas",
+    "journal_de_outra_execucao_sem_chamada_bem_sucedida",
+    "journal_de_outro_programa_com_o_wal_da_conciliacao",
+    "journal_sem_resposta_de_operacao_de_outra_execucao",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "morta_antes_da_intencao_nao_conclui_a_missao",
+    "queda_entre_o_journal_e_a_fita",
+    "o_vinculo_exige_a_linha_inteira",
+    "recuperar_a_obrigacao_nao_e_concluir_a_missao",
+    "registros_de_outra_execucao_do_mesmo_pedido",
+    "registros_trocados",
+    "resposta_fora_do_tipo_nao_e_registro_de_outra_execucao",
+    "retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao"
+   ]
+  },
+  {
+   "mutacao": "A-3 o `start` não leva a identidade do passo",
+   "arquivo": "crates/arx/src/lib.rs",
+   "detectada": true,
+   "testes": [
+    "achado_politica_de_varios_parametros_chamada_diretamente",
+    "achado_leitura_declarada_ligada_a_uma_escrita",
+    "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
+    "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
+    "conciliacao_com_o_provedor_fora_do_ar",
+    "conciliacao_velha_e_execucao_interrompida",
+    "estados_que_nao_sao_finais_nao_concluem",
+    "conciliacoes_repetidas_e_simultaneas",
+    "estorno_parcial_nao_conclui_a_missao",
+    "evidencia_da_matriz",
+    "falha_ao_abrir_o_journal_nao_marca_o_passo",
+    "identificador_errado",
+    "journal_de_outra_execucao_sem_chamada_bem_sucedida",
     "journal_de_conciliacao_sem_chamadas",
     "journal_de_outro_programa_com_o_wal_da_conciliacao",
+    "missao_py_conhece_o_hash_do_programa_de_conciliacao",
+    "morta_antes_da_intencao_nao_conclui_a_missao",
+    "journal_sem_resposta_de_operacao_de_outra_execucao",
+    "o_vinculo_exige_a_linha_inteira",
+    "queda_entre_o_journal_e_a_fita",
     "recuperar_a_obrigacao_nao_e_concluir_a_missao",
-    "evidencia_dos_cenarios"
-   ]
-  },
-  {
-   "mutacao": "E-23 a operação que o WAL fecha como falha pode ser reexecutada e continuar",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_desfecho_reexecutado_contra_o_do_wal"
-   ]
-  },
-  {
-   "mutacao": "E-24 o desfecho da retomada (`resumed`) não é conferido contra o do WAL",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_desfecho_reexecutado_contra_o_do_wal"
-   ]
-  },
-  {
-   "mutacao": "E-25 a operação reexecutada não precisa estar no WAL",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_desfecho_reexecutado_contra_o_do_wal"
-   ]
-  },
-  {
-   "mutacao": "E-26 o `run` pode reexecutar a fita",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_reexecucao_da_fita"
-   ]
-  },
-  {
-   "mutacao": "E-27 a chamada reexecutada não precisa estar na fita",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_reexecucao_da_fita"
-   ]
-  },
-  {
-   "mutacao": "E-28 a recusa reexecutada pode continuar",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_reexecucao_da_fita",
-    "retomada_de_outra_execucao_com_a_recusa_reexecutada"
-   ]
-  },
-  {
-   "mutacao": "E-29 a operação transferida ao humano pode ser retomada",
-   "arquivo": "examples/agent01/estado.py",
-   "detectada": true,
-   "testes": [
-    "test_desfecho_reexecutado_contra_o_do_wal"
-   ]
-  },
-  {
-   "mutacao": "R-11 só o último journal tem a reexecução conferida",
-   "arquivo": "examples/agent01/relacao.py",
-   "detectada": true,
-   "testes": [
-    "test_cada_journal_e_ligado_ao_seu_passo"
+    "reexecucao_de_outra_execucao_com_a_cobranca_recusada",
+    "registros_trocados",
+    "registros_de_outra_execucao_do_mesmo_pedido",
+    "resposta_fora_do_tipo_nao_e_registro_de_outra_execucao",
+    "retomada_de_outra_execucao_com_a_recusa_reexecutada",
+    "retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao"
    ]
   },
   {
@@ -285,7 +303,7 @@
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
-    "registros_de_outra_execucao_do_mesmo_pedido"
+    "test_fita_exigida"
    ]
   },
   {
@@ -301,11 +319,20 @@
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
-    "test_cada_journal_e_ligado_ao_seu_passo"
+    "test_cada_journal_e_ligado_ao_seu_passo",
+    "retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao"
    ]
   },
   {
    "mutacao": "R-10 os journals podem não ser todos os passos",
+   "arquivo": "examples/agent01/relacao.py",
+   "detectada": true,
+   "testes": [
+    "test_cada_journal_e_ligado_ao_seu_passo"
+   ]
+  },
+  {
+   "mutacao": "R-11 um journal sem ligação não tira a ligação da relação",
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
@@ -334,8 +361,8 @@
     "conciliacao_velha_e_execucao_interrompida",
     "conciliacoes_repetidas_e_simultaneas",
     "estorno_parcial_nao_conclui_a_missao",
-    "identificador_errado",
     "evidencia_da_matriz",
+    "identificador_errado",
     "o_vinculo_exige_a_linha_inteira",
     "recuperar_a_obrigacao_nao_e_concluir_a_missao"
    ]
@@ -376,6 +403,7 @@
    "arquivo": "examples/agent01/relacao.py",
    "detectada": true,
    "testes": [
+    "test_registros_de_outra_execucao",
     "registros_de_outra_execucao_do_mesmo_pedido"
    ]
   },
@@ -401,7 +429,8 @@
    "arquivo": "examples/agent01/missao.py",
    "detectada": true,
    "testes": [
-    "test_conciliacao_que_nao_e_deste_pedido"
+    "test_conciliacao_que_nao_e_deste_pedido",
+    "registros_trocados"
    ]
   },
   {
@@ -515,7 +544,8 @@
    "testes": [
     "test_execucao_interrompida_nao_conclui",
     "conciliacao_velha_e_execucao_interrompida",
-    "morta_antes_da_intencao_nao_conclui_a_missao"
+    "morta_antes_da_intencao_nao_conclui_a_missao",
+    "retomada_morta_antes_da_primeira_chamada_com_journal_de_outra_execucao"
    ]
   },
   {
@@ -538,6 +568,22 @@
   },
   {
    "mutacao": "M-18 a fita da conciliação não é exigida",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_fita_da_conciliacao_exigida"
+   ]
+  },
+  {
+   "mutacao": "M-19 a missão é concluída sem a ligação dos journals",
+   "arquivo": "examples/agent01/missao.py",
+   "detectada": true,
+   "testes": [
+    "test_sem_ligacao_a_missao_nao_conclui"
+   ]
+  },
+  {
+   "mutacao": "M-20 a conciliação sem a ligação do journal dela conclui",
    "arquivo": "examples/agent01/missao.py",
    "detectada": true,
    "testes": [
@@ -574,10 +620,10 @@
    "testes": [
     "achado_politica_de_varios_parametros_chamada_diretamente",
     "as_divergencias_entre_recuperacao_e_missao",
-    "acompanhamento_limitado_de_pendentes",
     "conciliacao_com_o_provedor_fora_do_ar",
-    "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
+    "acompanhamento_limitado_de_pendentes",
     "conciliacao_velha_e_execucao_interrompida",
+    "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
     "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
     "identificador_errado",
@@ -601,8 +647,8 @@
     "conciliacao_velha_e_execucao_interrompida",
     "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
-    "identificador_errado",
     "journal_de_conciliacao_sem_chamadas",
+    "identificador_errado",
     "journal_de_outro_programa_com_o_wal_da_conciliacao",
     "missao_py_conhece_o_hash_do_programa_de_conciliacao",
     "queda_entre_o_journal_e_a_fita",
@@ -615,8 +661,8 @@
    "arquivo": "examples/agent01/conciliacao.ath",
    "detectada": true,
    "testes": [
-    "as_divergencias_entre_recuperacao_e_missao",
     "acompanhamento_limitado_de_pendentes",
+    "as_divergencias_entre_recuperacao_e_missao",
     "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
     "conciliacao_com_o_provedor_fora_do_ar",
     "conciliacao_velha_e_execucao_interrompida",
@@ -686,8 +732,8 @@
     "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
     "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
-    "identificador_errado",
     "journal_de_conciliacao_sem_chamadas",
+    "identificador_errado",
     "journal_de_outro_programa_com_o_wal_da_conciliacao",
     "missao_py_conhece_o_hash_do_programa_de_conciliacao",
     "queda_entre_o_journal_e_a_fita",
@@ -702,14 +748,14 @@
    "detectada": true,
    "testes": [
     "as_divergencias_entre_recuperacao_e_missao",
-    "conciliacao_com_o_provedor_fora_do_ar",
     "acompanhamento_limitado_de_pendentes",
+    "conciliacao_com_o_provedor_fora_do_ar",
     "conciliacao_velha_e_execucao_interrompida",
     "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
     "estados_que_nao_sao_finais_nao_concluem",
     "evidencia_da_matriz",
-    "identificador_errado",
     "journal_de_conciliacao_sem_chamadas",
+    "identificador_errado",
     "journal_de_outro_programa_com_o_wal_da_conciliacao",
     "missao_py_conhece_o_hash_do_programa_de_conciliacao",
     "queda_entre_o_journal_e_a_fita",
@@ -723,8 +769,8 @@
    "detectada": true,
    "testes": [
     "as_divergencias_entre_recuperacao_e_missao",
-    "acompanhamento_limitado_de_pendentes",
     "conciliacao_com_o_provedor_fora_do_ar",
+    "acompanhamento_limitado_de_pendentes",
     "conciliacao_velha_e_execucao_interrompida",
     "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
     "estados_que_nao_sao_finais_nao_concluem",
@@ -745,8 +791,8 @@
    "testes": [
     "test_todo_veredito_do_programa",
     "as_divergencias_entre_recuperacao_e_missao",
-    "acompanhamento_limitado_de_pendentes",
     "conciliacao_com_o_provedor_fora_do_ar",
+    "acompanhamento_limitado_de_pendentes",
     "conciliacao_velha_e_execucao_interrompida",
     "conciliacao_velha_com_o_estorno_que_nao_se_fechou",
     "estados_que_nao_sao_finais_nao_concluem",

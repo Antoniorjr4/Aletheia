@@ -264,7 +264,8 @@ def missao(wal, journals, conciliacoes, fita=None, exigir_fita=False):
     if not ligado and m[1]:
         # (decisão de 06/12) sem a identidade do passo nos journals, nada prova que os registros
         # dados são os desta execução: a missão é informada, não dada como concluída
-        m = (m[0], False, m[2] + "; ligação dos journals à execução não conferida (journal sem a identidade do passo)")
+        m = (m[0], False, m[2] + "; ligação dos journals à execução não conferida (journal sem a identidade do passo, "
+             "ou vazio de um passo que executou algo)")
     if obr["programa"] == "interrompido" and m[1]:
         # (revisão da A3, A-2 e M-5) a execução pode continuar e agir: nada está concluído ainda
         m = (m[0], False, m[2] + "; a execução está interrompida: `athc resume` ainda pode cobrar ou estornar")

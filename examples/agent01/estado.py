@@ -164,14 +164,20 @@ def marcas(fita):
     return out
 
 
-def _segmento_vazio(fita, passo):
-    """A fita não registra nada no passo `passo` depois da marca dele (nem entrada, nem retorno,
-    nem valor da recuperação): o passo não chegou a executar nada."""
+def _segmento_vazio(fita, passo, wal):
+    """O passo `passo` não executou nada: depois da marca dele, a fita só tem (se tiver) o valor
+    que `athc recover` gravou entre os passos, de uma operação que o WAL fecha pela recuperação
+    (`evidence: recovery:…`). Entrada, retorno, ou valor de outra origem: o passo executou."""
+    pela_recuperacao = {
+        e["detail"].get("key")
+        for e in wal[1:]
+        if e.get("kind") == "close" and str(e.get("detail", {}).get("evidence", "")).startswith("recovery")
+    }
     n = -1
     for e in fita:
         if e.get("kind") in ("origin", "resume"):
             n += 1
-        elif n == passo:
+        elif n == passo and not (e.get("kind") == "value" and e.get("detail", {}).get("key") in pela_recuperacao):
             return False
     return 0 <= passo <= n
 
@@ -191,15 +197,15 @@ def ligacao(wal, journal, fita, passo=None, nome="journal"):
     concluída.
 
     O journal VAZIO de um passo que a fita marca e em que ela não registra nada depois da marca
-    é o do processo que morreu entre gravar a marca e gravar o `start`: o passo não executou
-    nada, e a ligação conta como conferida (7ª revisão: sem isso, a missão nunca mais podia ser
-    concluída). O journal sem `step` num passo cuja marca na fita tem `nonce` não acontece em
+    (a não ser o valor que `athc recover` gravou depois, 8ª revisão) é o do processo que morreu
+    entre gravar a marca e gravar o `start`: o passo não executou nada, e a ligação conta como
+    conferida (7ª revisão: sem isso, a missão nunca mais podia ser concluída). O journal sem `step` num passo cuja marca na fita tem `nonce` não acontece em
     registro genuíno (o mesmo `athc` grava os dois): é de outra execução (2)."""
     ms = marcas(fita) if fita is not None else []
     if passo is None:
         passo = len(ms) - 1
     if not journal:
-        vazio_genuino = fita is not None and 0 <= passo < len(ms) and ms[passo] is not None and _segmento_vazio(fita, passo)
+        vazio_genuino = fita is not None and 0 <= passo < len(ms) and ms[passo] is not None and _segmento_vazio(fita, passo, wal)
         return "conferida" if vazio_genuino else "nao_conferida"
     step = journal[0].get("detail", {}).get("step") if journal[0].get("kind") == "start" else None
     if step is None:
