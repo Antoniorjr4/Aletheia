@@ -1,0 +1,16 @@
+[package]
+name = "ath-cee"
+description = "CEE: confinamento de efeitos externos — catálogo K, tabela Π, manifesto do operador, juízo estático CEE-S e decisor puro de requisições"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ath-syntax.workspace = true
+ed25519-dalek.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+ath-check.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,275 @@
+//! O catálogo `K` (o que cada operação do provedor faz) e a tabela `Π` (o que cada rótulo de
+//! efeito autoriza), lidos de documentos canônicos; e a resolução única de operação.
+
+use crate::canonico::{self, chaves_exatas, Valor, ROTULO_K, ROTULO_PI};
+use crate::modelo::{Atomo, Campo, Escopo, Modo, Padrao};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// O fato de desfazimento `u(o)` declarado pelo catálogo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Desfaz {
+    SemEfeito,
+    Por(String),
+    Definitivo,
+}
+
+impl Desfaz {
+    fn le(s: &str) -> Result<Desfaz, String> {
+        match s {
+            "sem-efeito" => Ok(Desfaz::SemEfeito),
+            "definitivo" => Ok(Desfaz::Definitivo),
+            _ => match s.strip_prefix("por:") {
+                Some(o) if !o.is_empty() => Ok(Desfaz::Por(o.into())),
+                _ => Err(format!("fato de desfazimento inválido `{s}` (sem-efeito | por:<operação> | definitivo)")),
+            },
+        }
+    }
+    pub fn nome(&self) -> String {
+        match self {
+            Desfaz::SemEfeito => "sem efeito persistente".into(),
+            Desfaz::Por(o) => format!("desfaz por {o}"),
+            Desfaz::Definitivo => "definitivo".into(),
+        }
+    }
+}
+
+/// Um segmento de caminho: literal ou variável (`{nome}`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Seg {
+    Lit(String),
+    Var,
+}
+
+/// Lê `/a/{x}/b`. Segmentos vazios, `.` e `..` são recusados.
+pub fn le_caminho(p: &str) -> Result<Vec<Seg>, String> {
+    let r = p.strip_prefix('/').ok_or_else(|| format!("caminho sem `/` inicial: `{p}`"))?;
+    if r.is_empty() {
+        return Ok(vec![]);
+    }
+    r.split('/')
+        .map(|s| {
+            if s.is_empty() || s == "." || s == ".." {
+                Err(format!("segmento de caminho inválido em `{p}`"))
+            } else if s.starts_with('{') && s.ends_with('}') {
+                Ok(Seg::Var)
+            } else if s.contains('{') || s.contains('}') {
+                Err(format!("segmento parcialmente variável em `{p}`"))
+            } else {
+                Ok(Seg::Lit(s.into()))
+            }
+        })
+        .collect()
+}
+
+pub const METODOS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Operacao {
+    pub id: String,
+    pub dominio: String,
+    pub metodo: String,
+    pub caminho: Vec<Seg>,
+    pub caminho_txt: String,
+    pub efeitos: Vec<Atomo>,
+    pub desfaz: Desfaz,
+}
+
+impl Operacao {
+    pub fn so_observa(&self) -> bool {
+        self.efeitos.iter().all(|a| a.modo == Modo::Observa)
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Catalogo {
+    pub operacoes: Vec<Operacao>,
+    /// `H(rótulo_K ‖ 0 ‖ bytes)`: o que o manifesto fixa.
+    pub hash: String,
+}
+
+fn le_escopo(v: &Valor, onde: &str) -> Result<Escopo, String> {
+    let o = v.objeto().ok_or_else(|| format!("{onde}: escopo deve ser um objeto"))?;
+    let mut e = Escopo::new();
+    for (k, x) in o {
+        let c = Campo::le(k)?;
+        let x = x.texto().ok_or_else(|| format!("{onde}: valor do escopo `{k}` deve ser texto"))?;
+        if e.insert(c, x.to_string()).is_some() {
+            return Err(format!("{onde}: campo repetido no escopo `{k}`"));
+        }
+    }
+    Ok(e)
+}
+
+fn texto<'a>(v: &'a Valor, k: &str, onde: &str) -> Result<&'a str, String> {
+    v.campo(k).and_then(Valor::texto).ok_or_else(|| format!("{onde}: `{k}` deve ser texto"))
+}
+
+fn le_atomo(v: &Valor, dominio: Option<&str>, onde: &str) -> Result<Atomo, String> {
+    let obrig: &[&str] =
+        if dominio.is_some() { &["modo", "recurso", "escopo"] } else { &["modo", "dominio", "recurso", "escopo"] };
+    chaves_exatas(v, obrig, &[], onde)?;
+    let dom = match dominio {
+        Some(d) => d.to_string(),
+        None => texto(v, "dominio", onde)?.to_string(),
+    };
+    Ok(Atomo {
+        modo: Modo::le(texto(v, "modo", onde)?)?,
+        dominio: dom,
+        recurso: Padrao::le(texto(v, "recurso", onde)?)?,
+        escopo: le_escopo(v.campo("escopo").unwrap(), onde)?,
+    })
+}
+
+impl Catalogo {
+    pub fn le(bytes: &[u8]) -> Result<Catalogo, String> {
+        let v = canonico::le(bytes)?;
+        chaves_exatas(&v, &["fmt", "operacoes"], &[], "K")?;
+        if texto(&v, "fmt", "K")? != ROTULO_K {
+            return Err(format!("K: formato incompatível (esperado `{ROTULO_K}`)"));
+        }
+        let mut ops = Vec::new();
+        let mut ids = BTreeSet::new();
+        for (i, o) in
+            v.campo("operacoes").and_then(Valor::lista).ok_or("K: `operacoes` deve ser uma lista")?.iter().enumerate()
+        {
+            let onde = format!("K.operacoes[{i}]");
+            chaves_exatas(o, &["id", "dominio", "metodo", "caminho", "efeitos", "desfaz"], &[], &onde)?;
+            let id = texto(o, "id", &onde)?.to_string();
+            if !ids.insert(id.clone()) {
+                return Err(format!("{onde}: operação repetida `{id}`"));
+            }
+            let dominio = texto(o, "dominio", &onde)?.to_string();
+            let metodo = texto(o, "metodo", &onde)?.to_string();
+            if !METODOS.contains(&metodo.as_str()) {
+                return Err(format!("{onde}: método desconhecido `{metodo}`"));
+            }
+            let caminho_txt = texto(o, "caminho", &onde)?.to_string();
+            let caminho = le_caminho(&caminho_txt)?;
+            let efeitos = o
+                .campo("efeitos")
+                .and_then(Valor::lista)
+                .ok_or_else(|| format!("{onde}: `efeitos` deve ser uma lista"))?
+                .iter()
+                .map(|a| le_atomo(a, Some(&dominio), &onde))
+                .collect::<Result<Vec<_>, _>>()?;
+            if efeitos.is_empty() {
+                return Err(format!("{onde}: operação sem efeito declarado (use um átomo observe)"));
+            }
+            let desfaz = Desfaz::le(texto(o, "desfaz", &onde)?)?;
+            let altera = efeitos.iter().any(|a| a.modo == Modo::Altera);
+            if altera == (desfaz == Desfaz::SemEfeito) {
+                return Err(format!(
+                    "{onde}: `sem-efeito` exige só átomos observe, e uma operação só de observação é `sem-efeito`"
+                ));
+            }
+            ops.push(Operacao { id, dominio, metodo, caminho, caminho_txt, efeitos, desfaz });
+        }
+        for o in &ops {
+            if let Desfaz::Por(c) = &o.desfaz {
+                let alvo = ops
+                    .iter()
+                    .find(|x| &x.id == c)
+                    .ok_or_else(|| format!("K: `{}` desfaz por `{c}`, ausente", o.id))?;
+                if alvo.dominio != o.dominio || alvo.id == o.id {
+                    return Err(format!("K: `{}` desfaz por `{c}`, de outro domínio ou ela mesma", o.id));
+                }
+            }
+        }
+        Ok(Catalogo { operacoes: ops, hash: canonico::hash_dominio(ROTULO_K, bytes) })
+    }
+
+    pub fn op(&self, id: &str) -> Option<&Operacao> {
+        self.operacoes.iter().find(|o| o.id == id)
+    }
+
+    /// `res(d, método, caminho)`: a operação única cuja rota contém a rota dada.
+    pub fn resolve(&self, dominio: &str, metodo: &str, caminho: &[Seg]) -> Resolucao<'_> {
+        let mut pode = Vec::new();
+        let mut certa = Vec::new();
+        for o in self.operacoes.iter().filter(|o| o.dominio == dominio && o.metodo == metodo) {
+            match casa_caminho(&o.caminho, caminho) {
+                Casamento::Nao => {}
+                Casamento::Talvez => pode.push(o),
+                Casamento::Sim => {
+                    pode.push(o);
+                    certa.push(o)
+                }
+            }
+        }
+        match (pode.len(), certa.len()) {
+            (0, _) => Resolucao::Ausente,
+            (1, 1) => Resolucao::Unica(certa[0]),
+            (1, _) => Resolucao::Parcial(pode[0].id.clone()),
+            _ => Resolucao::Ambigua(pode.iter().map(|o| o.id.clone()).collect()),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Resolucao<'a> {
+    Unica(&'a Operacao),
+    Ausente,
+    /// a rota só cai na operação para alguns valores de suas variáveis
+    Parcial(String),
+    Ambigua(Vec<String>),
+}
+
+enum Casamento {
+    Nao,
+    Talvez,
+    Sim,
+}
+
+/// `Sim`: todo caminho da rota cai na operação. `Talvez`: algum cai. `Nao`: nenhum.
+fn casa_caminho(cat: &[Seg], rota: &[Seg]) -> Casamento {
+    if cat.len() != rota.len() {
+        return Casamento::Nao;
+    }
+    let mut certo = true;
+    for (c, r) in cat.iter().zip(rota) {
+        match (c, r) {
+            (Seg::Var, _) => {}
+            (Seg::Lit(a), Seg::Lit(b)) if a == b => {}
+            (Seg::Lit(_), Seg::Lit(_)) => return Casamento::Nao,
+            (Seg::Lit(_), Seg::Var) => certo = false,
+        }
+    }
+    if certo {
+        Casamento::Sim
+    } else {
+        Casamento::Talvez
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct TabelaPi {
+    pub efeitos: BTreeMap<String, Vec<Atomo>>,
+    pub hash: String,
+}
+
+impl TabelaPi {
+    pub fn le(bytes: &[u8]) -> Result<TabelaPi, String> {
+        let v = canonico::le(bytes)?;
+        chaves_exatas(&v, &["fmt", "efeitos"], &[], "Π")?;
+        if texto(&v, "fmt", "Π")? != ROTULO_PI {
+            return Err(format!("Π: formato incompatível (esperado `{ROTULO_PI}`)"));
+        }
+        let mut efeitos = BTreeMap::new();
+        for (e, l) in v.campo("efeitos").and_then(Valor::objeto).ok_or("Π: `efeitos` deve ser um objeto")? {
+            let onde = format!("Π.efeitos.{e}");
+            let atomos = l
+                .lista()
+                .ok_or_else(|| format!("{onde}: deve ser uma lista"))?
+                .iter()
+                .map(|a| le_atomo(a, None, &onde))
+                .collect::<Result<Vec<_>, _>>()?;
+            efeitos.insert(e.clone(), atomos);
+        }
+        Ok(TabelaPi { efeitos, hash: canonico::hash_dominio(ROTULO_PI, bytes) })
+    }
+
+    /// `Π(E)` para um conjunto de rótulos: a união. Um rótulo ausente de Π não autoriza nada.
+    pub fn de(&self, rotulos: &[String]) -> Vec<Atomo> {
+        rotulos.iter().filter_map(|e| self.efeitos.get(e)).flatten().cloned().collect()
+    }
+}
