@@ -886,8 +886,12 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             w.crash_mode = CrashMode::Kill;
         }
         let gen = arx.resume.as_ref().map_or(0, |r| r.generation) + 1;
+        // A3: a identidade do passo, primeiro na fita, depois no `start` do journal
+        let nonce = arx::step_nonce()?;
+        // (sem fita, um WAL anterior à RC5: o passo fica sem identidade, como antes)
         if let Some(t) = in_tape.as_mut() {
-            t.append(0.0, "resume", json!({ "generation": gen }));
+            t.append(0.0, "resume", json!({ "generation": gen, "nonce": nonce }));
+            arx.step = Some(json!({ "run": run_id, "n": gen, "nonce": nonce }));
         }
         arx.wal = Some(w);
         arx.tape = in_tape;
@@ -951,8 +955,14 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             std::fs::rename(&tp, format!("{wp}.tape.orphan")).map_err(|e| e.to_string())?;
         }
         let mut t = Wal::open(tp).map_err(|e| e.to_string())?;
-        t.append(0.0, "origin", json!({ "run": run_id, "program": c.codex.root, "trusted": trusted_hash }));
+        let nonce = arx::step_nonce()?;
+        t.append(
+            0.0,
+            "origin",
+            json!({ "run": run_id, "program": c.codex.root, "trusted": trusted_hash, "nonce": nonce }),
+        );
         arx.tape = Some(t);
+        arx.step = Some(json!({ "run": run_id, "n": 0, "nonce": nonce }));
         arx.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal: {e}"))?;
     } else if opts.one("kill-at").is_some() {
         return Err("`--kill-at` exige `--wal`".into());

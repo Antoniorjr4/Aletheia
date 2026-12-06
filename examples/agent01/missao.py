@@ -39,8 +39,13 @@ registra no journal dela; aqui elas têm de ser as dos arquivos dados. Depois de
 uma recuperação, a conciliação anterior não vale: monte a relação de novo e concilie.
 
 **A conciliação é a execução de `conciliacao.ath`**: o WAL dela traz o hash do programa; a fita
-dela, o mesmo hash e a mesma execução; e o journal dela casa com a fita chamada a chamada (a
-duração medida de cada leitura). O veredito tem de ser um dos que o evento dela devolve.
+dela, o mesmo hash e a mesma execução; e o journal dela traz a identidade do passo (`step`) com o
+`nonce` da fita dela. O veredito tem de ser um dos que o evento dela devolve.
+
+**Missão concluída exige a ligação conferida** (decisão de 06/12): todos os journals da execução
+e o da conciliação que vale trazem a identidade do passo, com o `run` do WAL e o `nonce` da fita.
+Um journal sem ela (gravado antes da A3, ou vazio porque o passo morreu antes de começar) não é
+erro: a missão é informada, mas não é dada como concluída.
 
 **Missão concluída exige a execução parada.** Se o journal do último passo não termina (a
 execução foi interrompida), `athc resume` ainda pode cobrar ou estornar: a missão é informada,
@@ -142,8 +147,8 @@ def conferir_conciliacao(cwal, cjournal, cfita, reg, atuais=None):
         raise OutraExecucao("a conciliação não é uma execução de `conciliacao.ath` (outro programa)")
     if cfita is None:
         raise OutraExecucao("a fita da conciliação (`<wal>.tape`) é exigida")
-    # a fita é da mesma execução e do mesmo programa que o WAL, e o journal casa com ela chamada
-    # a chamada: o journal (que traz o veredito) é o desta execução do programa aceito
+    # a fita é da mesma execução e do mesmo programa que o WAL, e o journal traz a identidade do
+    # passo com o `nonce` da fita: o journal (que traz o veredito) é o desta execução
     saida, doc = estado.estado(cwal, cjournal, cfita)
     inicio = cjournal[0]["detail"]
     if inicio.get("agent") != "Conciliador" or inicio.get("event") not in ("settle", "settle_refund"):
@@ -191,6 +196,10 @@ def conferir_conciliacao(cwal, cjournal, cfita, reg, atuais=None):
     situacao, concluida = VEREDITOS[veredito]
     if inicio["event"] == "settle" and situacao == "estorno_a_confirmar" and (reg["estorno"] or {}).get("id"):
         veredito += " (há identificador de estorno nos registros: conciliar com `settle_refund`)"
+    if doc["ligacao"] != "conferida":
+        # o journal da conciliação não traz a identidade do passo (gravado antes da A3): o
+        # veredito é informado, mas não conclui nada
+        return veredito + " (ligação do journal da conciliação à fita dela não conferida)", situacao, False
     return veredito, situacao, concluida
 
 
@@ -251,12 +260,18 @@ def missao(wal, journals, conciliacoes, fita=None, exigir_fita=False):
     else:
         veredito, situacao, concluida = vistos[-1]
         m = (situacao, concluida, f"conciliação {len(vistos)}: {veredito}")
+    ligado = reg["ligacao"] == "conferida" and obr["ligacao"] == "conferida"
+    if not ligado and m[1]:
+        # (decisão de 06/12) sem a identidade do passo nos journals, nada prova que os registros
+        # dados são os desta execução: a missão é informada, não dada como concluída
+        m = (m[0], False, m[2] + "; ligação dos journals à execução não conferida (journal sem a identidade do passo)")
     if obr["programa"] == "interrompido" and m[1]:
         # (revisão da A3, A-2 e M-5) a execução pode continuar e agir: nada está concluído ainda
         m = (m[0], False, m[2] + "; a execução está interrompida: `athc resume` ainda pode cobrar ou estornar")
     return (0 if m[1] else 3), {
         "obrigacoes": obrigacoes,
         "missao": {"situacao": m[0], "concluida": m[1], "fonte": m[2], "conciliacoes": len(vistos)},
+        "ligacao": "conferida" if ligado else "nao_conferida",
         "registros": reg,
     }
 
