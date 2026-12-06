@@ -1,0 +1,272 @@
+[
+  {
+    "mutacao": "ARX: o comportamento anterior à E7.1 (só os dois primeiros parâmetros ligados, sem R0110)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (16575) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (17026) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (17120) panicked at crates/athc/tests/e7_aridade.rs:343:9:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (17290) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:"
+    }
+  },
+  {
+    "mutacao": "ARX: descarta o último argumento da chamada direta (liga ao vazio)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (18267) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (18533) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (18571) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (18761) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (18917) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+    }
+  },
+  {
+    "mutacao": "ARX: substitui o último argumento da chamada direta pelo primeiro",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (19731) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (20000) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (20038) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (20227) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (20383) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+    }
+  },
+  {
+    "mutacao": "ARX: inverte a ordem dos argumentos da chamada direta",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (21197) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (21463) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (21501) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente": "thread 'achado_politica_de_varios_parametros_chamada_diretamente' (21692) panicked at crates/athc/tests/agent01_conciliacao.rs:693:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (21847) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+    }
+  },
+  {
+    "mutacao": "ARX: avalia os argumentos da chamada direta da direita para a esquerda",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (22672) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  },
+  {
+    "mutacao": "ARX: keeping com a lista dos aceitos na primeira posição",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (29804) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (30168) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+    }
+  },
+  {
+    "mutacao": "ARX: keeping decide a forma pela aridade 2 da chamada, não pelo uso (sempre passa a lista)",
+    "arquivo": "crates/arx/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (1494) panicked at crates/athc/tests/e7_aridade.rs:353:9:",
+      "ciclo1_keeping:": "thread 'autorizacao_integral' (1828) panicked at crates/athc/tests/ciclo1_keeping.rs:71:63:"
+    }
+  },
+  {
+    "mutacao": "Python: o comportamento anterior à E7.1 (len(args) == 2 com estado, senão só o primeiro)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (2635) panicked at crates/athc/tests/ciclo2_e4.rs:316:5:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (3082) panicked at crates/athc/tests/e7_aridade.rs:86:5:",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (3175) panicked at crates/athc/tests/e7_aridade.rs:86:5:"
+    }
+  },
+  {
+    "mutacao": "Python: inverte a ordem dos argumentos da chamada direta",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (3634) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (3804) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (3842) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (3971) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+    }
+  },
+  {
+    "mutacao": "Python: substitui o último argumento da chamada direta pelo primeiro",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (4075) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (4246) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (4284) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (4413) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+    }
+  },
+  {
+    "mutacao": "Python: sem a conferência de aridade (TypeError em vez de R0110)",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado": "thread 'e7_r0110_aridade_errada_e_erro_registrado' (7443) panicked at crates/athc/tests/e7_aridade.rs:86:5:"
+    }
+  },
+  {
+    "mutacao": "Python: keeping com a lista dos aceitos na primeira posição",
+    "arquivo": "runtimes/python/aletheia_runtime/runtime.py",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (10558) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (10686) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+    }
+  },
+  {
+    "mutacao": "emissor: os argumentos da chamada de política em ordem inversa",
+    "arquivo": "crates/ath-emit/src/lib.rs",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas",
+      "e7_aridade:e7_r0110_aridade_errada_e_erro_registrado",
+      "agent01_conciliacao:achado_politica_de_varios_parametros_chamada_diretamente",
+      "ciclo1_keeping:"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (11167) panicked at crates/athc/tests/ciclo2_e4.rs:411:9:",
+      "e7_aridade:e7_tipos_mistos_arx_python_e_referencia": "thread 'e7_tipos_mistos_arx_python_e_referencia' (11433) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "e7_aridade:e7_direta_refine_e_keeping_separadas": "thread 'e7_direta_refine_e_keeping_separadas' (11471) panicked at crates/athc/tests/e7_aridade.rs:109:5:",
+      "ciclo1_keeping:": "thread 'politica_com_estado_pode_ser_chamada_por_outra' (11836) panicked at crates/athc/tests/ciclo1_keeping.rs:101:5:"
+    }
+  },
+  {
+    "mutacao": "oráculo do Lean: `Qk` ignora a ordem dos argumentos (o avaliador de referência não distinguiria)",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (12385) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  },
+  {
+    "mutacao": "oráculo do Lean: `Wk` sem a rotação (política que chama política)",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (12629) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  },
+  {
+    "mutacao": "oráculo do Lean: contrato `requires` sempre aceito",
+    "arquivo": "lean/Aletheia/Flow/Run.lean",
+    "testes": [
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe"
+    ],
+    "detectada": true,
+    "falharam": {
+      "ciclo2_e4:e7_politicas_de_n_argumentos_no_tripe": "thread 'e7_politicas_de_n_argumentos_no_tripe' (15113) panicked at crates/athc/tests/ciclo2_e4.rs:409:9:"
+    }
+  }
+]

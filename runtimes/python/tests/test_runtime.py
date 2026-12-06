@@ -9,6 +9,7 @@ from aletheia_runtime import blake3, canon
 from aletheia_runtime.journal import Journal
 from aletheia_runtime.mask import COMPLETE, DEAD, decode_following, viable
 from aletheia_runtime.wal import Wal, WalError
+from aletheia_runtime.runtime import RtErr, Runtime
 from aletheia_runtime.shape import check, proposal_from_json
 
 ACTION = {
@@ -161,6 +162,59 @@ class WalTest(unittest.TestCase):
             self.assertEqual(len(again.log.entries), 3)
             self.assertIsNone(again.torn)
             self.assertIsNone(Journal.verify(again.log.entries))
+
+
+class PoliticasAridade(unittest.TestCase):
+    """E7.1: o avaliador único das políticas liga os N argumentos aos N parâmetros, na ordem;
+    aridade diferente é `R0110`, nunca `TypeError` nem argumento descartado."""
+
+    def setUp(self):
+        self.rt = Runtime.__new__(Runtime)  # o avaliador não usa o estado do runtime
+
+    def test_n_argumentos_na_ordem(self):
+        def policy_P(R, a, b, c, d, e, f, g):
+            return [a, b, c, d, e, f, g] == [1, 2, 3, 4, 5, 6, 7]
+
+        self.assertTrue(self.rt.call_policy(policy_P, [1, 2, 3, 4, 5, 6, 7]))
+        self.assertFalse(self.rt.call_policy(policy_P, [2, 1, 3, 4, 5, 6, 7]))
+
+    def test_aridade_errada_e_r0110(self):
+        def policy_T(R, a, b):
+            return a < b
+
+        def policy_Z(R):
+            return True
+
+        for fn, args in [(policy_T, [1, 2, 3]), (policy_T, [1]), (policy_T, []), (policy_Z, []), (policy_Z, [1])]:
+            with self.assertRaises(RtErr) as cm:
+                self.rt.call_policy(fn, args)
+            self.assertEqual(cm.exception.code, "R0110")
+        with self.assertRaises(RtErr) as cm:
+            self.rt._policy_refine(policy_T, 1)
+        self.assertEqual(cm.exception.code, "R0110")
+
+    def test_keeping_a_forma_vem_do_uso(self):
+        def policy_K(R, x, aceitos):
+            return len(aceitos) < x
+
+        def policy_Q(R, x):
+            return x > 1
+
+        self.assertTrue(self.rt._policy_keeping(policy_K, 3, [1, 2], True))
+        self.assertFalse(self.rt._policy_keeping(policy_K, 2, [1, 2], True))
+        self.assertTrue(self.rt._policy_keeping(policy_Q, 3, [9, 9, 9], False))
+        # a lista passada ao `keeping` é uma cópia: a política não altera os já aceitos
+        kept = [1]
+        self.rt._policy_keeping(policy_K, 3, kept, True)
+        self.assertEqual(kept, [1])
+
+    def test_politica_que_nao_devolve_bool_e_r0109(self):
+        def policy_N(R, a):
+            return 1
+
+        with self.assertRaises(RtErr) as cm:
+            self.rt.call_policy(policy_N, [1])
+        self.assertEqual(cm.exception.code, "R0109")
 
 
 if __name__ == "__main__":
