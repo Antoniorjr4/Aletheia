@@ -221,5 +221,76 @@ class PoliticasAridade(unittest.TestCase):
         self.assertEqual(cm.exception.code, "R0109")
 
 
+class PoliticasRecursao(unittest.TestCase):
+    """E7.1-R: a defesa do runtime contra recursão de políticas que chegue sem o verificador:
+    reentrada é `R0111`, cadeia mais funda que o limite é `R0112`; nunca `RecursionError`."""
+
+    def setUp(self):
+        self.rt = Runtime.__new__(Runtime)
+
+    def test_autorrecursao_e_r0111(self):
+        def policy_R(R, a):
+            return a > 5 or R.call_policy(policy_R, [a])
+
+        self.assertTrue(self.rt.call_policy(policy_R, [7]))  # o ramo curto não recorre
+        with self.assertRaises(RtErr) as cm:
+            self.rt.call_policy(policy_R, [1])
+        self.assertEqual(cm.exception.code, "R0111")
+
+    def test_ciclos_de_duas_tres_e_sete(self):
+        for n in (2, 3, 7):
+            fns = []
+            for i in range(n):
+                def make(i):
+                    def f(R, a):
+                        return a > 5 or R.call_policy(fns[(i + 1) % n], [a])
+                    f.__name__ = f"policy_C{i + 1}"
+                    return f
+                fns.append(make(i))
+            with self.assertRaises(RtErr) as cm:
+                self.rt.call_policy(fns[0], [1])
+            self.assertEqual(cm.exception.code, "R0111")
+            self.assertIn("`C1`", cm.exception.msg)
+
+    def test_a_pilha_fica_limpa_depois_de_erro(self):
+        def policy_R(R, a):
+            return R.call_policy(policy_R, [a])
+
+        def policy_Ok(R, a):
+            return a > 5
+
+        def policy_Top(R, a):
+            return R.call_policy(policy_Ok, [a]) and R.call_policy(policy_Ok, [a])
+
+        for _ in range(3):
+            with self.assertRaises(RtErr):
+                self.rt.call_policy(policy_R, [1])
+            # depois da falha, nada fica "em avaliação": as chamadas legítimas continuam valendo
+            self.assertTrue(self.rt.call_policy(policy_Top, [7]))
+        self.assertEqual(self.rt._policy_stack, [])
+
+    def test_limite_de_profundidade(self):
+        from aletheia_runtime.runtime import POLICY_DEPTH_MAX
+
+        def chain(n):
+            fns = [lambda R, a: a > 5]
+            fns[0].__name__ = "policy_P1"
+            for i in range(1, n):
+                def make(prev, i):
+                    def f(R, a):
+                        return R.call_policy(prev, [a])
+                    f.__name__ = f"policy_P{i + 1}"
+                    return f
+                fns.append(make(fns[-1], i))
+            return fns[-1]
+
+        self.assertTrue(self.rt.call_policy(chain(POLICY_DEPTH_MAX), [7]))
+        for n in (POLICY_DEPTH_MAX + 1, 400, 5000):
+            with self.assertRaises(RtErr) as cm:
+                self.rt.call_policy(chain(n), [7])
+            self.assertEqual(cm.exception.code, "R0112")
+        self.assertEqual(self.rt._policy_stack, [])
+
+
 if __name__ == "__main__":
     unittest.main()
