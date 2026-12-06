@@ -887,7 +887,7 @@ abriu outro: houve regressões na 4ª e na 6ª rodadas, e regras que só valiam 
 | WAL | cabeçalho da RC4 | igual, byte a byte |
 
 - **O `nonce`:** 128 bits de `getrandom` por passo (`arx::step_nonce`).
-- **Ordem das gravações:** o `athc` gera o `nonce` e abre o journal antes de tudo. No `run`, isso vem antes do cabeçalho do WAL; no `resume`, antes da marca na fita. Depois vêm a marca e, por fim, o `start`. Uma falha ao abrir o journal não muda o WAL nem a fita (7ª revisão).
+- **Ordem das gravações:** o `athc` gera o `nonce` e abre o journal antes de tudo. No `run`, isso vem antes do cabeçalho do WAL; no `resume`, antes da marca na fita. Depois vêm a marca e, por fim, o `start`. No `run`, uma falha ao abrir o journal não muda o WAL nem a fita (7ª revisão). **No `resume`, muda** (9ª revisão): a fase 1 (`recover --intents-only`) roda antes de abrir o journal e pode fechar uma intenção e reenviar (`close recovery:resend`, `value` na fita), e a mensagem diz "nada foi executado" (falso: dívida em 10.13). Os vereditos continuam conservadores, e o `resume` seguinte conclui.
 - **O que não muda:**
   - o journal sem WAL (byte a byte, conferido pelo revisor em 7 variantes) e o journal do núcleo (`core_view` ignora o `start`): os testes diferenciais e o Lean ficam iguais;
   - o runtime Python, o `chk`, os teoremas e a semântica das ações e da autorização.
@@ -913,7 +913,7 @@ abriu outro: houve regressões na 4ª e na 6ª rodadas, e regras que só valiam 
 
   O WAL não tem `nonce` (RC4, por decisão). Por isso: **um `--run-id` por execução, ou o sorteio do `athc`.** O arnês dos testes usa `--run-id` fixo de propósito, para medir esse limite.
 - **Hash não é assinatura:** quem reescreve os registros e refaz as cadeias copia o `nonce`. Isso está travado por teste (`journal_de_conciliacao_sem_chamadas`).
-- **Queda entre o cabeçalho do WAL e o `origin` da fita** (anterior à A3; a ordem nova não alarga a janela). O WAL fica só com o cabeçalho, sem fita sua. O `resume` executa, e os utilitários dão 2 ("a fita não é desta execução"). Nada foi executado no `run`, então o operador apaga o WAL (restaura a `.orphan`, se houver) e roda o `run` de novo, sem `resume`.
+- **Queda entre o cabeçalho do WAL e o `origin` da fita** (anterior à A3; a ordem nova não alarga a janela): procedimento em 10.13. **Não** rodar `resume` nem apagar registros: a 9ª revisão mostrou que o procedimento antes escrito aqui, seguido depois de um `resume`, cobrava duas vezes.
 
 **Revisões**
 
@@ -937,3 +937,91 @@ executor (`athc`/`arx`: a marca e o journal com o mesmo `nonce`, a identidade no
 As passadas sobre `002fcec` (64 de 68, em `mutacoes_a3_rodada3.json`) e `2711f1f` (70 de 70)
 estão registradas. As quatro que sobreviveram na primeira (E-14, E-19, R-7, M-18) eram
 conferências mortas só pelos testes das heurísticas retiradas e ganharam testes diretos.
+
+### 10.12 A conciliação e a semântica da Stripe (pendência de 06/12)
+
+A diretriz de 06/12 pediu o desfecho de quatro pontos sobre os objetos da Stripe. A fonte é a documentação pública da API (PaymentIntent: objeto, atualização, captura, captura assíncrona; páginas consultadas em 06/12). **Nada foi conferido na Stripe real ou no Sandbox** (proibido nesta fase): fica como hipótese, para a A4.
+
+1. **Mutabilidade.**
+   - `description`, `customer` e `metadata` são atualizáveis por `POST /v1/payment_intents/{id}` com a chave secreta (ou pelo Dashboard), sem restrição de estado documentada.
+   - `amount` (e `currency`, pelo mesmo caminho) só antes da confirmação (`requires_payment_method`, `requires_confirmation`). Depois, o valor só muda pela captura: parcial, multicaptura, sobrecaptura ou autorização incremental, todas com captura manual.
+   - **O comentário do `conciliacao.ath` que diz "eles não mudam depois da criação" está errado.** A correção fica para a próxima mudança de código, como dívida (10.13), para não alterar os arquivos que as mutações cobrem depois da rodada gravada. O comentário não entra na raiz do Codex.
+2. **`amount` × `amount_received`.**
+   - `amount` é o valor pretendido; `amount_received`, o arrecadado.
+   - Eles diferem com captura manual (parcial, sobrecaptura, multicaptura) e antes da captura.
+   - A conciliação lê `amount` e o estado. Dela, "cobrado" e "estorno registrado" (`amount_refunded >= amount`) valem sob a hipótese **H-S1**: o PaymentIntent foi criado pelo `cobranca.ath`, com `confirm=true` e sem `capture_method`, isto é, captura automática (`automatic` ou `automatic_async`, conforme a versão da API).
+   - Nessa forma, a confirmação é atômica com a criação (não há janela para atualizar `amount`), e `succeeded` ⇒ `amount_received = amount`. Na captura assíncrona, só o `balance_transaction` atrasa.
+   - A ligação do identificador à execução vem da relação confiável `payments`. Por ela, H-S1 vale para todo identificador que passa pelo vínculo, salvo registros adulterados (fora do modelo de ameaça).
+3. **Consistência temporal das leituras.**
+   - O `bind` lê um campo por rota: cliente, pedido, valor, moeda, estado (até 3), cobrança, estornado e estoque são leituras separadas, em instantes diferentes, sem fotografia do objeto.
+   - O veredito é **uma composição sobre a janela de tempo da conciliação**, não um estado num instante.
+   - O que segura cada parte:
+     - `succeeded` e `canceled` são finais para o PaymentIntent, e um estorno não muda o estado dele;
+     - a `latest_charge` de um PaymentIntent `succeeded` não muda;
+     - o que muda depois da leitura (um estorno, o estoque) torna a conciliação velha, e isso já estava declarado: concilie de novo antes de decidir.
+4. **Associação incorreta por alterações concorrentes.**
+   - A associação identificador → pedido vem da linha confiável, não do provedor. Os campos lidos só a corroboram, e cada um é comparado com a mesma linha.
+   - Uma alteração concorrente pode fazer o vínculo falhar, e a missão sai "desconhecida" (conservador). Isso inclui uma edição legítima de `description` ou `customer` no Dashboard, o que cria um problema de disponibilidade: declarado.
+   - Ela também pode, editando e desfazendo entre as leituras, fazer o vínculo passar por valores que são exatamente os da linha. Não pode associar o identificador a outro pedido.
+   - A ordem `fulfillable(order)` usa o `order` que passou pelo vínculo, não uma releitura.
+
+**Impacto na correção da missão da A3:** nenhum veredito de missão concluída errado sob H-S1 e com os registros íntegros.
+
+Fica declarado, para a A4 e a E7:
+- conferir na Stripe (Sandbox, quando autorizado) as regras de atualização, a captura automática e o par `amount`/`amount_received`;
+- a conciliação poderá ler `amount_received` e `capture_method` para tirar H-S1. Isso muda o programa e a raiz do Codex, fora desta fase;
+- a disponibilidade sob edição legítima dos campos.
+
+### 10.13 Nona revisão (sobre `c0e9670`) e dívidas que ficam
+
+Escopo, por diretriz de 06/12: só a correção posterior à oitava rodada e as consequências dela.
+
+**Resultado: nenhum achado impeditivo.**
+
+- **Regressões da regra nova.** A regra do `value` da recuperação não cria nenhum erro 2 e não leva a nenhuma conclusão indevida. Nas execuções reais deste commit (137 execuções do `athc`, 148 retratos), comparadas com os utilitários de `2711f1f`, só há diferença de 3 para 0, em 12 retratos: os 6 casos genuínos da MÉDIA da 8ª e 6 trocas por journal vazio, todas com o mesmo veredito do journal real.
+- **Journal vazio ou cortado.** Foram 21 912 trocas por journal vazio e 56 309 cortes, em todas as posições. Nenhuma missão concluída indevida, nenhum veredito menos conservador. O último journal vazio ou cortado nunca dá 0.
+- **Matrizes da 8ª reavaliadas.** Nos 8 712 retratos da matriz não houve nenhuma diferença. Nos casos especiais, as únicas diferenças são os 5 da MÉDIA da 8ª, agora corretos.
+- **Ligação conferida não basta para concluir a missão.** É preciso também que o último journal termine (`end`/`abort`), que a conciliação seja atual (velha dá 2; ausente dá 3) e que a ligação da própria conciliação seja conferida.
+- **Mutações.** `git diff 9728727 c0e9670` toca só `bench/agent01/mutacoes_a3.json` e este documento, e nenhum teste lê esses arquivos. O JSON confere (72/72, árvore limpa). Uma amostra de 9 mutações rodada no HEAD foi toda detectada.
+- **CI e testes.** CI 7/7 em `c0e9670`. As suítes passam: 31, 33, 25, 9 e 14 testes Rust; 44 testes Python.
+
+**A janela entre o cabeçalho do WAL e o `origin` da fita.** O procedimento abaixo substitui o que estava em 10.11.
+
+A ordem no código é: o cabeçalho do WAL, gravado com fsync; o renome da fita anterior para `.orphan`; a abertura da fita nova; o `origin`. Uma queda deixa um de três estados:
+- (a) a fita da execução anterior no caminho;
+- (b) nenhuma fita;
+- (c) uma fita de 0 bytes.
+
+As condições que demonstram que **nenhuma operação externa ocorreu** (todas exigidas, conferidas numa cópia):
+
+- **W1.** O WAL tem exatamente 1 registro, o cabeçalho, sem `intent`, `close`, `escalate` nem registro de saga.
+- **W2.** Não há fita desta execução. Ou `<wal>.tape` está ausente, ou tem 0 bytes, ou o `origin.run` dela é de **outra** execução. No último caso, as marcas e o `nonce` da última batem com os journals daquela outra execução, sem `resume` acrescentado.
+- **W3.** O journal do `run` existe com 0 bytes, e nenhum journal tem `start.step.run` igual ao do cabeçalho.
+- **W4.** Uma `.orphan`, se houver, é de outra execução (pelo `origin.run`).
+
+Com W1–W4, os registros bastam:
+- toda operação não reversível exige chave (W0005);
+- a intenção vai ao disco, com fsync, antes do envio;
+- leituras e chamadas ao modelo só acontecem depois do `origin` e do `start`, ambos com fsync.
+
+Se alguma condição falha, a execução agiu: a decisão é humana, com consulta ao provedor. A consulta ao provedor também serve de defesa adicional se o fsync do armazenamento for duvidoso.
+
+**Procedimento**
+1. **Não** rodar `resume` neste WAL. Ele executa e cobra (9ª revisão, `b2-resume-novo`), e um `run` depois dele cobra de novo (`b2-doc-apos-resume`: duas cobranças).
+2. Copiar (`cp -a`) para `investigacao-<run>-<data>/` o WAL, os `.lock`, a fita, a `.orphan` e os journals, com sha256 de cada um.
+3. Conferir W1–W4 na cópia. Se uma falhar, parar.
+4. Mover, **sem apagar**, o WAL só com cabeçalho, a fita vazia ou ausente e o journal vazio para o arquivo. A fita de outra execução volta para junto do WAL dela, ou é arquivada, e nunca fica neste caminho.
+5. Fazer um `athc run` novo, com WAL, journal e `--run-id` novos.
+
+A 9ª revisão executou o procedimento nos três estados: missão 0 com 1 cobrança.
+
+**Dívidas não impeditivas (classificadas, para a próxima mudança de código)**
+
+| | dívida | classe |
+| --- | --- | --- |
+| D1 | `estado.py`, no estado (b) da janela: responde 3, "interrompido", e o texto manda retomar com `athc resume`. O texto devia apontar para o procedimento acima quando o WAL só tem o cabeçalho e não há fita | MÉDIA |
+| D2 | `athc resume` com falha ao abrir o journal diz "nada foi executado" depois de a fase 1 ter reenviado e fechado operações | BAIXA |
+| D3 | `_segmento_vazio` também ignora um `value` gravado ao vivo, quando a chave depois é fechada pela recuperação (queda em `confirmed:N`). A docstring ("o passo não executou nada") é mais estreita do que a regra. Sem veredito diferente do journal real nos 6 casos medidos. `journal.rs:44` ignora erro de escrita: um disco cheio pode produzir um journal vazio genuíno; no último passo, o resultado é 3 | BAIXA |
+| D4 | o `run` renomeia a fita para `.orphan` por cima de uma `.orphan` existente, e a anterior se perde; o `resume` não confere o `run` da fita contra o do WAL (anterior à A3) | BAIXA |
+| D5 | o comentário do `conciliacao.ath` sobre a imutabilidade dos campos (10.12) | BAIXA |
+| D6 | a conciliação lê `amount`, não `amount_received`, nem `capture_method` (H-S1, 10.12) | MÉDIA, para a A4 |
