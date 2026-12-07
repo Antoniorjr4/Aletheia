@@ -736,3 +736,27 @@ mod links_tests {
         }
     }
 }
+
+#[cfg(test)]
+mod demo_world_tests {
+    use super::*;
+
+    /// O mundo das demos (`texts` e `cells.labels`): resposta por argumento, padrão sem resposta,
+    /// e o rótulo da célula no resumo.
+    #[test]
+    fn textos_e_rotulos_de_celula() {
+        let j = serde_json::json!({
+            "texts": { "buscar": { "a": ["linha 1", "linha 2"], "b": "só b" } },
+            "cells": { "tools": { "cobrar": { "cell": 0 } }, "labels": { "0": "cobrado" } }
+        });
+        let mut w = SimWorld::from_json(&j).unwrap();
+        let (v, _) = w.call("buscar", &[Value::Text("a".into())]).unwrap();
+        assert!(matches!(v, Value::Text(ref s) if s == "linha 1\nlinha 2"));
+        let (v, _) = w.call("buscar", &[Value::Text("c".into())]).unwrap();
+        assert!(matches!(v, Value::Text(ref s) if s == "(nada para c)"));
+        w.call("cobrar", &[Value::Int(7)]).unwrap();
+        assert!(w.summary().contains(&"cobrado = 7".to_string()));
+        assert!(SimWorld::from_json(&serde_json::json!({ "texts": { "x": 1 } })).is_err());
+        assert!(SimWorld::from_json(&serde_json::json!({ "cells": { "labels": { "z": "r" } } })).is_err());
+    }
+}
