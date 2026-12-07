@@ -667,3 +667,26 @@ open Aletheia
 
 /-- info: 'Aletheia.Flow.Decisao1.term₃_nao_sup' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Flow.Decisao1.term₃_nao_sup
+
+/-! E7.2b: o modelo independente da CEE-S (`Aletheia.Cee`), sem axioma novo. -/
+
+/-- info: 'Aletheia.Cee.contido_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.contido_iff
+
+/-- info: 'Aletheia.Cee.nao_alarga' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.nao_alarga
+
+/-- info: 'Aletheia.Cee.Atomo.contido_trans' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.Atomo.contido_trans
+
+/-- info: 'Aletheia.Cee.lema3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.lema3
+
+/-- info: 'Aletheia.Cee.resolve_unica' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Cee.resolve_unica
+
+/-- info: 'Aletheia.Cee.decide_correto' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.decide_correto
+
+/-- info: 'Aletheia.Cee.confinamento' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.confinamento

@@ -106,6 +106,7 @@ name = "athc"
 version = "0.0.1"
 dependencies = [
  "arx",
+ "ath-cee",
  "ath-check",
  "ath-codex",
  "ath-emit",

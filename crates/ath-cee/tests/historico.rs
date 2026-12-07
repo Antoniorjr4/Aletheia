@@ -105,3 +105,27 @@ fn x1_contraexemplo_da_a3_recusado() {
     assert!(matches!(e.resultado, Err(Motivo::Contencao(_))), "{:?}", e.resultado);
     assert!(!j.certificado());
 }
+
+/// Os manifestos de referência assinados com a chave **de teste** (semente pública `[7; 32]`), para
+/// o `athc check --cee-*` e para quem quiser reproduzir a matriz. A assinatura Ed25519 é
+/// determinística: o arquivo só muda se o conteúdo mudar.
+#[test]
+fn manifestos_de_referencia_em_dia() {
+    use ath_cee::canonico::{hex, ROTULO_MANIFESTO};
+    let (_, k) = k_ref();
+    let (_, pi) = pi_ref();
+    let sk = operador(7);
+    let regrava = std::env::var_os("ATH_CEE_REGRAVA").is_some();
+    let mut arquivos =
+        vec![(format!("{RAIZ}/cee/referencia/operador-teste.pub"), format!("{}\n", hex(&publica(&sk))).into_bytes())];
+    for f in ["agent01", "rc5", "github", "github-probe"] {
+        let d = doc_manifesto(&k, &pi, &sk, 1, ligacoes_ref(f), dominios_ref(), modelos_ref());
+        arquivos.push((format!("{RAIZ}/cee/referencia/manifestos/{f}.json"), envelope(ROTULO_MANIFESTO, &d, &sk)));
+    }
+    for (p, b) in arquivos {
+        if regrava {
+            std::fs::write(&p, &b).unwrap();
+        }
+        assert_eq!(std::fs::read(&p).unwrap_or_default(), b, "{p} desatualizado");
+    }
+}
