@@ -595,3 +595,193 @@ impl crate::model::Transport for TransporteGovernado {
         Ok(crate::model::HttpReply { status, retry_after, request_id, body, latency })
     }
 }
+
+#[cfg(test)]
+mod tests {
+    //! Persistência do executor: quedas em cada ponto da atualização, concorrência entre
+    //! escritores, diário encadeado e o agente governado. A admissão com documentos assinados
+    //! (revogação, frescor, retomada) está nos testes de ponta a ponta do `athc` (`tests/e7_2c.rs`).
+    use super::*;
+
+    fn dir(nome: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("arx-cee-{nome}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    const CHAVE: [u8; 32] = [7; 32];
+
+    fn estado(seq: i64, instante: i64) -> EstadoP {
+        EstadoP {
+            e: Estado {
+                implantacao: "teste".into(),
+                chave: CHAVE,
+                seq_max: seq,
+                vigente: format!("{seq:064x}"),
+                elo: 0,
+                cabeca: ELO_ZERO.into(),
+                revogados: BTreeSet::new(),
+                seq_min: 0,
+            },
+            instante,
+        }
+    }
+
+    #[test]
+    fn queda_em_cada_ponto_deixa_o_estado_antigo_ou_o_novo_nunca_um_misto() {
+        for ponto in [PontoFalha::AntesDeSincronizar, PontoFalha::AntesDeRenomear, PontoFalha::DepoisDeRenomear] {
+            let d = dir(&format!("queda-{ponto:?}"));
+            let mut a = Armazem::abre(&d).unwrap();
+            a.atualiza("teste", &CHAVE, |_| Ok(estado(1, 10))).unwrap();
+            a.falha = Some(ponto);
+            assert!(a.atualiza("teste", &CHAVE, |_| Ok(estado(2, 20))).is_err());
+            // "reinício": outro armazém sobre o mesmo diretório
+            let b = Armazem::abre(&d).unwrap();
+            let lido = b.le("teste", &CHAVE).unwrap().unwrap();
+            match ponto {
+                PontoFalha::AntesDeSincronizar | PontoFalha::AntesDeRenomear => assert_eq!(lido, estado(1, 10)),
+                PontoFalha::DepoisDeRenomear => assert_eq!(lido, estado(2, 20)),
+            }
+            // o resto da queda (o temporário) não impede a próxima atualização
+            b.atualiza("teste", &CHAVE, |s| Ok(estado(s.unwrap().e.seq_max + 1, 30))).unwrap();
+            assert_eq!(b.le("teste", &CHAVE).unwrap().unwrap().instante, 30);
+        }
+    }
+
+    #[test]
+    fn estado_corrompido_ou_truncado_nao_vira_primeiro_uso() {
+        let d = dir("corrompido");
+        let a = Armazem::abre(&d).unwrap();
+        a.atualiza("teste", &CHAVE, |_| Ok(estado(1, 10))).unwrap();
+        let p = a.arquivo("teste", &CHAVE);
+        let bytes = std::fs::read(&p).unwrap();
+        // truncado
+        std::fs::write(&p, &bytes[..bytes.len() / 2]).unwrap();
+        assert!(a.le("teste", &CHAVE).is_err());
+        assert!(a.atualiza("teste", &CHAVE, |_| Ok(estado(1, 10))).is_err(), "nunca reprovisiona por cima");
+        // um campo trocado sem refazer a soma
+        let s = String::from_utf8(bytes.clone()).unwrap().replace("\"seq_max\":1", "\"seq_max\":9");
+        std::fs::write(&p, s).unwrap();
+        assert!(a.le("teste", &CHAVE).unwrap_err().contains("soma"));
+        // vazio
+        std::fs::write(&p, b"").unwrap();
+        assert!(a.le("teste", &CHAVE).is_err());
+        // o estado de outro domínio copiado para este arquivo
+        let outro = EstadoP { e: Estado { implantacao: "outra".into(), ..estado(1, 10).e }, instante: 10 };
+        std::fs::write(&p, serializa_estado(&outro)).unwrap();
+        assert!(a.le("teste", &CHAVE).unwrap_err().contains("outro domínio"));
+    }
+
+    #[test]
+    fn dominios_de_persistencia_separados_por_implantacao_e_chave() {
+        let d = dir("dominios");
+        let a = Armazem::abre(&d).unwrap();
+        a.atualiza("teste", &CHAVE, |_| Ok(estado(5, 10))).unwrap();
+        assert!(a.le("teste", &[8; 32]).unwrap().is_none());
+        assert!(a.le("outra", &CHAVE).unwrap().is_none());
+        assert_ne!(a.arquivo("teste", &CHAVE), a.arquivo("teste", &[8; 32]));
+    }
+
+    #[test]
+    fn atualizacoes_concorrentes_sao_serializadas() {
+        // N escritores, cada um com o seu descritor de arquivo (como processos distintos), fazem
+        // ler-incrementar-gravar M vezes: sem a trava, incrementos se perderiam
+        let d = dir("concorrencia");
+        Armazem::abre(&d).unwrap().atualiza("teste", &CHAVE, |_| Ok(estado(1, 0))).unwrap();
+        let (n, m) = (8, 25);
+        let hs: Vec<_> = (0..n)
+            .map(|_| {
+                let d = d.clone();
+                std::thread::spawn(move || {
+                    let a = Armazem::abre(&d).unwrap();
+                    for _ in 0..m {
+                        a.atualiza("teste", &CHAVE, |s| {
+                            let s = s.unwrap();
+                            std::thread::yield_now();
+                            Ok(EstadoP { instante: s.instante + 1, ..s.clone() })
+                        })
+                        .unwrap();
+                    }
+                })
+            })
+            .collect();
+        for h in hs {
+            h.join().unwrap();
+        }
+        let a = Armazem::abre(&d).unwrap();
+        assert_eq!(a.le("teste", &CHAVE).unwrap().unwrap().instante, (n * m) as i64);
+    }
+
+    #[test]
+    fn documentos_guardados_uma_vez_e_conferidos() {
+        let d = dir("docs");
+        let a = Armazem::abre(&d).unwrap();
+        let h = "ab".repeat(32);
+        a.guarda(&h, b"um").unwrap();
+        a.guarda(&h, b"um").unwrap();
+        assert!(a.guarda(&h, b"dois").is_err());
+        assert_eq!(a.documento(&h).unwrap(), b"um");
+        assert!(a.documento("../../etc/passwd").is_err());
+        assert!(a.guarda("../x", b"").is_err());
+    }
+
+    fn reg(i: i64) -> Valor {
+        Valor::Objeto(vec![("i".into(), Valor::Int(i)), ("tipo".into(), Valor::Texto("x".into()))])
+    }
+
+    #[test]
+    fn diario_encadeado_continua_ao_reabrir_e_recusa_adulteracao() {
+        let d = dir("diario");
+        let p = d.join("d.jsonl");
+        let mut a = DiarioArquivo::abre(&p).unwrap();
+        a.grava(&reg(1)).unwrap();
+        a.grava(&reg(2)).unwrap();
+        drop(a);
+        let mut b = DiarioArquivo::abre(&p).unwrap();
+        assert_eq!(b.linhas(), 2);
+        b.grava(&reg(3)).unwrap();
+        drop(b);
+        let t = std::fs::read_to_string(&p).unwrap();
+        let ls: Vec<&str> = t.lines().collect();
+        assert_eq!(ls.len(), 3);
+        // linha removida do meio
+        std::fs::write(&p, format!("{}\n{}\n", ls[0], ls[2])).unwrap();
+        assert!(DiarioArquivo::abre(&p).err().unwrap().contains("encadeamento"));
+        // linha alterada
+        std::fs::write(&p, t.replace("\"i\":2,\"tipo\"", "\"i\":9,\"tipo\"")).unwrap();
+        assert!(DiarioArquivo::abre(&p).is_err());
+        // última linha incompleta (escritor que morreu no meio): recusada, não aparada
+        std::fs::write(&p, &t[..t.len() - 5]).unwrap();
+        assert!(DiarioArquivo::abre(&p).err().unwrap().contains("incompleta"));
+        // falha de gravação: Err, e nada escrito
+        std::fs::write(&p, &t).unwrap();
+        let mut c = DiarioArquivo::abre(&p).unwrap();
+        c.falha_em = Some(4);
+        assert!(c.grava(&reg(4)).is_err());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+    }
+
+    #[test]
+    fn valor_recusa_nulo_e_fracao() {
+        assert!(valor(&serde_json::json!({"a": null})).is_err());
+        assert!(valor(&serde_json::json!({"a": 1.5})).is_err());
+        assert!(valor(&serde_json::json!({"a": [1, "x", true, {"b": 2}]})).is_ok());
+    }
+
+    #[test]
+    fn cofre_entrega_so_a_credencial_que_o_manifesto_nomeia() {
+        let c = CofreLigacao { segredos: vec![("BANK_TOKEN".into(), "s3".into())], inferencia: None };
+        let a = Autoridade::Ferramenta {
+            ligacao: "bank_api".into(),
+            ferramenta: "pay".into(),
+            efeitos: vec![],
+            papel: ath_cee::juizo::Papel::Principal,
+            obrigacao: None,
+        };
+        assert_eq!(c.credencial(&a, Some("BANK_TOKEN")).unwrap().unwrap().1, "Bearer s3");
+        assert!(c.credencial(&a, Some("OUTRO")).is_err());
+        assert_eq!(c.credencial(&a, None).unwrap(), None);
+        assert_eq!(c.credencial(&Autoridade::Inferencia { contrato: "x".into() }, Some("BANK_TOKEN")).unwrap(), None);
+    }
+}

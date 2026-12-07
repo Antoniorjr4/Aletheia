@@ -25,6 +25,7 @@ ureq.workspace = true
 
 [dev-dependencies]
 ath-world = { path = "../ath-world" }
+ed25519-dalek.workspace = true
 ath-grammar.workspace = true
 # o tripé diferencial confere o BLAKE3 do avaliador do Lean contra o crate de referência
 blake3.workspace = true

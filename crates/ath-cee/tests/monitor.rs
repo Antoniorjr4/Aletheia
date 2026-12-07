@@ -177,8 +177,10 @@ fn pay() -> Autoridade {
     ferramenta("pay", &["Bank.Pay"], Papel::Principal, None)
 }
 
+type Cred<'a> = Option<&'a (String, String)>;
+
 /// Um envio fingido: devolve 200 e conta as chamadas.
-fn envia(n: &RefCell<u32>) -> impl FnOnce(&ath_cee::matcher::Fio, Option<&(String, String)>) -> Result<(u16, ()), ()> + '_ {
+fn envia(n: &RefCell<u32>) -> impl FnOnce(&ath_cee::matcher::Fio, Cred) -> Result<(u16, ()), ()> + '_ {
     move |_, _| {
         *n.borrow_mut() += 1;
         Ok((200, ()))
@@ -210,9 +212,8 @@ fn decidido_vincula_requisicao_operacao_autoridade_e_contexto() {
     // a emissão: tentativa antes do envio, resposta depois; a credencial só no fio
     let n = RefCell::new(0);
     let mut visto = None;
-    let out = c
-        .m
-        .emite(d, &Token, |fio, cred| {
+    let out =
+        c.m.emite(d, &Token, |fio, cred| {
             visto = Some((fio.url.clone(), cred.cloned()));
             *n.borrow_mut() += 1;
             Ok::<_, ()>((201, ()))
@@ -239,9 +240,11 @@ fn uma_decisao_nao_serve_a_outra_requisicao_nem_a_outro_monitor() {
     assert_eq!(*n.borrow(), 0);
     // a decisão foi consumida; uma nova requisição (o reenvio) passa por `autoriza` de novo
     let d1 = c.m.autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), pay()).unwrap();
-    let d2 = c
-        .m
-        .autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), ferramenta("pay", &["Bank.Pay"], Papel::Principal, Some("run-1:k1")))
+    let d2 =
+        c.m.autoriza(
+            pagamento(json!({"to": "ACME", "amount": "1.00"})),
+            ferramenta("pay", &["Bank.Pay"], Papel::Principal, Some("run-1:k1")),
+        )
         .unwrap();
     assert_ne!(d1.n(), d2.n());
     assert!(c.m.emite(d1, &Token, envia(&n)).unwrap().is_ok());
@@ -282,7 +285,8 @@ fn descritor_fechado_campos_tipos_obrigatorios_e_parametros_de_caminho() {
     }
     // parâmetro de caminho com o prefixo do descritor
     let leitura = |id: &str| {
-        Registro::novo(bank(), "GET", vec!["v1".into(), "payments".into(), id.into()], vec![], vec![], Corpo::Vazio).unwrap()
+        Registro::novo(bank(), "GET", vec!["v1".into(), "payments".into(), id.into()], vec![], vec![], Corpo::Vazio)
+            .unwrap()
     };
     let (k, pi) = docs("Pi.json");
     let man = manifesto_v2(&k, &pi, 1);
@@ -358,7 +362,10 @@ fn autoridade_e_papel_substituidos_sao_recusados() {
     .unwrap();
     assert!(c
         .m
-        .autoriza(estorno.clone(), ferramenta("refund", &["Bank.Pay"], Papel::Compensacao { de: "schedule".into() }, Some("k")))
+        .autoriza(
+            estorno.clone(),
+            ferramenta("refund", &["Bank.Pay"], Papel::Compensacao { de: "schedule".into() }, Some("k"))
+        )
         .is_err());
     assert!(c
         .m
@@ -374,8 +381,12 @@ fn recuperacao_exige_a_autoridade_original_e_a_vigente() {
     let man = manifesto_v2(&k, &pi, 2);
     let man0 = manifesto_v2(&k, &pi_red, 1);
     let j = juizo(&k, &pi, &man);
-    let ctx =
-        Contexto { execucao: "r".into(), decisao: "d".into(), manifesto: man.hash.clone(), original: man0.hash.clone() };
+    let ctx = Contexto {
+        execucao: "r".into(),
+        decisao: "d".into(),
+        manifesto: man.hash.clone(),
+        original: man0.hash.clone(),
+    };
     let diario = Mem::default();
     let mut m = Monitor::novo(
         k.clone(),
@@ -485,17 +496,33 @@ fn autoteste_recusa_sem_emitir() {
 fn partida_exige_k_v2_manifesto_v2_perfil_certificado_e_juizo_certificado() {
     let (k, pi) = docs("Pi.json");
     let man = manifesto_v2(&k, &pi, 1);
-    let ctx = || Contexto { execucao: "r".into(), decisao: "d".into(), manifesto: man.hash.clone(), original: man.hash.clone() };
+    let ctx = || Contexto {
+        execucao: "r".into(),
+        decisao: "d".into(),
+        manifesto: man.hash.clone(),
+        original: man.hash.clone(),
+    };
     let j = juizo(&k, &pi, &man);
     // juízo com recusa
     let mut ruim = j.clone();
     ruim.modelos.push(("x".into(), Err(ath_cee::juizo::Motivo::Mcp)));
-    assert!(Monitor::novo(k.clone(), pi.clone(), man.clone(), &ruim, ctx(), Box::new(Mem::default()), Box::new(Vig::default()), None).is_err());
+    assert!(Monitor::novo(
+        k.clone(),
+        pi.clone(),
+        man.clone(),
+        &ruim,
+        ctx(),
+        Box::new(Mem::default()),
+        Box::new(Vig::default()),
+        None
+    )
+    .is_err());
     // manifesto v1
     let (_, kr) = k_ref();
     let (_, pr) = pi_ref();
     let m1 = manifesto("rc5");
-    let ctx1 = Contexto { execucao: "r".into(), decisao: "d".into(), manifesto: m1.hash.clone(), original: m1.hash.clone() };
+    let ctx1 =
+        Contexto { execucao: "r".into(), decisao: "d".into(), manifesto: m1.hash.clone(), original: m1.hash.clone() };
     assert!(Monitor::novo(kr, pr, m1, &j, ctx1, Box::new(Mem::default()), Box::new(Vig::default()), None).is_err());
     // contexto que não é o do manifesto
     let mut c2 = ctx();
