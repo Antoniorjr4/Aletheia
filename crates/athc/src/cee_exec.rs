@@ -200,10 +200,8 @@ pub fn partida(
             let cee = h.get("cee").filter(|x| x.is_object()).ok_or(
                 "a execução foi iniciada sem certificação CEE e não passa a certificada na retomada; nada foi executado",
             )?;
+            // perfil e implantação já conferidos acima, antes de o estado mudar
             let s = |k: &str| cee[k].as_str().map(String::from).ok_or(format!("cabeçalho CEE do WAL sem `{k}`"));
-            if s("perfil")? != "certificado" || s("implantacao")? != a.man.implantacao {
-                return Err("o cabeçalho CEE do WAL é de outro perfil ou implantação".into());
-            }
             let mh = s("manifesto")?;
             if mh == a.man.hash {
                 None

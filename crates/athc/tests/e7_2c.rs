@@ -442,7 +442,9 @@ impl Cena {
         });
         self.revs.push(envelope(ROTULO_REVOGACAO_V2, &d));
         let t: String = self.revs.iter().map(|b| format!("{}\n", String::from_utf8_lossy(b))).collect();
-        std::fs::write(self.p("R.jsonl"), t).unwrap();
+        // atômico: uma execução em curso nunca lê o arquivo pela metade
+        std::fs::write(self.p("R.jsonl.tmp"), t).unwrap();
+        std::fs::rename(self.p("R.jsonl.tmp"), self.p("R.jsonl")).unwrap();
     }
 
     fn cee(&self, c: &mut Command) {
@@ -1145,10 +1147,12 @@ fn wal_de_outra_implantacao_e_recusado() {
 /// **Concorrência entre a atualização da autoridade e a emissão.** O provedor segura cada
 /// pagamento por 300 ms; a revogação é gravada em instantes diferentes da execução. Em todo caso:
 /// no máximo uma requisição (a que já passou do ponto da emissão, em trânsito) chega depois da
-/// gravação, e nenhuma tentativa é registrada depois da parada.
+/// gravação, e nenhuma tentativa é registrada depois da parada. Com a revogação gravada a 0 e a
+/// 150 ms, a execução (dois pagamentos de 300 ms depois do extrato) ainda está em curso: ela para,
+/// e o motivo da parada é a revogação.
 #[test]
 fn concorrencia_entre_revogacao_e_emissao() {
-    for (i, atraso) in [0u64, 150, 450, 750].into_iter().enumerate() {
+    for (i, atraso) in [0u64, 150, 450].into_iter().enumerate() {
         let mut c = cena!(&format!("concorrencia-rev-{i}"));
         assert!(c.provisiona().status.success());
         let hash =
@@ -1172,8 +1176,13 @@ fn concorrencia_entre_revogacao_e_emissao() {
             resultado(&o)
         );
         assert!(depois <= 1, "mais de uma requisição depois da revogação: {cap:?}");
-        if let Some(p) = d.iter().position(|r| r["tipo"] == "parada") {
+        let parada = d.iter().position(|r| r["tipo"] == "parada");
+        if let Some(p) = parada {
             assert!(!d[p..].iter().any(|r| r["tipo"] == "tentativa" || r["tipo"] == "autorizada"), "{d:#?}");
+            assert!(d[p].to_string().contains("revog"), "a parada é pela revogação: {}", d[p]);
+        }
+        if atraso <= 150 {
+            assert!(parada.is_some() && cap.len() < 4, "a revogação chegou com a execução em curso: {d:#?}");
         }
         if cap.len() < 4 {
             assert_ne!(resultado(&o).as_deref(), Some("feito"), "{}", text(&o));

@@ -255,6 +255,14 @@ fn uma_decisao_nao_serve_a_outra_requisicao_nem_a_outro_monitor() {
     assert_eq!(*m.borrow(), 0);
     assert!(b.m.emite(db, &Token, envia(&m)).unwrap().is_ok());
     assert_eq!(*m.borrow(), 1);
+    // nem outro monitor do MESMO contexto (o tipo não impede: a decisão é de um valor, não de um
+    // monitor) quando ele não a autorizou: a conferência de pendentes recusa (mutante E02)
+    let mut a1 = cenario_em("run-a");
+    let mut a2 = cenario_em("run-a");
+    let d1 = a1.m.autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), pay()).unwrap();
+    let e = a2.m.emite(d1, &Token, envia(&m)).unwrap_err();
+    assert!(e.contains("decisão já usada ou desconhecida"), "{e}");
+    assert_eq!(*m.borrow(), 1);
     // a decisão foi consumida; uma nova requisição (o reenvio) passa por `autoriza` de novo
     let d1 = c.m.autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), pay()).unwrap();
     let d2 =

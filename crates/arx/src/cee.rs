@@ -322,15 +322,13 @@ pub fn admite_partida(
     // o relógio é lido sob a trava: lido antes, outra partida ou execução concorrente pode gravar
     // um instante posterior no intervalo, e a conferência de recuo recusaria sem motivo
     // 1. numa retomada, a cadeia de revogação nova é persistida antes de qualquer julgamento (uma
-    //    revogação válida não se perde porque a partida foi recusada)
+    //    revogação válida não se perde porque a partida foi recusada). Só a cadeia: o avanço dela
+    //    não depende do relógio e só restringe; o instante só avança numa partida admitida (2), para
+    //    que uma partida recusada com o relógio adiantado não bloqueie as seguintes
     if partida == Partida::Retomada && a.le(&m.implantacao, &m.chave)?.is_some() {
         a.atualiza(&m.implantacao, &m.chave, |atual| {
-            let agora = relogio();
             let s = atual.ok_or("estado perdido")?;
-            if agora < s.instante {
-                return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
-            }
-            Ok(EstadoP { e: avanca_cadeia(&s.e, revs, &m.chave)?, instante: agora.max(s.instante) })
+            Ok(EstadoP { e: avanca_cadeia(&s.e, revs, &m.chave)?, instante: s.instante })
         })?;
     }
     // 2. o manifesto, pelas regras do estado, e o julgamento
@@ -405,25 +403,29 @@ impl Vigencia for VigenciaArquivo {
         // a cadeia nova é persistida ANTES do julgamento: uma revogação válida que para a execução
         // fica no estado, e uma lista anterior reapresentada depois (ainda fresca) é recusada por
         // não conter o último elo aceito
-        // o relógio é relido sob a trava (ver `admite_partida`); a validade é conferida de novo
+        // o relógio é relido sob a trava (ver `admite_partida`). O julgamento é feito sob a trava,
+        // mas a cadeia nova é gravada qualquer que seja o veredito; o instante só avança quando a
+        // vigência é admitida (um relógio adiantado numa conferência recusada não fica no estado)
         let relogio = &self.relogio;
-        let mut lido = agora;
-        let e = self.armazem.atualiza(&m.implantacao, &m.chave, |atual| {
+        let mut veredito: Result<(), String> = Ok(());
+        self.armazem.atualiza(&m.implantacao, &m.chave, |atual| {
             let agora = relogio();
-            lido = agora;
-            if agora > m.valido_ate || agora < m.emitido_em {
-                return Err("manifesto fora da validade".into());
-            }
             let s = atual.ok_or("estado perdido durante a execução")?;
             if agora < s.instante {
                 return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
             }
-            Ok(EstadoP { e: avanca_cadeia(&s.e, &revs, &m.chave)?, instante: agora.max(s.instante) })
+            let e = avanca_cadeia(&s.e, &revs, &m.chave)?;
+            veredito = if agora > m.valido_ate || agora < m.emitido_em {
+                Err("manifesto fora da validade".into())
+            } else if e.vigente != m.hash || !vigente_valido(&e) {
+                Err("o manifesto desta execução foi revogado ou substituído".into())
+            } else {
+                confere_frescor(&e, &revs, &p, agora)
+            };
+            let instante = if veredito.is_ok() { agora.max(s.instante) } else { s.instante };
+            Ok(EstadoP { e, instante })
         })?;
-        if e.e.vigente != m.hash || !vigente_valido(&e.e) {
-            return Err("o manifesto desta execução foi revogado ou substituído".into());
-        }
-        confere_frescor(&e.e, &revs, &p, lido)
+        veredito
     }
 }
 
@@ -1035,10 +1037,11 @@ mod tests {
             .contains("último elo aceito"));
     }
 
-    /// **Expiração entre a decisão e a emissão.** A revogação estava fresca na decisão e venceu
-    /// (o relógio passou de `proxima`) antes do envio: a vigência do ponto de emissão recusa.
+    /// **Expiração entre duas conferências.** A revogação estava fresca numa conferência (a da
+    /// decisão) e venceu antes da seguinte (a do ponto da emissão, `Monitor::emite`): recusada. O
+    /// lado do monitor está em `ath-cee/tests/monitor.rs::revogacao_entre_autoriza_e_emite…`.
     #[test]
-    fn vigencia_vence_entre_decisao_e_emissao() {
+    fn vigencia_vence_entre_duas_conferencias() {
         use revog::*;
         let d = dir("revog-expira");
         let m = manifesto(1);
@@ -1075,6 +1078,32 @@ mod tests {
         std::fs::write(d.join("R.jsonl"), "").unwrap();
         let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
         assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 9).is_err());
+    }
+
+    /// **Relógio adiantado numa conferência recusada não fica no estado** (revisão focalizada,
+    /// achado 1). Uma vigência ou partida recusada com o relógio adiantado (revogação vencida) não
+    /// grava o instante adiantado; a próxima, com o relógio certo, não é recusada por recuo.
+    #[test]
+    fn relogio_adiantado_em_conferencia_recusada_nao_fica_no_estado() {
+        use revog::*;
+        let d = dir("revog-adiantado");
+        let m = manifesto(1);
+        provisiona(&d, &m);
+        let a = Armazem::abre(&d.join("estado")).unwrap();
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        // partida com o relógio adiantado: recusada (a revogação vence em T0 + 600)
+        assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 700)
+            .unwrap_err()
+            .contains("não está fresca"));
+        assert_eq!(a.le("rv", &pk()).unwrap().unwrap().instante, T0);
+        admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 5).unwrap();
+        // vigência com o relógio adiantado: recusada, sem gravar o instante
+        let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 700));
+        let mut v = vigencia(&d, &m, relogio.clone());
+        assert!(v.confere().unwrap_err().contains("não está fresca"));
+        assert_eq!(a.le("rv", &pk()).unwrap().unwrap().instante, T0 + 5);
+        relogio.set(T0 + 6);
+        v.confere().unwrap();
     }
 
     #[test]
