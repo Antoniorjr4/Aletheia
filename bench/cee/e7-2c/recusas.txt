@@ -1,0 +1,20 @@
+· campo fora do descritor: "campo `memo` fora do descritor de `bank.schedule.create`"
+· BANK_URL=http://127.0.0.1:<porta>/v2: erro: CEE: obrigação de partida: `BANK_URL` (bind `bank_api`) não é a origem e o prefixo do manifesto (http://127.0.0.1:<porta>); nada foi executado
+· BANK_URL=http://localhost:<porta>: erro: CEE: obrigação de partida: `BANK_URL` (bind `bank_api`) não é a origem e o prefixo do manifesto (http://127.0.0.1:<porta>); nada foi executado
+· inferência, campos extras: "campo `tools` fora do descritor de `modelo.chat`"
+· inferência, outra origem: "canal de inferência `openai:teste-modelo@e72c` para outra origem"
+· provisionar de novo: erro: CEE: provisionamento sobre estado existente
+· --host: erro: `--host` não é aceito numa execução certificada (canal fora do monitor); nada foi executado
+· certificado+sc: erro: `--cee certificado+sc` exige a segregação de credenciais (E7.2d), que não está implementada; nada foi executado
+· --cee-estado sem --cee: erro: `--cee-estado` sem `--cee certificado`: nenhuma execução certificada foi pedida
+· ATH_FLOW trocado: erro: CEE: o binário `ath-flow` (/tmp/athc-e72c-<pid>-partidas/ath-flow-falso) não é o fixado no manifesto (sha256 275239824e00e61b0a220e61a41791c7e9b4bd726f8b0c27077a338f8131c9dc ≠ e5e94367d49dce8fcf6c6be8873c4b00ecc3a863661df5f03ff77f01c9328ce0); nada foi executado
+· MCP: erro: CEE: a CEE-S do programa carregado não certifica: `fetch` principal: ligação MCP: só confinamento de mensagens, fora da CEE-S; nada foi executado
+· K/v1: erro: CEE: o catálogo K não tem descritor fechado em toda operação (K/v2); nada foi executado
+· manifesto v1: erro: CEE: o manifesto não é v2: não serve a uma execução certificada; nada foi executado
+· revogação vencida: erro: CEE: a informação de revogação não está fresca; nada foi executado
+· recover sem --cee: erro: CEE: a execução foi iniciada certificada; a recuperação exige `--cee` (sem rebaixamento); nada foi enviado
+· recover --anchor: erro: `--anchor` não é aceito numa recuperação certificada (canal fora do monitor); nada foi executado
+· recover --clock: erro: `--clock` não é aceito numa recuperação certificada (canal fora do monitor); nada foi executado
+· resume --anchor: erro: `--anchor` não é aceito numa retomada certificada (canal fora do monitor); nada foi executado
+· resume sem --cee, sem obrigação aberta: erro: CEE: a execução foi iniciada certificada; a recuperação exige `--cee` (sem rebaixamento); nada foi enviado
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.63s
