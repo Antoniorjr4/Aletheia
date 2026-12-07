@@ -1,10 +1,11 @@
+import Aletheia.Cee
+
 /-!
 # E7.2b — casos do tripé diferencial (gerado por `bench/cee/casos.py`; não editar)
 
 Cada `#guard` confere o modelo `Aletheia.Cee` contra o veredito da referência independente
 em Python. O mesmo arquivo de casos (`bench/cee/casos.json`) é conferido pelo Rust.
 -/
-import Aletheia.Cee
 
 namespace Aletheia.Cee.Casos
 open Aletheia.Cee
