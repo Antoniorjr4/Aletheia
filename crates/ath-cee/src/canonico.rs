@@ -15,6 +15,21 @@ pub const ROTULO_PI: &str = "aletheia/cee/Pi/v1";
 pub const ROTULO_MANIFESTO: &str = "aletheia/cee/manifesto/v1";
 pub const ROTULO_REVOGACAO: &str = "aletheia/cee/revogacao/v1";
 pub const ROTULO_DECISAO: &str = "aletheia/cee/decisao/v1";
+/// E7.2c: o catálogo com descritor fechado de cada operação (campos, tipos, obrigatórios).
+pub const ROTULO_K_V2: &str = "aletheia/cee/K/v2";
+/// E7.2c: o manifesto com a política de execução (frescor da revogação, transporte, binário do
+/// fluxo) e a autoridade de inferência por operação e modelo.
+pub const ROTULO_MANIFESTO_V2: &str = "aletheia/cee/manifesto/v2";
+/// E7.2c: a revogação com instante de emissão e próxima atualização (frescor).
+pub const ROTULO_REVOGACAO_V2: &str = "aletheia/cee/revogacao/v2";
+/// E7.2c: o resumo do registro canônico de uma requisição decidida pelo monitor.
+pub const ROTULO_REQUISICAO: &str = "aletheia/cee/requisicao/v1";
+/// E7.2c: o contexto de uma execução governada (execução, D, manifesto).
+pub const ROTULO_CONTEXTO: &str = "aletheia/cee/contexto/v1";
+/// E7.2c: o encadeamento do diário de decisões do monitor.
+pub const ROTULO_DIARIO: &str = "aletheia/cee/diario/v1";
+/// E7.2c: a soma de conferência do estado persistido do executor.
+pub const ROTULO_ESTADO: &str = "aletheia/cee/estado/v1";
 
 /// O maior inteiro representável sem perda num número IEEE 754 (o domínio do RFC 8785).
 pub const INT_MAX: i64 = (1 << 53) - 1;

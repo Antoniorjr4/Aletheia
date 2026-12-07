@@ -67,6 +67,13 @@ jobs:
       # E7.2b: cada mutante enfraquece uma regra do juízo, do manifesto ou do decisor; vivo é erro
       - name: E7.2b, mutações do ath-cee
         run: python3 bench/cee/mutacoes.py
+      # E7.2c: os documentos de referência do monitor são os que o gerador produz
+      - name: E7.2c, referência do monitor (K/v2 e Π gerados)
+        run: python3 bench/cee/gera_e72c.py --confere
+      # E7.2c: cada mutante enfraquece uma regra do monitor, do executor ou da partida; vivo sem
+      # equivalência declarada é erro (usa o ath-flow do job `lean`, em ATH_FLOW)
+      - name: E7.2c, mutações do monitor de referência
+        run: python3 bench/cee/mutacoes_e72c.py
       - name: conferência do corpus (regressões de confere_padrao.py)
         run: python3 -m unittest discover -s bench/fluxo/e2/tests -v
       - name: E3 e E2, vereditos do corpus (bench/fluxo/e2/padrao.json ⊇ bench/fluxo/e3/depois.json) e posteriores

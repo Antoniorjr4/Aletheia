@@ -34,14 +34,22 @@ use crate::host::{Host, HostError, Status, TrustedSnapshot};
 use crate::keyid::{KeyIds, Role};
 use crate::mcp::{self, Conn, Fail, Seg};
 use crate::value::Value;
+use ath_cee::juizo::Papel;
+use ath_cee::matcher::{Corpo, Registro};
+use ath_cee::monitor::{Autoridade, Desfecho, Monitor};
 use ath_syntax::ast::{BindDecl, BindUrl, Conf, EffClass, Item, Label, McpArg, McpCall, Module, Route, TypeExpr};
 use serde_json::{json, Map, Value as Json};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 pub const R0641: &str = "o programa liga ferramentas a provedores reais (`bind`); esta execução não tem a ligação";
 
 struct Bound {
+    /// E7.2c: o nome do `bind` e os efeitos declarados da ferramenta (a autoridade da emissão)
+    bind: String,
+    effects: Vec<String>,
     base: String,
     route: Route,
     /// os nomes dos parâmetros que são dados do provedor, na ordem dos argumentos
@@ -118,6 +126,11 @@ fn classify(
 /// execução e a chave. É por ele que a consulta (`.find`) reconhece a operação.
 /// O cabeçalho em que a compensação cita a operação compensada (só com a derivação nova).
 const COMPENSATES: &str = "Aletheia-Compensates";
+
+/// A operação `o` do catálogo do monitor altera o mundo?
+fn m_op_altera(m: &Monitor, o: &str) -> Option<bool> {
+    m.catalogo().op(o).map(|op| !op.so_observa())
+}
 
 fn marker(wire: &str) -> String {
     format!("<!-- aletheia:{wire} -->")
@@ -225,6 +238,19 @@ pub struct BoundHost {
     stored: std::cell::Cell<bool>,
     /// o que foi observado na última resposta lida como resultado desconhecido
     seen: Option<Json>,
+    /// E7.2c: o monitor de referência, numa execução certificada
+    gov: Option<Governo>,
+    /// E7.2c: na compensação, a ferramenta cuja operação é compensada
+    comp_de: Option<String>,
+    /// E7.2c: a última emissão governada (número no diário) e se a operação altera o mundo
+    last_n: std::cell::Cell<Option<(u64, bool)>>,
+}
+
+/// E7.2c: o governo de uma execução certificada: o monitor (compartilhado com o canal de
+/// inferência) e o agente HTTP sem redirecionamento, sem proxy e sem cabeçalhos automáticos.
+pub struct Governo {
+    pub monitor: Rc<RefCell<Monitor>>,
+    pub agente: ureq::Agent,
 }
 
 /// Só o próprio host (`ath_syntax::ast::loopback_url`): na dúvida, é outro host.
@@ -312,6 +338,8 @@ impl BoundHost {
                 tools.insert(
                     tool.name.clone(),
                     Bound {
+                        bind: name.clone(),
+                        effects: decl.effects.iter().map(|e| e.name.clone()).collect(),
                         base: base.clone(),
                         route: route.clone(),
                         params,
@@ -377,6 +405,9 @@ impl BoundHost {
             receipts: BTreeMap::new(),
             stored: std::cell::Cell::new(false),
             seen: None,
+            gov: None,
+            comp_de: None,
+            last_n: std::cell::Cell::new(None),
         };
         // v1.0-RC9: cada servidor MCP é iniciado e conferido agora, antes de qualquer efeito
         for i in 0..h.servers.len() {
@@ -641,7 +672,12 @@ impl BoundHost {
         // a requisição é a da própria ferramenta: só ela leva o corpo em formulário e as constantes
         // do contrato. A consulta por chave (`status`, `.find`) é outra rota, com o corpo de sempre.
         own: bool,
+        // E7.2c: quem emite, pelo runtime (a ferramenta, o papel, a obrigação)
+        quem: (&str, Papel, Option<String>),
     ) -> Result<(u16, String, f64, bool), HostError> {
+        if let Some(g) = &self.gov {
+            return self.http_gov(g, b, route, fields, key, own, quem);
+        }
         // v1.0-RC6: `{parâmetro}` no caminho recebe o argumento, codificado como UM segmento
         // (uma `/` no valor não cria caminho); o host é sempre o da `url`. O que vai no
         // caminho não vai no corpo nem na query.
@@ -723,6 +759,127 @@ impl BoundHost {
             }
         };
         let elapsed = t0.elapsed().as_secs_f64();
+        self.response(b, sent, elapsed)
+    }
+
+    /// **E7.2c: a requisição governada.** Monta o registro canônico a partir do que o runtime
+    /// tem (a url da ligação, a rota, os argumentos, a chave), pede a decisão ao monitor com a
+    /// autoridade derivada do programa verificado e do runtime, e emite **o fio serializado do
+    /// registro decidido** pelo agente governado. Recusa ou falha antes da emissão: `Unreachable`
+    /// (nada saiu do processo).
+    #[allow(clippy::too_many_arguments)]
+    fn http_gov(
+        &self,
+        g: &Governo,
+        b: &Bound,
+        route: &Route,
+        fields: &Map<String, Json>,
+        key: Option<&str>,
+        own: bool,
+        quem: (&str, Papel, Option<String>),
+    ) -> Result<(u16, String, f64, bool), HostError> {
+        let nada = |m: String| HostError::Unreachable(format!("CEE: nada saiu: {m}"));
+        let text = |v: &Json| v.as_str().map(String::from).unwrap_or_else(|| v.to_string());
+        let (origem, mut segs) =
+            ath_cee::juizo::origem_de_url(&b.base).ok_or_else(|| nada("a url da ligação não tem origem".into()))?;
+        let mut fields = fields.clone();
+        let (path, query) = route.path.split_once('?').unwrap_or((&route.path, ""));
+        for seg in path.split('/').filter(|x| !x.is_empty()) {
+            let v = match seg.strip_prefix('{').and_then(|x| x.strip_suffix('}')) {
+                Some(name) => match fields.remove(name) {
+                    Some(v) if !v.is_null() => text(&v),
+                    _ => return Err(nada(format!("variável de caminho `{name}` sem valor"))),
+                },
+                None => crate::cee::decodifica(seg).ok_or_else(|| nada("segmento literal mal codificado".into()))?,
+            };
+            segs.push(v);
+        }
+        let mut consulta: Vec<(String, String)> = Vec::new();
+        for par in query.split('&').filter(|x| !x.is_empty()) {
+            let (k, v) = par.split_once('=').unwrap_or((par, ""));
+            let d = |x: &str| crate::cee::decodifica(x).ok_or_else(|| nada("consulta literal mal codificada".into()));
+            consulta.push((d(k)?, d(v)?));
+        }
+        let get = route.method == "GET";
+        if get {
+            consulta.extend(fields.iter().map(|(k, v)| (k.clone(), text(v))));
+        }
+        let mut cab: Vec<(String, String)> = Vec::new();
+        if !get {
+            let ct = if own && b.form { "application/x-www-form-urlencoded" } else { "application/json" };
+            cab.push(("content-type".into(), ct.into()));
+        }
+        if let Some(k) = key {
+            cab.push(("idempotency-key".into(), k.into()));
+        }
+        if let Some(of) = &self.comp_of {
+            cab.push(("aletheia-compensates".into(), of.clone()));
+        }
+        let corpo = if get {
+            Corpo::Vazio
+        } else if own && b.form {
+            Corpo::Form(fields.iter().map(|(k, v)| (k.clone(), text(v))).chain(b.send.iter().cloned()).collect())
+        } else {
+            Corpo::Json(crate::cee::valor(&Json::Object(fields.clone())).map_err(nada)?)
+        };
+        let reg = Registro::novo(origem, &route.method, segs, consulta, cab, corpo).map_err(nada)?;
+        let (ferramenta, papel, obrigacao) = quem;
+        let autoridade = Autoridade::Ferramenta {
+            ligacao: b.bind.clone(),
+            ferramenta: ferramenta.to_string(),
+            efeitos: b.effects.clone(),
+            papel,
+            obrigacao,
+        };
+        let mut m = g.monitor.borrow_mut();
+        let d = m.autoriza(reg, autoridade).map_err(|e| nada(format!("recusada pelo monitor: {e}")))?;
+        let n = d.n();
+        let altera = d.operacao().and_then(|o| m_op_altera(&m, o)).unwrap_or(true);
+        let cofre = crate::cee::CofreLigacao { segredos: self.secrets.clone(), inferencia: None };
+        let t0 = Instant::now();
+        let r = m
+            .emite(d, &cofre, |fio, cred| {
+                crate::cee::envia(&g.agente, fio, cred).map(|resp| (resp.status().as_u16(), resp))
+            })
+            .map_err(nada)?;
+        drop(m);
+        self.last_n.set(Some((n, altera)));
+        let elapsed = t0.elapsed().as_secs_f64();
+        self.stored.set(false);
+        let out = self.response(b, r.map(|(_, resp)| resp), elapsed)?;
+        // sem redirecionamento: 3xx é resposta. Numa operação que altera o mundo ele não diz se o
+        // efeito aconteceu (resultado desconhecido, a consulta decide); numa leitura, falhou
+        if (300..400).contains(&out.0) {
+            return if altera {
+                Err(HostError::Timeout { elapsed })
+            } else {
+                Err(HostError::Failed(format!("HTTP {}: redirecionamento não seguido (CEE)", out.0)))
+            };
+        }
+        Ok(out)
+    }
+
+    /// E7.2c: o desfecho de uma emissão governada, no diário do monitor.
+    fn efeito(&self, obrigacao: Option<&str>, d: Desfecho) {
+        if let (Some(g), Some((n, _))) = (&self.gov, self.last_n.take()) {
+            g.monitor.borrow_mut().efeito(n, obrigacao, d);
+        }
+    }
+
+    /// E7.2c: coloca a ligação sob o monitor. Desde aqui, toda requisição HTTP das ferramentas
+    /// ligadas passa por ele; ferramenta sem ligação e ferramenta MCP não emitem.
+    pub fn governa(&mut self, g: Governo) {
+        self.gov = Some(g);
+    }
+
+    /// A leitura de uma resposta (ou do erro de transporte), igual no caminho de sempre e no
+    /// governado.
+    fn response(
+        &self,
+        b: &Bound,
+        sent: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+        elapsed: f64,
+    ) -> Result<(u16, String, f64, bool), HostError> {
         self.stored.set(false);
         match sent {
             Ok(mut resp) => {
@@ -936,6 +1093,14 @@ impl BoundHost {
     /// operação de resultado desconhecido (`Host::resend`). A requisição é a mesma nos dois; a
     /// leitura da resposta é a de `classify`.
     fn send_tool(&mut self, tool: &str, args: &[Value], resend: bool) -> Result<(Value, f64), HostError> {
+        // E7.2c: o desfecho só se atribui a uma emissão desta chamada
+        self.last_n.set(None);
+        if self.gov.is_some() && (self.mcp_tools.contains_key(tool) || !self.tools.contains_key(tool)) {
+            // E7.2c: numa execução certificada só as ligações HTTP governadas emitem
+            return Err(HostError::Unreachable(format!(
+                "CEE: nada saiu: `{tool}` não tem ligação HTTP governada pelo monitor"
+            )));
+        }
         if self.mcp_tools.contains_key(tool) {
             return self.call_mcp(tool, args);
         }
@@ -961,7 +1126,25 @@ impl BoundHost {
         }
         let route = b.route.clone();
         self.seen = None;
-        let (status, body, lat, _) = self.http(b, &route, &fields, key.as_deref(), true)?;
+        // E7.2c: o papel e a obrigação vêm do runtime: a função que emite e a chave do WAL
+        let papel = if self.comp {
+            Papel::Compensacao { de: self.comp_de.clone().unwrap_or_default() }
+        } else {
+            Papel::Principal
+        };
+        let obrigacao = if resend || self.comp { key.clone() } else { None };
+        let (status, body, lat, _) = match self.http(b, &route, &fields, key.as_deref(), true, (tool, papel, obrigacao))
+        {
+            Ok(x) => x,
+            Err(e) => {
+                match &e {
+                    HostError::Timeout { .. } => self.efeito(key.as_deref(), Desfecho::Desconhecido),
+                    HostError::Failed(_) => self.efeito(key.as_deref(), Desfecho::NaoAplicado),
+                    _ => self.last_n.set(None),
+                }
+                return Err(e);
+            }
+        };
         let stored = self.stored.get();
         let doc: Json = serde_json::from_str(&body).unwrap_or(Json::String(body.clone()));
         let doc = self.scrub(&doc);
@@ -973,7 +1156,18 @@ impl BoundHost {
             (Some(_), None) => false,
             (None, _) => true,
         };
-        match classify(status, expect_ok, b.replay.as_ref(), resend, stored) {
+        let classified = classify(status, expect_ok, b.replay.as_ref(), resend, stored);
+        // E7.2c: o desfecho da emissão no diário do monitor (efeito confirmado, não aplicado ou
+        // desconhecido), distinto da resposta recebida
+        self.efeito(
+            key.as_deref(),
+            match classified {
+                Ok(()) => Desfecho::Confirmado,
+                Err(true) => Desfecho::NaoAplicado,
+                Err(false) => Desfecho::Desconhecido,
+            },
+        );
+        match classified {
             // O efeito concluído: 200, 201, 204. Um `202 Accepted` (ou qualquer outro 2xx) diz
             // que o pedido foi recebido, não que o efeito que a ferramenta promete aconteceu:
             // é resultado desconhecido, e a consulta por chave (`status`) é quem o decide.
@@ -1016,6 +1210,13 @@ impl Host for BoundHost {
     /// A compensação: a mesma chamada, com a identidade da compensação no lugar da da operação
     /// (cabeçalho ou marcador) e, por HTTP, a operação compensada em `Aletheia-Compensates`. Na
     /// derivação legada nada muda.
+    fn compensate_for(&mut self, of: &str, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        self.comp_de = Some(of.to_string());
+        let r = self.compensate(tool, args);
+        self.comp_de = None;
+        r
+    }
+
     fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
         self.comp = true;
         self.comp_of = args.iter().find_map(|v| if let Value::Key(k) = v { self.ids.compensates(*k) } else { None });
@@ -1054,17 +1255,22 @@ impl Host for BoundHost {
     }
 
     fn status(&mut self, tool: &str, key: u64) -> (Status, f64) {
+        // E7.2c: o desfecho só se atribui a uma emissão desta chamada
+        self.last_n.set(None);
+        if self.gov.is_some() && !self.tools.contains_key(tool) {
+            return (Status::Unknown, 0.0);
+        }
         let Some(b) = self.tools.get(tool) else { return self.inner.status(tool, key) };
         let Some(route) = b.status.clone() else { return (Status::Unknown, 0.0) };
         let wire = self.ids.wire(key, Role::Op);
         let mut fields = Map::new();
         fields.insert("tool".into(), json!(tool));
         fields.insert("key".into(), json!(wire));
-        match self.http(b, &route, &fields, None, false) {
+        match self.http(b, &route, &fields, None, false, (tool, Papel::Status, Some(wire.clone()))) {
             Ok((200..=299, body, lat, _)) => {
                 let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
                 if doc["receipt"].is_object() {
-                    self.receipts.insert(wire, doc["receipt"].clone());
+                    self.receipts.insert(wire.clone(), doc["receipt"].clone());
                 }
                 let s = match doc["status"].as_str() {
                     Some("done") => {
@@ -1074,9 +1280,20 @@ impl Host for BoundHost {
                     Some("not_applied") => Status::NotApplied,
                     _ => Status::Unknown,
                 };
+                self.efeito(
+                    Some(&wire),
+                    match &s {
+                        Status::Done(_) => Desfecho::Confirmado,
+                        Status::NotApplied => Desfecho::NaoAplicado,
+                        Status::Unknown => Desfecho::Desconhecido,
+                    },
+                );
                 (s, lat)
             }
-            Ok((_, _, lat, _)) => (Status::Unknown, lat),
+            Ok((_, _, lat, _)) => {
+                self.efeito(Some(&wire), Desfecho::Desconhecido);
+                (Status::Unknown, lat)
+            }
             Err(_) => (Status::Unknown, 0.0),
         }
     }
@@ -1087,60 +1304,24 @@ impl Host for BoundHost {
     /// `NotApplied`. Não achado e há mais páginas, ou a consulta falhou: `Unknown` (ausência
     /// numa página não é prova de ausência).
     fn status_with(&mut self, tool: &str, key: u64, args: &[Value]) -> (Status, f64) {
-        if self.mcp_tools.contains_key(tool) {
-            return self.find_mcp(tool, key, args);
-        }
-        let Some(b) = self.tools.get(tool) else { return self.inner.status_with(tool, key, args) };
-        let Some(find) = b.find.clone() else { return self.status(tool, key) };
-        let wire = self.ids.wire(key, Role::Op);
-        let mark = marker(&wire);
-        // só os parâmetros do caminho da consulta saem: o resto dos argumentos não é filtro
-        let wanted = find.path_params();
-        let mut fields = Map::new();
-        for (name, v) in b.params.iter().zip(args) {
-            if let Some(n) = name.as_ref().filter(|n| wanted.contains(&n.as_str())) {
-                fields.insert(n.clone(), v.to_json());
-            }
-        }
-        if fields.len() != wanted.len() {
+        // E7.2c: o desfecho só se atribui a uma emissão desta chamada
+        self.last_n.set(None);
+        if self.gov.is_some() && !self.tools.contains_key(tool) {
             return (Status::Unknown, 0.0);
         }
-        // Uma listagem pode demorar a refletir uma escrita (a do GitHub demora). Não achar a
-        // operação só é "não aplicada" depois de esperar `.settle` segundos e consultar de novo:
-        // ausência logo depois de um envio possível não é prova de ausência.
-        let settle = b.settle;
-        let mut total = 0.0;
-        for attempt in 0..2 {
-            match self.http(b, &find, &fields, None, false) {
-                Ok((200, body, lat, more)) => {
-                    total += lat;
-                    let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
-                    let Some(items) = doc.as_array() else { return (Status::Unknown, total) };
-                    let carries = |e: &Json| {
-                        e.as_object().is_some_and(|o| o.values().any(|v| v.as_str().is_some_and(|s| s.contains(&mark))))
-                    };
-                    match items.iter().find(|e| carries(e)) {
-                        Some(e) => {
-                            let field = find.field.as_ref().map(|f| f.strip_prefix("[].").unwrap_or(f).to_string());
-                            let v = extract(&field, e);
-                            self.last_raw = Some(v.clone());
-                            return (Status::Done(BoundHost::value(&v)), total);
-                        }
-                        None if more => return (Status::Unknown, total),
-                        None if attempt == 0 && settle > 0 => {
-                            std::thread::sleep(Duration::from_secs(settle as u64));
-                            total += settle as f64;
-                        }
-                        None => return (Status::NotApplied, total),
-                    }
-                }
-                Ok((_, _, lat, _)) => return (Status::Unknown, total + lat),
-                Err(_) => return (Status::Unknown, total),
-            }
-        }
-        (Status::Unknown, total)
+        let r = self.status_with_http(tool, key, args);
+        // E7.2c: o desfecho da obrigação consultada, no diário (só se houve emissão governada)
+        let wire = self.ids.wire(key, Role::Op);
+        self.efeito(
+            Some(&wire),
+            match &r.0 {
+                Status::Done(_) => Desfecho::Confirmado,
+                Status::NotApplied => Desfecho::NaoAplicado,
+                Status::Unknown => Desfecho::Desconhecido,
+            },
+        );
+        r
     }
-
     fn summary(&self) -> Vec<String> {
         let mut out = Vec::new();
         if !self.tools.is_empty() {
@@ -1192,6 +1373,10 @@ impl Host for BoundHost {
     }
 
     fn state(&self) -> Json {
+        // E7.2c: governado, o host de dentro não é consultado (seria uma conexão fora do monitor)
+        if self.gov.is_some() {
+            return Json::Null;
+        }
         self.inner.state()
     }
 
@@ -1308,6 +1493,65 @@ fn conform<'c>(
         }
     }
     Ok(def)
+}
+
+impl BoundHost {
+    fn status_with_http(&mut self, tool: &str, key: u64, args: &[Value]) -> (Status, f64) {
+        if self.mcp_tools.contains_key(tool) {
+            return self.find_mcp(tool, key, args);
+        }
+        let Some(b) = self.tools.get(tool) else { return self.inner.status_with(tool, key, args) };
+        let Some(find) = b.find.clone() else { return self.status(tool, key) };
+        let wire = self.ids.wire(key, Role::Op);
+        let mark = marker(&wire);
+        // só os parâmetros do caminho da consulta saem: o resto dos argumentos não é filtro
+        let wanted = find.path_params();
+        let mut fields = Map::new();
+        for (name, v) in b.params.iter().zip(args) {
+            if let Some(n) = name.as_ref().filter(|n| wanted.contains(&n.as_str())) {
+                fields.insert(n.clone(), v.to_json());
+            }
+        }
+        if fields.len() != wanted.len() {
+            return (Status::Unknown, 0.0);
+        }
+        // Uma listagem pode demorar a refletir uma escrita (a do GitHub demora). Não achar a
+        // operação só é "não aplicada" depois de esperar `.settle` segundos e consultar de novo:
+        // ausência logo depois de um envio possível não é prova de ausência.
+        let settle = b.settle;
+        let mut total = 0.0;
+        for attempt in 0..2 {
+            match self.http(b, &find, &fields, None, false, (tool, Papel::Busca, Some(wire.clone()))) {
+                Ok((200, body, lat, more)) => {
+                    total += lat;
+                    let doc: Json = self.scrub(&serde_json::from_str(&body).unwrap_or(Json::Null));
+                    let Some(items) = doc.as_array() else { return (Status::Unknown, total) };
+                    let carries = |e: &Json| {
+                        e.as_object().is_some_and(|o| o.values().any(|v| v.as_str().is_some_and(|s| s.contains(&mark))))
+                    };
+                    match items.iter().find(|e| carries(e)) {
+                        Some(e) => {
+                            let field = find.field.as_ref().map(|f| f.strip_prefix("[].").unwrap_or(f).to_string());
+                            let v = extract(&field, e);
+                            self.last_raw = Some(v.clone());
+                            return (Status::Done(BoundHost::value(&v)), total);
+                        }
+                        None if more => return (Status::Unknown, total),
+                        None if attempt == 0 && settle > 0 => {
+                            // a primeira busca não achou: o desfecho dela, antes da segunda
+                            self.efeito(Some(&wire), Desfecho::Desconhecido);
+                            std::thread::sleep(Duration::from_secs(settle as u64));
+                            total += settle as f64;
+                        }
+                        None => return (Status::NotApplied, total),
+                    }
+                }
+                Ok((_, _, lat, _)) => return (Status::Unknown, total + lat),
+                Err(_) => return (Status::Unknown, total),
+            }
+        }
+        (Status::Unknown, total)
+    }
 }
 
 #[cfg(test)]

@@ -6,7 +6,10 @@
 //! antigo inteiro (o arquivo de estado trocado por uma cópia anterior) não é detectável por estas
 //! regras; elas só garantem que, **dado** o estado, nada mais velho que ele é admitido.
 
-use crate::canonico::{self, chaves_exatas, de_hex, Valor, ROTULO_DECISAO, ROTULO_MANIFESTO, ROTULO_REVOGACAO};
+use crate::canonico::{
+    self, chaves_exatas, de_hex, Valor, ROTULO_DECISAO, ROTULO_MANIFESTO, ROTULO_MANIFESTO_V2, ROTULO_REVOGACAO,
+    ROTULO_REVOGACAO_V2,
+};
 use crate::catalogo::{Catalogo, TabelaPi};
 use ed25519_dalek::{Signature, VerifyingKey};
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,6 +78,26 @@ pub struct Ligacao {
     pub credencial: Option<String>,
 }
 
+/// E7.2c (manifesto v2): a política de execução que o operador fixa. Redirecionamento e proxy não
+/// são escolha: o formato só aceita `nunca` e `nenhum`, e o campo existe para que a política fique
+/// escrita e assinada.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Politica {
+    /// por quanto tempo (segundos) uma revogação vale a partir de sua emissão, no máximo
+    pub revogacao_max: i64,
+    /// SHA-256 (hex) do binário `ath-flow` que decide o fluxo na partida certificada
+    pub ath_flow: String,
+}
+
+/// E7.2c (manifesto v2): a autoridade de inferência de um contrato de modelo: a operação do
+/// catálogo (método, caminho, descritor) e o identificador do modelo que pode ir no corpo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AutoridadeModelo {
+    pub dominio: String,
+    pub operacao: String,
+    pub modelo: String,
+}
+
 #[derive(Clone, Debug)]
 pub struct Manifesto {
     pub implantacao: String,
@@ -90,6 +113,10 @@ pub struct Manifesto {
     pub ligacoes: BTreeMap<String, Ligacao>,
     /// contrato do modelo (`provedor:id@versão`) → origem do canal de inferência
     pub modelos: BTreeMap<String, Origem>,
+    /// E7.2c: só no manifesto v2 (o v1 serve ao juízo estático, não a uma execução certificada)
+    pub politica: Option<Politica>,
+    /// E7.2c: contrato → operação e modelo (v2)
+    pub inferencia: BTreeMap<String, AutoridadeModelo>,
     pub chave: [u8; 32],
     /// `H(rótulo_manifesto ‖ 0 ‖ bytes do manifesto)`
     pub hash: String,
@@ -174,7 +201,8 @@ impl Manifesto {
         pi: &TabelaPi,
         agora: i64,
     ) -> Result<Manifesto, RecusaManifesto> {
-        let (d, hash) = abre_envelope(bytes, ROTULO_MANIFESTO, operador)?;
+        let v2 = rotulo_de(bytes) == Some(ROTULO_MANIFESTO_V2);
+        let (d, hash) = abre_envelope(bytes, if v2 { ROTULO_MANIFESTO_V2 } else { ROTULO_MANIFESTO }, operador)?;
         let f = RecusaManifesto::Formato;
         chaves_exatas(
             &d,
@@ -196,6 +224,20 @@ impl Manifesto {
             "manifesto",
         )
         .map_err(f)?;
+        let dominios = origens(d.campo("dominios"), "dominios")?;
+        let (execucao, politica, modelos, inferencia) = if v2 {
+            let (e, p) = politica(d.campo("execucao"))?;
+            let inf = modelos_v2(d.campo("modelos"), k, &dominios)?;
+            let orig = inf.iter().map(|(c, a)| (c.clone(), dominios[&a.dominio].clone())).collect();
+            (e, Some(p), orig, inf)
+        } else {
+            (
+                Execucao::le(texto(&d, "execucao")?).map_err(RecusaManifesto::Formato)?,
+                None,
+                origens(d.campo("modelos"), "modelos")?,
+                BTreeMap::new(),
+            )
+        };
         let m = Manifesto {
             implantacao: texto(&d, "implantacao")?.to_string(),
             seq: inteiro(&d, "seq")?,
@@ -203,10 +245,12 @@ impl Manifesto {
             valido_ate: inteiro(&d, "valido_ate")?,
             k: texto(&d, "k")?.to_string(),
             pi: texto(&d, "pi")?.to_string(),
-            execucao: Execucao::le(texto(&d, "execucao")?).map_err(RecusaManifesto::Formato)?,
-            dominios: origens(d.campo("dominios"), "dominios")?,
+            execucao,
+            dominios,
             ligacoes: ligacoes(d.campo("ligacoes"))?,
-            modelos: origens(d.campo("modelos"), "modelos")?,
+            modelos,
+            politica,
+            inferencia,
             chave: *operador,
             hash,
         };
@@ -229,6 +273,59 @@ impl Manifesto {
         }
         Ok(m)
     }
+}
+
+/// O rótulo (`fmt`) que um envelope declara, sem conferir nada (só para escolher a versão).
+fn rotulo_de(bytes: &[u8]) -> Option<&'static str> {
+    let v = canonico::le(bytes).ok()?;
+    let f = v.campo("documento")?.campo("fmt")?.texto()?;
+    [ROTULO_MANIFESTO, ROTULO_MANIFESTO_V2, ROTULO_REVOGACAO, ROTULO_REVOGACAO_V2].into_iter().find(|r| *r == f)
+}
+
+/// `execucao` do manifesto v2.
+fn politica(v: Option<&Valor>) -> Result<(Execucao, Politica), RecusaManifesto> {
+    let f = RecusaManifesto::Formato;
+    let v = v.ok_or_else(|| f("`execucao` ausente".into()))?;
+    chaves_exatas(v, &["perfil", "revogacao_max", "ath_flow", "redirecionamento", "proxy"], &[], "execucao")
+        .map_err(f)?;
+    let e = Execucao::le(texto(v, "perfil")?).map_err(f)?;
+    if texto(v, "redirecionamento")? != "nunca" || texto(v, "proxy")? != "nenhum" {
+        return Err(f("`execucao`: redirecionamento só `nunca` e proxy só `nenhum`".into()));
+    }
+    let revogacao_max = inteiro(v, "revogacao_max")?;
+    let ath_flow = texto(v, "ath_flow")?.to_string();
+    if revogacao_max < 1 || ath_flow.len() != 64 || de_hex(&ath_flow).is_none() || ath_flow != ath_flow.to_lowercase() {
+        return Err(f("`execucao`: revogacao_max < 1 ou ath_flow que não é SHA-256 hexadecimal".into()));
+    }
+    Ok((e, Politica { revogacao_max, ath_flow }))
+}
+
+/// `modelos` do manifesto v2: cada contrato aponta para uma operação de `K` no domínio dado.
+fn modelos_v2(
+    v: Option<&Valor>,
+    k: &Catalogo,
+    dominios: &BTreeMap<String, Origem>,
+) -> Result<BTreeMap<String, AutoridadeModelo>, RecusaManifesto> {
+    let f = RecusaManifesto::Formato;
+    let o = v.and_then(Valor::objeto).ok_or_else(|| f("`modelos` deve ser um objeto".into()))?;
+    let mut out = BTreeMap::new();
+    for (c, x) in o {
+        chaves_exatas(x, &["dominio", "operacao", "modelo"], &[], &format!("modelos.{c}")).map_err(f)?;
+        let a = AutoridadeModelo {
+            dominio: texto(x, "dominio")?.to_string(),
+            operacao: texto(x, "operacao")?.to_string(),
+            modelo: texto(x, "modelo")?.to_string(),
+        };
+        if !dominios.contains_key(&a.dominio) || a.modelo.is_empty() {
+            return Err(f(format!("modelos.{c}: domínio sem origem ou modelo vazio")));
+        }
+        match k.op(&a.operacao) {
+            Some(op) if op.dominio == a.dominio && op.metodo == "POST" && op.descritor.is_some() => {}
+            _ => return Err(f(format!("modelos.{c}: a operação não está em K, com descritor, POST, no domínio"))),
+        }
+        out.insert(c.clone(), a);
+    }
+    Ok(out)
 }
 
 fn origens(v: Option<&Valor>, onde: &str) -> Result<BTreeMap<String, Origem>, RecusaManifesto> {
@@ -296,6 +393,9 @@ pub struct Revogacao {
     pub anterior: String,
     pub revoga: BTreeSet<String>,
     pub seq_min: i64,
+    /// E7.2c (revogação v2): quando foi emitida e até quando, no máximo, vale (frescor)
+    pub emitida_em: Option<i64>,
+    pub proxima: Option<i64>,
     pub hash: String,
 }
 
@@ -303,9 +403,14 @@ pub const ELO_ZERO: &str = "0000000000000000000000000000000000000000000000000000
 
 impl Revogacao {
     pub fn abre(bytes: &[u8], operador: &[u8; 32]) -> Result<Revogacao, RecusaManifesto> {
-        let (d, hash) = abre_envelope(bytes, ROTULO_REVOGACAO, operador)?;
-        chaves_exatas(&d, &["fmt", "implantacao", "n", "anterior", "revoga", "seq_min", "chave"], &[], "revogação")
-            .map_err(RecusaManifesto::Formato)?;
+        let v2 = rotulo_de(bytes) == Some(ROTULO_REVOGACAO_V2);
+        let (d, hash) = abre_envelope(bytes, if v2 { ROTULO_REVOGACAO_V2 } else { ROTULO_REVOGACAO }, operador)?;
+        let base = ["fmt", "implantacao", "n", "anterior", "revoga", "seq_min", "chave"];
+        let mut obrig: Vec<&str> = base.to_vec();
+        if v2 {
+            obrig.extend(["emitida_em", "proxima"]);
+        }
+        chaves_exatas(&d, &obrig, &[], "revogação").map_err(RecusaManifesto::Formato)?;
         let revoga = d
             .campo("revoga")
             .and_then(Valor::lista)
@@ -323,8 +428,13 @@ impl Revogacao {
             anterior: texto(&d, "anterior")?.to_string(),
             revoga,
             seq_min: inteiro(&d, "seq_min")?,
+            emitida_em: if v2 { Some(inteiro(&d, "emitida_em")?) } else { None },
+            proxima: if v2 { Some(inteiro(&d, "proxima")?) } else { None },
             hash,
         };
+        if r.emitida_em.zip(r.proxima).is_some_and(|(e, p)| e >= p) {
+            return Err(RecusaManifesto::Formato("revogação com `proxima` antes de `emitida_em`".into()));
+        }
         let h64 = |s: &str| s.len() == 64 && de_hex(s).is_some();
         if r.n < 1 || r.seq_min < 0 || !h64(&r.anterior) || !r.revoga.iter().all(|h| h64(h)) {
             return Err(RecusaManifesto::Formato(
@@ -476,4 +586,13 @@ pub fn decisao(raiz_codex: &str, h_manifesto: &str, versao: &str, residuo: &Valo
         residuo.clone(),
     ]);
     canonico::hash_dominio(ROTULO_DECISAO, canonico::serializa(&v).as_bytes())
+}
+
+/// E7.2c: a revogação está fresca em `agora`? Só a v2 tem instantes; vale de `emitida_em` até o
+/// menor entre `proxima` e `emitida_em + revogacao_max`. Uma v1 nunca está fresca (não diz quando).
+pub fn revogacao_fresca(r: &Revogacao, p: &Politica, agora: i64) -> bool {
+    match (r.emitida_em, r.proxima) {
+        (Some(e), Some(prox)) => e <= agora && agora <= prox.min(e.saturating_add(p.revogacao_max)),
+        _ => false,
+    }
 }

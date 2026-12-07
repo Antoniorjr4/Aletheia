@@ -1,0 +1,103 @@
+# Contraprovas CTO-01/CTO-02 no HEAD 606f979 (código de 606f979, testes novos), 2026-12-07T14:36:35Z
+## arx cee::tests
+
+running 20 tests
+........ 8/20
+cee::tests::cadeia_avanca_mesmo_com_recusa_temporal_na_vigencia --- FAILED
+... 12/20
+cee::tests::publicacao_durante_a_espera_pela_trava_e_vista --- FAILED
+cee::tests::publicacao_depois_da_leitura_vale_na_conferencia_seguinte --- FAILED
+......
+failures:
+
+---- cee::tests::cadeia_avanca_mesmo_com_recusa_temporal_na_vigencia stdout ----
+
+thread 'cee::tests::cadeia_avanca_mesmo_com_recusa_temporal_na_vigencia' (6968) panicked at crates/arx/src/cee.rs:1147:17:
+assertion `left == right` failed: recuo/false: a recusa temporal (o relógio recuou (agora 1800000003 < último instante 1800000005)) não gravou o elo novo
+  left: 1
+ right: 2
+
+---- cee::tests::publicacao_durante_a_espera_pela_trava_e_vista stdout ----
+
+thread 'cee::tests::publicacao_durante_a_espera_pela_trava_e_vista' (6993) panicked at crates/arx/src/cee.rs:1250:9:
+Ok(())
+
+---- cee::tests::publicacao_depois_da_leitura_vale_na_conferencia_seguinte stdout ----
+
+thread 'cee::tests::publicacao_depois_da_leitura_vale_na_conferencia_seguinte' (6992) panicked at crates/arx/src/cee.rs:1279:21:
+called `Result::unwrap()` on an `Err` value: "o manifesto desta execução foi revogado ou substituído"
+
+
+failures:
+    cee::tests::cadeia_avanca_mesmo_com_recusa_temporal_na_vigencia
+    cee::tests::publicacao_depois_da_leitura_vale_na_conferencia_seguinte
+    cee::tests::publicacao_durante_a_espera_pela_trava_e_vista
+
+test result: FAILED. 17 passed; 3 failed; 0 ignored; 0 measured; 41 filtered out; finished in 0.89s
+
+error: test failed, to rerun pass `-p arx --lib`
+## athc --test e7_2c
+
+running 1 test
+cadeia_avanca_mesmo_com_recusa_anterior_a_partida --- FAILED
+
+failures:
+
+---- cadeia_avanca_mesmo_com_recusa_anterior_a_partida stdout ----
+· resume com o relógio +4000: erro: CEE: manifesto fora do período de validade; nada foi executado
+· resume com a lista anterior: 
+
+thread 'cadeia_avanca_mesmo_com_recusa_anterior_a_partida' (7016) panicked at crates/athc/tests/e7_2c.rs:48:5:
+resume com a lista anterior: não foi recusada:
+↻ retomada, fase 1: as obrigações em aberto
+✓ WAL íntegro: /tmp/athc-e72c-7015-cto01-e2e-0/r.wal · 3 registros · cabeça #ebba3707e42d
+  execução run-b717c15123ad · Caixa.go · Codex #5323a73559f9
+  1 intenção(ões): 0 fechada(s), 1 em aberto, 0 escalada(s) antes; 1 saga(s) interrompida(s)
+  ○ k1 pay("ACME", "1.00", "k1") · provedor idempotent · sem desfecho
+  ● k1 aplicada · evidência: recovery:resend (1 tentativa(s))
+✗ exige intervenção:
+    saga 1: interrompida e ainda não compensada
+  wal       4 registros (+1) · cabeça #c50776715ddb
+↻ retomada, fase 2: o programa, das entradas gravadas até a fronteira da queda
+✓ verificado: E0 E1 E2 E3 E5 E6 · Codex #5323a73559f9
+✓ CEE: execução certificada · manifesto seq 1 · D 186a8c389c00
+▶ Caixa.go("TESOURARIA")  provedor: masked(scripted)
+        t      +Δt
+      0,0     +0,0  ↻ statement()  "saldo 100"
+                    ✓ do WAL
+      0,0     +0,0  ↻ pay(k1)  "pay_1"
+                    ✓ aplicada uma vez (recovery:resend)
+      0,0     +0,0  pay(⟨cap⟩, "BETA", "3.00", k2)  "pay_1"
+      0,0     +0,0  commit schedule(⟨cap⟩, "BETA", "2.00", k3)  "sch_1"
+↻ retomada: 1 entrada(s) do WAL, 2 chamada(s) ao vivo
+◀ resultado: "feito"
+
+  orçamento 0 / 1.000 tok · US$ 0,0000 / 0,10 · 0,0 s / 600,0 s
+  mundo     5 ferramenta(s) ligada(s) por HTTP a http://127.0.0.1:40527
+  wal       /tmp/athc-e72c-7015-cto01-e2e-0/r.wal · execução run-b717c15123ad · 11 registros · 3 intenção(ões), 0 em aberto
+  journal   .arx/journal.jsonl · 10 entradas · cabeça #313c7d17e3f3 · cadeia íntegra
+
+
+
+failures:
+    cadeia_avanca_mesmo_com_recusa_anterior_a_partida
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 19 filtered out; finished in 0.90s
+
+error: test failed, to rerun pass `-p athc --test e7_2c`
+
+## diagnóstico por caso (cadeia_avanca_mesmo_com_recusa_temporal_na_vigencia, sem parar no primeiro)
+CASO recuo/false: recusa `o relógio recuou (agora 1800000003 < último instante 1800000005)`; elo gravado 1; instante T0+5
+   depois, relógio normal e lista anterior: vigência Ok(())
+CASO recuo/true: recusa `o relógio recuou (agora 1800000003 < último instante 1800000005)`; elo gravado 1; instante T0+5
+   depois, relógio normal e lista anterior: vigência Ok(())
+CASO vencido/false: recusa `manifesto fora da validade`; elo gravado 1; instante T0+5
+   depois, relógio normal e lista anterior: vigência Ok(())
+CASO vencido/true: recusa `manifesto fora da validade`; elo gravado 1; instante T0+5
+   depois, relógio normal e lista anterior: vigência Ok(())
+CASO antes-da-emissao/false: recusa `manifesto fora da validade`; elo gravado 1; instante T0+5
+   depois, relógio normal e lista anterior: vigência Ok(())
+CASO antes-da-emissao/true: recusa `manifesto fora da validade`; elo gravado 1; instante T0+5
+   depois, relógio normal e lista anterior: vigência Ok(())
+CASO sem-frescor/false: recusa `o manifesto desta execução foi revogado ou substituído`; elo gravado 2; instante T0+5
+CASO sem-frescor/true: recusa `o manifesto desta execução foi revogado ou substituído`; elo gravado 2; instante T0+5

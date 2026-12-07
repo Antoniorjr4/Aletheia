@@ -1,0 +1,535 @@
+[
+ {
+  "id": "E01",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "uma_decisao_nao_serve_a_outra_requisicao_nem_a_outro_monitor"
+  ],
+  "segundos": 6.6,
+  "regra": "decisão de outro contexto",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E02",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 11.9,
+  "regra": "decisão já usada",
+  "arquivo": "crates/ath-cee/src/monitor.rs",
+  "equivalente": "a reutilização não compila (`Decidido` não é Clone e `emite` o consome: doctests compile_fail); a conferência em tempo de execução é defesa em profundidade"
+ },
+ {
+  "id": "E03",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "decidido_vincula_requisicao_operacao_autoridade_e_contexto",
+   "sem_diario_nao_ha_emissao"
+  ],
+  "segundos": 5.8,
+  "regra": "tentativa gravada antes do envio",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E04",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "vigencia_vencida_ou_revogada_para_o_monitor"
+  ],
+  "segundos": 5.6,
+  "regra": "vigência a cada decisão",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E05",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "autoridade_e_papel_substituidos_sao_recusados"
+  ],
+  "segundos": 5.6,
+  "regra": "operação admitida na partida",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E06",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "autoridade_e_papel_substituidos_sao_recusados"
+  ],
+  "segundos": 5.7,
+  "regra": "emissão não admitida na partida",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E07",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "recuperacao_confere_o_descritor_do_catalogo_original",
+   "recuperacao_exige_a_autoridade_original_e_a_vigente"
+  ],
+  "segundos": 5.5,
+  "regra": "autoridade original na recuperação",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E08",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "descritor_fechado_campos_tipos_obrigatorios_e_parametros_de_caminho",
+   "inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem"
+  ],
+  "segundos": 5.9,
+  "regra": "descritor fechado",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E09",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem"
+  ],
+  "segundos": 5.8,
+  "regra": "modelo da inferência",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E10",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 11.9,
+  "regra": "origem da inferência",
+  "arquivo": "crates/ath-cee/src/monitor.rs",
+  "equivalente": "o decisor (`matcher::decide`) já recusa a inferência para outra origem pelo `modelos` do manifesto; a conferência do monitor repete a regra"
+ },
+ {
+  "id": "E11",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem"
+  ],
+  "segundos": 5.6,
+  "regra": "operação da inferência",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E12",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "vigencia_vencida_ou_revogada_para_o_monitor"
+  ],
+  "segundos": 5.7,
+  "regra": "monitor parado não decide",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E13",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "partidas_nao_certificadas_sao_recusadas"
+  ],
+  "segundos": 11.7,
+  "regra": "K/v2 exigido",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E14",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 11.7,
+  "regra": "certificado+sc sem segregação",
+  "arquivo": "crates/ath-cee/src/monitor.rs",
+  "equivalente": "a partida (`cee_exec::abre`) recusa o perfil antes, e o `config` recusa `--cee certificado+sc`; o monitor repete a recusa"
+ },
+ {
+  "id": "E15",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "partida_exige_k_v2_manifesto_v2_perfil_certificado_e_juizo_certificado"
+  ],
+  "segundos": 6.1,
+  "regra": "juízo certificado exigido",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E16",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "partida_exige_k_v2_manifesto_v2_perfil_certificado_e_juizo_certificado"
+  ],
+  "segundos": 5.8,
+  "regra": "manifesto v2 exigido",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E17",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "recuperacao_confere_o_descritor_do_catalogo_original"
+  ],
+  "segundos": 5.7,
+  "regra": "descritor do catálogo original (revisão, achado 6)",
+  "arquivo": "crates/ath-cee/src/monitor.rs"
+ },
+ {
+  "id": "E25",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cabecalho_com_controle_e_recusado"
+  ],
+  "segundos": 5.8,
+  "regra": "cabeçalho com controle (revisão, achado 15)",
+  "arquivo": "crates/ath-cee/src/matcher.rs"
+ },
+ {
+  "id": "E20",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "descritor_fechado_campos_tipos_obrigatorios_e_parametros_de_caminho",
+   "inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem",
+   "recuperacao_confere_o_descritor_do_catalogo_original"
+  ],
+  "segundos": 6.1,
+  "regra": "campo fora do descritor",
+  "arquivo": "crates/ath-cee/src/matcher.rs"
+ },
+ {
+  "id": "E21",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "descritor_fechado_campos_tipos_obrigatorios_e_parametros_de_caminho"
+  ],
+  "segundos": 6.0,
+  "regra": "campo obrigatório",
+  "arquivo": "crates/ath-cee/src/matcher.rs"
+ },
+ {
+  "id": "E22",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem"
+  ],
+  "segundos": 6.0,
+  "regra": "limites inteiros",
+  "arquivo": "crates/ath-cee/src/matcher.rs"
+ },
+ {
+  "id": "E23",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "descritor_fechado_campos_tipos_obrigatorios_e_parametros_de_caminho"
+  ],
+  "segundos": 5.7,
+  "regra": "prefixo de parâmetro",
+  "arquivo": "crates/ath-cee/src/matcher.rs"
+ },
+ {
+  "id": "E24",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "descritor_fechado_campos_tipos_obrigatorios_e_parametros_de_caminho"
+  ],
+  "segundos": 5.8,
+  "regra": "tipo do campo",
+  "arquivo": "crates/ath-cee/src/matcher.rs"
+ },
+ {
+  "id": "A01",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::envia_leva_o_fio_inteiro_em_todo_metodo"
+  ],
+  "segundos": 7.7,
+  "regra": "sem redirecionamento",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A02",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "proxy_do_ambiente_e_ignorado"
+  ],
+  "segundos": 11.3,
+  "regra": "sem proxy do ambiente",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A03",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::envia_leva_o_fio_inteiro_em_todo_metodo"
+  ],
+  "segundos": 6.3,
+  "regra": "sem User-Agent automático",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A04",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revogacao_relida_a_cada_decisao"
+  ],
+  "segundos": 11.3,
+  "regra": "revogação relida em execução",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A05",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revogacao_vencida_e_relogio_que_recua_sao_recusados"
+  ],
+  "segundos": 10.2,
+  "regra": "frescor da revogação",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A06",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revogacao_vencida_e_relogio_que_recua_sao_recusados"
+  ],
+  "segundos": 10.8,
+  "regra": "relógio que recua (partida)",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A07",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::atualizacoes_concorrentes_sao_serializadas"
+  ],
+  "segundos": 6.0,
+  "regra": "trava do estado",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A08",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 11.7,
+  "regra": "fsync do diário",
+  "arquivo": "crates/arx/src/cee.rs",
+  "equivalente": "durabilidade frente a queda do sistema operacional não é observável num teste de processo; registrado como limite"
+ },
+ {
+  "id": "A09",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::diario_encadeado_continua_ao_reabrir_e_recusa_adulteracao"
+  ],
+  "segundos": 7.1,
+  "regra": "encadeamento do diário",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A10",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::diario_encadeado_continua_ao_reabrir_e_recusa_adulteracao"
+  ],
+  "segundos": 6.4,
+  "regra": "linha incompleta do diário",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A11",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::estado_corrompido_ou_truncado_nao_vira_primeiro_uso"
+  ],
+  "segundos": 6.1,
+  "regra": "soma do estado",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A12",
+  "morto": true,
+  "compila": false,
+  "testes_que_falham": [],
+  "segundos": 5.6,
+  "regra": "credencial pelo nome do manifesto",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A13",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 11.2,
+  "regra": "cadeia com o último elo aceito (partida)",
+  "arquivo": "crates/arx/src/cee.rs",
+  "equivalente": "o arquivo de revogação dos testes é sempre a cadeia inteira; truncar a cadeia não está nos testes de ponta a ponta"
+ },
+ {
+  "id": "A14",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::envia_leva_o_fio_inteiro_em_todo_metodo"
+  ],
+  "segundos": 6.3,
+  "regra": "DELETE leva o corpo decidido (revisão, achado 1)",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "A15",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "cee::tests::diario_tem_um_escritor_so"
+  ],
+  "segundos": 6.1,
+  "regra": "um escritor por diário (revisão, achado 4)",
+  "arquivo": "crates/arx/src/cee.rs"
+ },
+ {
+  "id": "B01",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "redirecionamento_numa_alteracao_e_resultado_desconhecido"
+  ],
+  "segundos": 11.1,
+  "regra": "3xx não é sucesso",
+  "arquivo": "crates/arx/src/bind.rs"
+ },
+ {
+  "id": "B02",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 10.7,
+  "regra": "ferramenta sem ligação governada",
+  "arquivo": "crates/arx/src/bind.rs",
+  "equivalente": "a CEE-S já recusa na partida todo programa com ferramenta MCP ou sem ligação; a recusa no envio é defesa em profundidade"
+ },
+ {
+  "id": "C01",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "partidas_nao_certificadas_sao_recusadas"
+  ],
+  "segundos": 10.8,
+  "regra": "ath-flow fixado",
+  "arquivo": "crates/athc/src/cee_exec.rs"
+ },
+ {
+  "id": "C02",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "destino_e_prefixo_trocados_sao_recusados_na_partida"
+  ],
+  "segundos": 9.1,
+  "regra": "obrigação de partida (origem e prefixo)",
+  "arquivo": "crates/athc/src/cee_exec.rs"
+ },
+ {
+  "id": "C03",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "partidas_nao_certificadas_sao_recusadas"
+  ],
+  "segundos": 9.7,
+  "regra": "CEE-S refeita na partida",
+  "arquivo": "crates/athc/src/cee_exec.rs"
+ },
+ {
+  "id": "C04",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 9.7,
+  "regra": "cabeçalho CEE do WAL na retomada",
+  "arquivo": "crates/athc/src/cee_exec.rs",
+  "equivalente": "nenhum teste retoma sob outra implantação; registrado"
+ },
+ {
+  "id": "C08",
+  "morto": true,
+  "compila": false,
+  "testes_que_falham": [],
+  "segundos": 6.2,
+  "regra": "âncora e relógio na recuperação (revisão, achado 2)",
+  "arquivo": "crates/athc/src/main.rs"
+ },
+ {
+  "id": "C09",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 9.8,
+  "regra": "âncora na retomada (revisão, achado 2)",
+  "arquivo": "crates/athc/src/main.rs",
+  "equivalente": "sem programa com autoridade temporal nos testes, o bloco da âncora do `resume` não roda, e a fase 1 (`recover`, C08) recusa `--anchor`; a recusa antecipada cobre o programa temporal, que a partida certificada recusa também"
+ },
+ {
+  "id": "C05",
+  "morto": false,
+  "compila": true,
+  "testes_que_falham": [],
+  "segundos": 10.2,
+  "regra": "sem rebaixamento (run/resume)",
+  "arquivo": "crates/athc/src/main.rs",
+  "equivalente": "inalcançável pela linha de comando: `athc run` recusa um WAL existente (W0004) e `athc resume` passa antes pela fase 1, que recusa sem `--cee` (C06); fica como defesa em profundidade"
+ },
+ {
+  "id": "C06",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "retomada_sob_autoridade_reduzida_mantem_obrigacoes_sem_emissao_nova",
+   "revogacao_durante_a_execucao_para_o_monitor",
+   "sem_rebaixamento_na_retomada"
+  ],
+  "segundos": 10.1,
+  "regra": "sem rebaixamento (recover)",
+  "arquivo": "crates/athc/src/main.rs"
+ },
+ {
+  "id": "C07",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "partidas_nao_certificadas_sao_recusadas"
+  ],
+  "segundos": 10.2,
+  "regra": "--host recusado",
+  "arquivo": "crates/athc/src/main.rs"
+ }
+]

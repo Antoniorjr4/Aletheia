@@ -234,6 +234,12 @@ pub trait Host {
     fn compensate(&mut self, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
         self.call(tool, args)
     }
+    /// A compensação da operação de `of` pelo compensador `tool` (E7.2c): o mesmo que
+    /// `compensate`, mas o host sabe em nome de que operação compensa (o monitor confere o par).
+    fn compensate_for(&mut self, of: &str, tool: &str, args: &[Value]) -> Result<(Value, f64), HostError> {
+        let _ = of;
+        self.compensate(tool, args)
+    }
     /// A derivação das identidades externas desta execução. Devolve se o host a adotou. **O
     /// padrão é `false`**: um host que não a conhece (ou que embrulha outro sem repassá-la)
     /// mandaria a compensação com a identidade da operação, em silêncio; o executor recusa a

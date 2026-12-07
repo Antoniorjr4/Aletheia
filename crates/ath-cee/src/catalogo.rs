@@ -1,7 +1,7 @@
 //! O catálogo `K` (o que cada operação do provedor faz) e a tabela `Π` (o que cada rótulo de
 //! efeito autoriza), lidos de documentos canônicos; e a resolução única de operação.
 
-use crate::canonico::{self, chaves_exatas, Valor, ROTULO_K, ROTULO_PI};
+use crate::canonico::{self, chaves_exatas, Valor, ROTULO_K, ROTULO_K_V2, ROTULO_PI};
 use crate::modelo::{Atomo, Campo, Escopo, Modo, Padrao};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -63,6 +63,54 @@ pub fn le_caminho(p: &str) -> Result<Vec<Seg>, String> {
 
 pub const METODOS: [&str; 5] = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
+/// E7.2c: onde um campo do descritor fica na requisição.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Local {
+    Caminho,
+    Consulta,
+    Corpo,
+}
+
+/// E7.2c: o tipo de valor de um campo do descritor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tipo {
+    Texto,
+    Inteiro,
+    Booleano,
+    Lista,
+    Objeto,
+}
+
+impl Tipo {
+    fn le(s: &str) -> Result<Tipo, String> {
+        Ok(match s {
+            "texto" => Tipo::Texto,
+            "inteiro" => Tipo::Inteiro,
+            "booleano" => Tipo::Booleano,
+            "lista" => Tipo::Lista,
+            "objeto" => Tipo::Objeto,
+            _ => return Err(format!("tipo de campo desconhecido `{s}` (texto | inteiro | booleano | lista | objeto)")),
+        })
+    }
+}
+
+/// E7.2c: um campo do descritor fechado `δ(o)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CampoDescrito {
+    pub local: Local,
+    pub tipo: Tipo,
+    pub obrigatorio: bool,
+    /// limites de um inteiro (inclusive), conferidos no valor concreto
+    pub min: Option<i64>,
+    pub max: Option<i64>,
+    /// prefixo exigido de um texto (por exemplo `pi_` num identificador do provedor)
+    pub prefixo: Option<String>,
+}
+
+/// E7.2c: o descritor fechado da operação: os campos permitidos, com local, tipo e obrigatoriedade.
+/// Um campo fora da lista, um obrigatório ausente ou um valor do tipo errado é recusa no monitor.
+pub type Descritor = BTreeMap<String, CampoDescrito>;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Operacao {
     pub id: String,
@@ -72,6 +120,10 @@ pub struct Operacao {
     pub caminho_txt: String,
     pub efeitos: Vec<Atomo>,
     pub desfaz: Desfaz,
+    /// E7.2c: os nomes das variáveis do caminho, na ordem (`{id}` → `id`)
+    pub variaveis: Vec<String>,
+    /// E7.2c: o descritor fechado (só em `K/v2`; `K/v1` não tem e não serve ao monitor)
+    pub descritor: Option<Descritor>,
 }
 
 impl Operacao {
@@ -120,12 +172,76 @@ fn le_atomo(v: &Valor, dominio: Option<&str>, onde: &str) -> Result<Atomo, Strin
     })
 }
 
+/// Lê `campos` de uma operação de `K/v2`. Cada variável do caminho tem de estar descrita, com
+/// local `caminho` e tipo texto (um segmento é sempre texto); nenhum outro campo pode ser de caminho.
+fn le_descritor(v: &Valor, variaveis: &[String], onde: &str) -> Result<Descritor, String> {
+    let o = v.objeto().ok_or_else(|| format!("{onde}: `campos` deve ser um objeto"))?;
+    let mut d = Descritor::new();
+    for (nome, c) in o {
+        let w = format!("{onde}.campos.{nome}");
+        chaves_exatas(c, &["local", "tipo", "obrigatorio"], &["min", "max", "prefixo"], &w)?;
+        let local = match texto(c, "local", &w)? {
+            "caminho" => Local::Caminho,
+            "consulta" => Local::Consulta,
+            "corpo" => Local::Corpo,
+            x => return Err(format!("{w}: local desconhecido `{x}` (caminho | consulta | corpo)")),
+        };
+        let tipo = Tipo::le(texto(c, "tipo", &w)?)?;
+        let obrigatorio = match c.campo("obrigatorio") {
+            Some(Valor::Bool(b)) => *b,
+            _ => return Err(format!("{w}: `obrigatorio` deve ser booleano")),
+        };
+        let int = |k: &str| -> Result<Option<i64>, String> {
+            match c.campo(k) {
+                None => Ok(None),
+                Some(x) => x.int().map(Some).ok_or_else(|| format!("{w}: `{k}` deve ser inteiro")),
+            }
+        };
+        let (min, max) = (int("min")?, int("max")?);
+        let prefixo = match c.campo("prefixo") {
+            None => None,
+            Some(x) => Some(x.texto().ok_or_else(|| format!("{w}: `prefixo` deve ser texto"))?.to_string()),
+        };
+        if (min.is_some() || max.is_some()) && tipo != Tipo::Inteiro {
+            return Err(format!("{w}: limites só para inteiro"));
+        }
+        if min.zip(max).is_some_and(|(a, b)| a > b) {
+            return Err(format!("{w}: limite mínimo acima do máximo"));
+        }
+        if prefixo.is_some() && tipo != Tipo::Texto {
+            return Err(format!("{w}: prefixo só para texto"));
+        }
+        let eh_var = variaveis.contains(nome);
+        if eh_var != (local == Local::Caminho) {
+            return Err(format!("{w}: só as variáveis do caminho têm local `caminho`, e toda variável o tem"));
+        }
+        if local == Local::Caminho && (tipo != Tipo::Texto || !obrigatorio) {
+            return Err(format!("{w}: variável de caminho é texto obrigatório"));
+        }
+        if local == Local::Consulta && !matches!(tipo, Tipo::Texto | Tipo::Inteiro | Tipo::Booleano) {
+            return Err(format!("{w}: campo de consulta é texto, inteiro ou booleano"));
+        }
+        d.insert(nome.clone(), CampoDescrito { local, tipo, obrigatorio, min, max, prefixo });
+    }
+    if let Some(x) = variaveis.iter().find(|x| !d.contains_key(*x)) {
+        return Err(format!("{onde}: variável de caminho `{x}` sem descrição em `campos`"));
+    }
+    Ok(d)
+}
+
 impl Catalogo {
+    /// Todo o catálogo tem descritor fechado (`K/v2`): a condição do monitor.
+    pub fn descrito(&self) -> bool {
+        self.operacoes.iter().all(|o| o.descritor.is_some())
+    }
+
     pub fn le(bytes: &[u8]) -> Result<Catalogo, String> {
         let v = canonico::le(bytes)?;
         chaves_exatas(&v, &["fmt", "operacoes"], &[], "K")?;
-        if texto(&v, "fmt", "K")? != ROTULO_K {
-            return Err(format!("K: formato incompatível (esperado `{ROTULO_K}`)"));
+        let fmt = texto(&v, "fmt", "K")?;
+        let v2 = fmt == ROTULO_K_V2;
+        if fmt != ROTULO_K && !v2 {
+            return Err(format!("K: formato incompatível (esperado `{ROTULO_K}` ou `{ROTULO_K_V2}`)"));
         }
         let mut ops = Vec::new();
         let mut ids = BTreeSet::new();
@@ -133,7 +249,11 @@ impl Catalogo {
             v.campo("operacoes").and_then(Valor::lista).ok_or("K: `operacoes` deve ser uma lista")?.iter().enumerate()
         {
             let onde = format!("K.operacoes[{i}]");
-            chaves_exatas(o, &["id", "dominio", "metodo", "caminho", "efeitos", "desfaz"], &[], &onde)?;
+            if v2 {
+                chaves_exatas(o, &["id", "dominio", "metodo", "caminho", "efeitos", "desfaz", "campos"], &[], &onde)?;
+            } else {
+                chaves_exatas(o, &["id", "dominio", "metodo", "caminho", "efeitos", "desfaz"], &[], &onde)?;
+            }
             let id = texto(o, "id", &onde)?.to_string();
             if !ids.insert(id.clone()) {
                 return Err(format!("{onde}: operação repetida `{id}`"));
@@ -162,7 +282,20 @@ impl Catalogo {
                     "{onde}: `sem-efeito` exige só átomos observe, e uma operação só de observação é `sem-efeito`"
                 ));
             }
-            ops.push(Operacao { id, dominio, metodo, caminho, caminho_txt, efeitos, desfaz });
+            let variaveis: Vec<String> = caminho_txt
+                .split('/')
+                .filter_map(|x| x.strip_prefix('{').and_then(|x| x.strip_suffix('}')))
+                .map(str::to_string)
+                .collect();
+            // (só no K/v2: o v1 não nomeia variáveis, e a leitura dele não muda)
+            if v2
+                && (variaveis.iter().any(|x| x.is_empty())
+                    || variaveis.iter().collect::<BTreeSet<_>>().len() != variaveis.len())
+            {
+                return Err(format!("{onde}: variável de caminho sem nome ou repetida"));
+            }
+            let descritor = if v2 { Some(le_descritor(o.campo("campos").unwrap(), &variaveis, &onde)?) } else { None };
+            ops.push(Operacao { id, dominio, metodo, caminho, caminho_txt, efeitos, desfaz, variaveis, descritor });
         }
         for o in &ops {
             if let Desfaz::Por(c) = &o.desfaz {
@@ -179,7 +312,8 @@ impl Catalogo {
                 }
             }
         }
-        Ok(Catalogo { operacoes: ops, hash: canonico::hash_dominio(ROTULO_K, bytes) })
+        let rotulo = if v2 { ROTULO_K_V2 } else { ROTULO_K };
+        Ok(Catalogo { operacoes: ops, hash: canonico::hash_dominio(rotulo, bytes) })
     }
 
     pub fn op(&self, id: &str) -> Option<&Operacao> {

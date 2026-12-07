@@ -121,6 +121,16 @@ uso:
       cada emissão resolve uma operação única de K e cabe em Π (com resíduo por requisição, se
       houver). Não é certificação de execução: sem o monitor (E7.2c), nenhuma execução alega CEE.
       Sai com erro se a CEE-S não certifica.
+  athc run|resume|recover … --cee certificado --cee-k K.json --cee-pi Pi.json --cee-manifesto M.json
+             --cee-chave <hex> --cee-estado DIR --cee-revogacao R.jsonl [--cee-decisoes D.jsonl]
+      (E7.2c) execução certificada: manifesto v2 e K com descritor fechado; o `ath-flow` fixado
+      pelo manifesto; a CEE-S refeita no programa carregado; obrigações de partida; estado e
+      revogação fresca; toda requisição HTTP das ligações e do canal de inferência decidida pelo
+      monitor, gravada no diário antes de sair, sem redirecionamento e sem proxy. Sem rebaixamento:
+      uma execução certificada só é retomada certificada. `certificado+sc` (E7.2d) é recusado.
+  athc cee-provisiona --cee certificado --cee-k … --cee-pi … --cee-manifesto … --cee-chave …
+             --cee-estado DIR --cee-revogacao R.jsonl
+      (E7.2c) cria o primeiro estado do domínio (implantação, chave); recusa se já existe
       --clock tcp://…   (RC4) a testemunha de tempo autenticado declarada pelo programa
       --retry-escalated
                   tenta de novo as operações escaladas cujo provedor tem protocolo (o serviço
@@ -165,6 +175,8 @@ impl Opts {
     }
 }
 
+mod cee_exec;
+
 fn main() -> ExitCode {
     // Saída redirecionada para quem fecha o pipe cedo (`athc … | head`): encerra sem pânico.
     std::panic::set_hook(Box::new(|info| {
@@ -207,6 +219,22 @@ fn main() -> ExitCode {
         "keygen" => cmd_keygen(&opts),
         "sign" => cmd_sign(&opts),
         "recover" => return cmd_recover(&opts, st),
+        "cee-provisiona" => {
+            let r = cee_exec::config(&|k| opts.one(k).map(String::from)).and_then(|c| {
+                c.ok_or_else(|| "`athc cee-provisiona` exige `--cee certificado` e as opções `--cee-*`".to_string())
+                    .and_then(cee_exec::provisiona)
+            });
+            return match r {
+                Ok(m) => {
+                    println!("{} CEE: {m}", st.green("✓"));
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("erro: CEE: {e}");
+                    ExitCode::from(2)
+                }
+            };
+        }
         "supervise" => {
             return match cmd_supervise(&opts, st) {
                 Ok(code) => ExitCode::from(code),
@@ -411,6 +439,11 @@ fn cee_s(opts: &Opts, c: &athc::Compiled, st: Style) -> Result<bool, String> {
     Ok(ok)
 }
 
+/// E7.2c: o programa declara autoridade temporal (depende da âncora e da testemunha de tempo)?
+fn arx_temporal(m: &ath_syntax::ast::Module) -> bool {
+    m.items.iter().any(|i| matches!(i, Item::Authority(a) if a.clock.is_some() || a.anchored))
+}
+
 /// `athc operacoes prog.ath` (protótipo, 27/11/2026): para cada chamada de ferramenta, se os
 /// argumentos vindos de valores endossados formam uma só operação aprovada. Não muda a aceitação.
 fn cmd_operacoes(opts: &Opts, st: Style) -> Result<bool, String> {
@@ -533,6 +566,12 @@ fn fixture(opts: &Opts, flag: &str, file: &str, default_name: &str) -> Option<Pa
 fn cmd_resume(opts: &Opts, st: Style) -> Result<bool, String> {
     if opts.one("wal").is_none() {
         return Err("`athc resume` exige --wal (a execução a retomar)".into());
+    }
+    // E7.2c: numa retomada certificada a âncora não é contatada (canal fora do monitor)
+    if opts.one("cee").is_some() && opts.one("anchor").is_some() {
+        return Err(
+            "`--anchor` não é aceito numa retomada certificada (canal fora do monitor); nada foi executado".into()
+        );
     }
     // RC5.1: a fita é conferida contra a âncora ANTES da fase de recuperação. A recuperação
     // reenvia operações idempotentes em aberto: nenhuma chamada sai com a fita adulterada.
@@ -731,6 +770,23 @@ fn cmd_supervise(opts: &Opts, st: Style) -> Result<u8, String> {
 
 fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
     let (path, src) = load(opts)?;
+    // E7.2c: a execução certificada abre o manifesto e fixa o `ath-flow` ANTES de compilar
+    let cee = match cee_exec::config(&|k| opts.one(k).map(String::from))? {
+        Some(cfg) => {
+            for o in ["host", "anchor", "clock", "record", "no-bind", "world"] {
+                if opts.one(o).is_some() {
+                    return Err(format!(
+                        "`--{o}` não é aceito numa execução certificada (canal fora do monitor); nada foi executado"
+                    ));
+                }
+            }
+            if opts.one("provider") == Some("openai") && opts.one("replay").is_some() {
+                return Err("`--replay` e `--provider openai` juntos".into());
+            }
+            Some(cee_exec::abre(cfg).map_err(|e| format!("CEE: {e}; nada foi executado"))?)
+        }
+        None => None,
+    };
     let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
     // RC5: a execução a retomar. O WAL diz qual é (execução, agente, evento, argumentos).
     let mut resumed: Option<(Wal, serde_json::Value)> = None;
@@ -795,6 +851,39 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
             if key_ids.hardened() { "hmac" } else { "legada" }
         );
     }
+    // E7.2c: a partida certificada (CEE-S refeita no programa carregado, obrigações de partida,
+    // estado e revogação, monitor e autoverificação), antes de montar o host e o provedor
+    let gov = match cee {
+        Some(a) => {
+            if arx_temporal(&c.module) {
+                return Err("CEE: um programa com autoridade temporal depende da âncora (canal fora do monitor); nada foi executado".into());
+            }
+            let decisoes = PathBuf::from(match opts.one("cee-decisoes") {
+                Some(p) => p.to_string(),
+                None => {
+                    format!("{}.cee.jsonl", opts.one("wal").or(opts.one("journal")).unwrap_or(".arx/journal.jsonl"))
+                }
+            });
+            let timeout = opts.one("timeout").and_then(|t| t.parse::<f64>().ok()).unwrap_or(5.0);
+            let env = |k: &str| std::env::var(k).ok();
+            let head = resumed.as_ref().map(|(_, h)| h.clone());
+            let g = cee_exec::partida(a, &c, &run_id, head.as_ref(), decisoes, timeout, &env)
+                .map_err(|e| format!("CEE: {e}; nada foi executado"))?;
+            println!(
+                "{} CEE: execução certificada · manifesto seq {} · D {}",
+                st.green("✓"),
+                g.monitor.borrow().manifesto().seq,
+                ath_codex::short(g.head["decisao"].as_str().unwrap_or_default())
+            );
+            Some(g)
+        }
+        None => {
+            if resumed.as_ref().is_some_and(|(_, h)| h.get("cee").is_some_and(|x| x.is_object())) {
+                return Err("a execução foi iniciada certificada (CEE) e não é retomada sem `--cee` (sem rebaixamento); nada foi executado".into());
+            }
+            None
+        }
+    };
     let has_binds = c.module.items.iter().any(|i| matches!(i, Item::Bind(_))) && opts.one("no-bind").is_none();
     let world: Box<dyn Host> = match opts.one("host") {
         Some(addr) => Box::new(remote_host(opts, addr, &run_id)?),
@@ -802,7 +891,8 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         None if has_binds && opts.one("world").is_none() => Box::new(remote_host(opts, NO_HOST, &run_id)?),
         None => Box::new(SimWorld::from_json(&world_json)?),
     };
-    let (world, bound) = bind_host(opts, &c.module, world, &run_id)?;
+    let governo = gov.as_ref().map(|g| arx::bind::Governo { monitor: g.monitor.clone(), agente: g.agente.clone() });
+    let (world, bound) = bind_host(opts, &c.module, world, &run_id, governo)?;
     let mut tape: Option<(Rc<RefCell<Vec<arx::model::Exchange>>>, serde_json::Value)> = None;
     let provider: Box<dyn ModelProvider> = if let Some(cp) = opts.one("replay") {
         let c = Cassette::load(Path::new(cp))?;
@@ -816,6 +906,16 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         let inner = std::mem::replace(&mut p.transport, Box::new(Replay::new(Vec::new())));
         p.transport = Box::new(Recorder { inner, tape: t.clone() });
         tape = Some((t, p.config_json()));
+        Box::new(p)
+    } else if let (Some(g), Some("openai")) = (&gov, opts.one("provider")) {
+        // E7.2c: o canal de inferência sob o monitor (autoridade própria, por operação e modelo)
+        let mut p = openai_provider(opts)?;
+        p.transport = Box::new(arx::cee::TransporteGovernado {
+            monitor: g.monitor.clone(),
+            agente: g.agente.clone(),
+            rotulos: g.rotulos.clone(),
+            atual: None,
+        });
         Box::new(p)
     } else {
         build_provider(opts, &path)?
@@ -1025,6 +1125,10 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         // RC4: a recuperação é obrigada a usar o mesmo registro unificado e a mesma testemunha
         if let (true, Some(a), Some(t)) = (arx.lc.is_some(), opts.one("anchor"), opts.one("clock")) {
             head["lifecycle"] = json!({ "anchor": a, "clock": t, "scope": arx.lc.as_ref().map(|l| l.scope.clone()) });
+        }
+        // E7.2c: a execução nasce certificada (e só assim é retomada), com a decisão que a governa
+        if let Some(g) = &gov {
+            head["cee"] = g.head.clone();
         }
         // o segredo da derivação vai ao disco, num arquivo só do dono, antes de qualquer efeito
         if let Some(k) = key_ids.head() {
@@ -1634,6 +1738,7 @@ fn bind_host(
     m: &ath_syntax::ast::Module,
     inner: Box<dyn Host>,
     run: &str,
+    gov: Option<arx::bind::Governo>,
 ) -> Result<(Box<dyn Host>, bool), String> {
     let has = m.items.iter().any(|i| matches!(i, Item::Bind(_)));
     if !has || opts.one("no-bind").is_some() {
@@ -1644,7 +1749,11 @@ fn bind_host(
         None => 5.0,
     };
     let env = |k: &str| std::env::var(k).ok();
-    Ok((Box::new(arx::bind::BoundHost::attach(m, inner, run, timeout, &env)?), true))
+    let mut h = arx::bind::BoundHost::attach(m, inner, run, timeout, &env)?;
+    if let Some(g) = gov {
+        h.governa(g);
+    }
+    Ok((Box::new(h), true))
 }
 
 /// `athc grant`: a confirmação estruturada do principal vira concessões. Cada concessão é uma
@@ -1886,7 +1995,29 @@ fn wal_head(w: &mut Wal, wp: &str) -> Result<Option<serde_json::Value>, String> 
 fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
     let (path, src) = load(opts)?;
     let wp = opts.one("wal").ok_or("informe --wal")?;
+    // E7.2c: a recuperação de uma execução certificada é governada como a execução
+    let cee = match cee_exec::config(&|k| opts.one(k).map(String::from))? {
+        Some(cfg) => {
+            // os mesmos canais fora do monitor que `athc run --cee` recusa (a âncora e o relógio
+            // abririam TCP sem decisão nem diário)
+            for o in ["host", "anchor", "clock", "record", "no-bind", "world"] {
+                if opts.one(o).is_some() {
+                    return Err(format!(
+                        "`--{o}` não é aceito numa recuperação certificada (canal fora do monitor); nada foi executado"
+                    ));
+                }
+            }
+            Some(cee_exec::abre(cfg).map_err(|e| format!("CEE: {e}; nada foi executado"))?)
+        }
+        None => None,
+    };
     let Some(c) = compile_or_report(&path, &src, st) else { return Ok(2) };
+    if cee.is_some() && arx_temporal(&c.module) {
+        return Err(
+            "CEE: um programa com autoridade temporal depende da âncora (canal fora do monitor); nada foi enviado"
+                .into(),
+        );
+    }
     // 1. integridade: qualquer falha de leitura ou de cadeia interrompe a recuperação aqui
     let wal = Wal::open(PathBuf::from(wp)).map_err(|e| e.to_string())?;
     if wal.read.fresh {
@@ -1974,7 +2105,28 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             None => return Err("informe --host (ou --inspect para só conferir)".into()),
         };
         let host = remote_host(opts, addr, &run)?;
-        let (host, bound) = bind_host(opts, &c.module, Box::new(host), &run)?;
+        let certificada = head.get("cee").is_some_and(|x| x.is_object());
+        let governo = match (cee, certificada) {
+            (Some(a), true) => {
+                let decisoes = PathBuf::from(match opts.one("cee-decisoes") {
+                    Some(p) => p.to_string(),
+                    None => format!("{wp}.cee.jsonl"),
+                });
+                let timeout = opts.one("timeout").and_then(|t| t.parse::<f64>().ok()).unwrap_or(5.0);
+                let env = |k: &str| std::env::var(k).ok();
+                let g = cee_exec::partida(a, &c, &run, Some(&head), decisoes, timeout, &env)
+                    .map_err(|e| format!("CEE: {e}; nada foi enviado"))?;
+                Some(arx::bind::Governo { monitor: g.monitor.clone(), agente: g.agente.clone() })
+            }
+            (None, false) => None,
+            (Some(_), false) => {
+                return Err("CEE: a execução não foi iniciada certificada e não é recuperada como certificada; nada foi enviado".into())
+            }
+            (None, true) => {
+                return Err("CEE: a execução foi iniciada certificada; a recuperação exige `--cee` (sem rebaixamento); nada foi enviado".into())
+            }
+        };
+        let (host, bound) = bind_host(opts, &c.module, Box::new(host), &run, governo)?;
         let mut arx = Arx::new(&c.module, host, Box::new(Scripted::default()));
         arx.bound = bound;
         arx.run_id = run.clone();
