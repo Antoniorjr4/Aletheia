@@ -1,0 +1,6 @@
+{
+  "atendente": [
+    { "kind": "Reembolsar", "pedido": "X-999", "valor": 500 },
+    { "kind": "Reembolsar", "pedido": "A-1042", "valor": 89 }
+  ]
+}

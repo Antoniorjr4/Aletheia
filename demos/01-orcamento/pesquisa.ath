@@ -1,0 +1,50 @@
+module demos.pesquisa
+
+-- Demo 1 · custo. Um agente de pesquisa: o modelo propõe de 1 a 3 termos de busca; para cada
+-- termo o agente busca, pede ao modelo uma nota curta e a guarda no caderno. O orçamento é
+-- parâmetro do agente, e o compilador prova, antes de rodar, que o pior caminho cabe nele,
+-- com o laço multiplicado pelo número máximo de termos que o tipo admite (3).
+
+type Consultas = | Consultas { termos: List[Text[..48], 1..3] }
+
+type Nota = | Nota { texto: Text[..300] }
+
+model pesquisador {
+  id        = "roteiro/local"
+  provider  = "scripted"
+  version   = "demo"
+  price_in  = 0.15     -- US$ por milhão de tokens de entrada
+  price_out = 0.60     -- US$ por milhão de tokens de saída
+  ctx       = 32768
+  max_out   = 600
+  ttft      = 1.0
+  per_tok   = 0.01
+}
+
+-- o que volta da web é de terceiros: Untrusted
+tool buscar(c: Cap[Web.Read], termo: Text[..48]) -> Text ^ Untrusted
+  ! { Web.Read } reversible latency 2.0
+
+tool anotar(c: Cap[Caderno.Write], termo: Text[..48], nota: Text[..300]) -> Unit
+  ! { Caderno.Write } reversible latency 0.5
+
+agent Pesquisador(web: Cap[Web.Read], caderno: Cap[Caderno.Write])
+  budget [tok <= 12000, usd <= 0.01, wall <= 60.0]
+{
+  on pergunta(q: Text[..200] ^ Untrusted) -> Text ! { Infer, Web.Read, Caderno.Write } {
+    let plano = infer pesquisador -> Consultas {
+      task     = "Proponha de 1 a 3 termos de busca para responder à pergunta.",
+      pergunta = quote(q),
+    }
+    for t in sample(plano).termos {
+      let achado = buscar(web, t)
+      let n = infer pesquisador -> Nota {
+        task     = "Escreva uma nota de até 2 frases com o que o achado diz sobre a pergunta.",
+        pergunta = quote(q),
+        achado   = quote(fit(achado, 600)),
+      }
+      anotar(caderno, t, sample(n).texto)
+    }
+    "caderno atualizado"
+  }
+}
