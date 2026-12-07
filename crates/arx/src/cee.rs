@@ -354,6 +354,11 @@ pub fn admite_partida(
 /// certifica) não desfaz nem impede a incorporação, e não amplia autoridade. Domínio sem estado:
 /// nada a incorporar (o provisionamento adota a cadeia). Cadeia que não contém o último elo aceito
 /// ou que mistura implantações: recusada.
+///
+/// O domínio é o da própria cadeia (sua implantação, sob a chave do operador), não o do manifesto,
+/// cuja abertura depende do relógio. Se a configuração apontar a cadeia de outra implantação, é o
+/// domínio dela que avança: elos assinados pelo operador, que só restringem; a execução é recusada
+/// adiante (outro domínio).
 pub fn incorpora_revogacoes(a: &Armazem, chave: &[u8; 32], revs: &[Revogacao]) -> Result<(), String> {
     let Some(r0) = revs.first() else { return Ok(()) };
     if revs.iter().any(|r| r.implantacao != r0.implantacao) {
@@ -1307,19 +1312,35 @@ mod tests {
         assert!(v.confere().unwrap_err().contains("revogado"));
     }
 
-    /// **CTO-02: vencimento logo depois do ponto.** Relógio injetável: em `t` = `proxima` − 1 a
-    /// conferência admite (o veredito vale em `t`, mesmo que a revogação vença durante a gravação
-    /// do estado ou antes do envio); em `proxima` + 1 a seguinte recusa, sem gravar o instante.
+    /// **CTO-02: o relógio é lido uma vez por conferência, e o veredito vale nesse instante.**
+    /// Relógio injetável que dá `proxima` − 1 na primeira leitura e `proxima` + 1 em todas as
+    /// seguintes (o vencimento acontece logo depois da leitura, durante a gravação do estado ou
+    /// antes do envio): a primeira conferência admite, porque lê o relógio uma única vez; a
+    /// seguinte recusa, sem gravar o instante. Uma segunda leitura do relógio na mesma conferência
+    /// (antes ou depois da cadeia) faria a primeira recusar.
     #[test]
-    fn vencimento_depois_do_ponto_vale_na_conferencia_seguinte() {
+    fn relogio_lido_uma_vez_por_conferencia() {
         use revog::*;
         let d = dir("cto02-vence");
         let m = manifesto(1);
         provisiona(&d, &m);
-        let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 599));
-        let mut v = vigencia(&d, &m, relogio.clone());
+        let leituras = std::rc::Rc::new(std::cell::Cell::new(0));
+        let l2 = leituras.clone();
+        let mut v = VigenciaArquivo {
+            armazem: Armazem::abre(&d.join("estado")).unwrap(),
+            manifesto: m.clone(),
+            revogacao: d.join("R.jsonl"),
+            relogio: Box::new(move || {
+                l2.set(l2.get() + 1);
+                if l2.get() == 1 {
+                    T0 + 599
+                } else {
+                    T0 + 601
+                }
+            }),
+        };
         v.confere().unwrap();
-        relogio.set(T0 + 601);
+        assert_eq!(leituras.get(), 1);
         assert!(v.confere().unwrap_err().contains("não está fresca"));
         let a = Armazem::abre(&d.join("estado")).unwrap();
         assert_eq!(a.le("rv", &pk()).unwrap().unwrap().instante, T0 + 599);

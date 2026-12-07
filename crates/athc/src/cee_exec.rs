@@ -102,8 +102,11 @@ pub fn config(flags: &dyn Fn(&str) -> Option<String>) -> Result<Option<Config>, 
 pub fn abre(cfg: Config) -> Result<Abertos, String> {
     // a cadeia de revogação é incorporada antes de qualquer outra recusa (CTO-01): manifesto fora
     // da validade, relógio, binário do fluxo, programa ou WAL não impedem que uma revogação válida
-    // fique no estado de um domínio já provisionado
-    incorpora_revogacoes(&Armazem::abre(&cfg.estado)?, &cfg.chave, &le_revogacoes(&cfg.revogacao, &cfg.chave)?)?;
+    // fique no estado de um domínio já provisionado (sem diretório de estado, não há domínio
+    // provisionado nem o que incorporar, e nada é criado aqui)
+    if cfg.estado.exists() {
+        incorpora_revogacoes(&Armazem::abre(&cfg.estado)?, &cfg.chave, &le_revogacoes(&cfg.revogacao, &cfg.chave)?)?;
+    }
     let k = Catalogo::le(&cfg.k).map_err(|e| format!("K: {e}"))?;
     let pi = TabelaPi::le(&cfg.pi).map_err(|e| format!("Π: {e}"))?;
     let man = Manifesto::abre(&cfg.man, &cfg.chave, &k, &pi, agora()).map_err(|e| e.to_string())?;
@@ -270,7 +273,9 @@ pub fn partida(
 /// do operador. Recusa se já há estado (provisionar de novo permitiria voltar atrás).
 pub fn provisiona(cfg: Config) -> Result<String, String> {
     // num domínio já provisionado (recusa adiante), a cadeia nova ainda é incorporada (CTO-01)
-    incorpora_revogacoes(&Armazem::abre(&cfg.estado)?, &cfg.chave, &le_revogacoes(&cfg.revogacao, &cfg.chave)?)?;
+    if cfg.estado.exists() {
+        incorpora_revogacoes(&Armazem::abre(&cfg.estado)?, &cfg.chave, &le_revogacoes(&cfg.revogacao, &cfg.chave)?)?;
+    }
     let k = Catalogo::le(&cfg.k).map_err(|e| format!("K: {e}"))?;
     let pi = TabelaPi::le(&cfg.pi).map_err(|e| format!("Π: {e}"))?;
     let man = Manifesto::abre(&cfg.man, &cfg.chave, &k, &pi, agora()).map_err(|e| e.to_string())?;
