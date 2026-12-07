@@ -189,7 +189,7 @@ pub fn partida(
     }
     let armazem = Armazem::abre(&a.cfg.estado)?;
     let revs = le_revogacoes(&a.cfg.revogacao, &a.cfg.chave)?;
-    admite_partida(&armazem, &a.man, Partida::Retomada, &revs, agora())?;
+    admite_partida(&armazem, &a.man, Partida::Retomada, &revs, &agora)?;
     armazem.guarda(&a.man.hash, &a.cfg.man)?;
     armazem.guarda(&a.k.hash, &a.cfg.k)?;
     armazem.guarda(&a.pi.hash, &a.cfg.pi)?;
@@ -270,7 +270,7 @@ pub fn provisiona(cfg: Config) -> Result<String, String> {
     let man = Manifesto::abre(&cfg.man, &cfg.chave, &k, &pi, agora()).map_err(|e| e.to_string())?;
     let armazem = Armazem::abre(&cfg.estado)?;
     let revs = le_revogacoes(&cfg.revogacao, &cfg.chave)?;
-    let e = admite_partida(&armazem, &man, Partida::Provisionamento, &revs, agora())?;
+    let e = admite_partida(&armazem, &man, Partida::Provisionamento, &revs, &agora)?;
     armazem.guarda(&man.hash, &cfg.man)?;
     armazem.guarda(&k.hash, &cfg.k)?;
     armazem.guarda(&pi.hash, &cfg.pi)?;

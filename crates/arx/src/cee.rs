@@ -316,31 +316,53 @@ pub fn admite_partida(
     m: &ath_cee::manifesto::Manifesto,
     partida: Partida,
     revs: &[Revogacao],
-    agora: i64,
+    relogio: &dyn Fn() -> i64,
 ) -> Result<EstadoP, String> {
     let p = m.politica.as_ref().ok_or("manifesto sem política (v1)")?;
+    // o relógio é lido sob a trava: lido antes, outra partida ou execução concorrente pode gravar
+    // um instante posterior no intervalo, e a conferência de recuo recusaria sem motivo
+    // 1. numa retomada, a cadeia de revogação nova é persistida antes de qualquer julgamento (uma
+    //    revogação válida não se perde porque a partida foi recusada)
+    if partida == Partida::Retomada && a.le(&m.implantacao, &m.chave)?.is_some() {
+        a.atualiza(&m.implantacao, &m.chave, |atual| {
+            let agora = relogio();
+            let s = atual.ok_or("estado perdido")?;
+            if agora < s.instante {
+                return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
+            }
+            Ok(EstadoP { e: avanca_cadeia(&s.e, revs, &m.chave)?, instante: agora.max(s.instante) })
+        })?;
+    }
+    // 2. o manifesto, pelas regras do estado, e o julgamento
     a.atualiza(&m.implantacao, &m.chave, |atual| {
+        let agora = relogio();
         if let Some(s) = atual {
             if agora < s.instante {
                 return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
             }
         }
-        let mut e = admite_manifesto(atual.map(|s| &s.e), partida, m).map_err(|x| x.to_string())?;
-        // a cadeia inteira está no arquivo: os elos já aceitos têm de ser os do estado (o último,
-        // pelo hash), e só os novos se aplicam
-        let elo0 = e.elo;
-        if elo0 > 0 && !revs.iter().any(|r| r.n == elo0 && r.hash == e.cabeca) {
-            return Err("a cadeia de revogação não contém o último elo aceito".into());
-        }
-        for r in revs.iter().filter(|r| r.n > elo0) {
-            e = admite_revogacao(&e, r, &m.chave).map_err(|x| x.to_string())?;
-        }
+        let e = admite_manifesto(atual.map(|s| &s.e), partida, m).map_err(|x| x.to_string())?;
+        let e = avanca_cadeia(&e, revs, &m.chave)?;
         if !vigente_valido(&e) {
             return Err("o manifesto vigente está revogado".into());
         }
         confere_frescor(&e, revs, p, agora)?;
         Ok(EstadoP { e, instante: agora.max(atual.map_or(agora, |s| s.instante)) })
     })
+}
+
+/// Aplica à cadeia aceita os elos novos do arquivo (só os seguintes; o último aceito tem de estar
+/// no arquivo, com o mesmo hash).
+fn avanca_cadeia(e0: &Estado, revs: &[Revogacao], chave: &[u8; 32]) -> Result<Estado, String> {
+    let mut e = e0.clone();
+    let elo0 = e.elo;
+    if elo0 > 0 && !revs.iter().any(|r| r.n == elo0 && r.hash == e.cabeca) {
+        return Err("a cadeia de revogação não contém o último elo aceito".into());
+    }
+    for r in revs.iter().filter(|r| r.n > elo0) {
+        e = admite_revogacao(&e, r, chave).map_err(|x| x.to_string())?;
+    }
+    Ok(e)
 }
 
 fn confere_frescor(e: &Estado, revs: &[Revogacao], p: &Politica, agora: i64) -> Result<(), String> {
@@ -380,27 +402,28 @@ impl Vigencia for VigenciaArquivo {
         }
         let p = m.politica.clone().ok_or("manifesto sem política")?;
         let revs = le_revogacoes(&self.revogacao, &m.chave)?;
-        self.armazem
-            .atualiza(&m.implantacao, &m.chave, |atual| {
-                let s = atual.ok_or("estado perdido durante a execução")?;
-                if agora < s.instante {
-                    return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
-                }
-                let mut e = s.e.clone();
-                let elo0 = e.elo;
-                if elo0 > 0 && !revs.iter().any(|r| r.n == elo0 && r.hash == e.cabeca) {
-                    return Err("a cadeia de revogação não contém o último elo aceito".into());
-                }
-                for r in revs.iter().filter(|r| r.n > elo0) {
-                    e = admite_revogacao(&e, r, &m.chave).map_err(|x| x.to_string())?;
-                }
-                if e.vigente != m.hash || !vigente_valido(&e) {
-                    return Err("o manifesto desta execução foi revogado ou substituído".into());
-                }
-                confere_frescor(&e, &revs, &p, agora)?;
-                Ok(EstadoP { e, instante: agora.max(s.instante) })
-            })
-            .map(|_| ())
+        // a cadeia nova é persistida ANTES do julgamento: uma revogação válida que para a execução
+        // fica no estado, e uma lista anterior reapresentada depois (ainda fresca) é recusada por
+        // não conter o último elo aceito
+        // o relógio é relido sob a trava (ver `admite_partida`); a validade é conferida de novo
+        let relogio = &self.relogio;
+        let mut lido = agora;
+        let e = self.armazem.atualiza(&m.implantacao, &m.chave, |atual| {
+            let agora = relogio();
+            lido = agora;
+            if agora > m.valido_ate || agora < m.emitido_em {
+                return Err("manifesto fora da validade".into());
+            }
+            let s = atual.ok_or("estado perdido durante a execução")?;
+            if agora < s.instante {
+                return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
+            }
+            Ok(EstadoP { e: avanca_cadeia(&s.e, &revs, &m.chave)?, instante: agora.max(s.instante) })
+        })?;
+        if e.e.vigente != m.hash || !vigente_valido(&e.e) {
+            return Err("o manifesto desta execução foi revogado ou substituído".into());
+        }
+        confere_frescor(&e.e, &revs, &p, lido)
     }
 }
 
@@ -869,6 +892,189 @@ mod tests {
                 );
             }
         }
+    }
+
+    // ---------------------------------------------------------------- revogação (diretriz 07/12)
+
+    mod revog {
+        use super::*;
+        use ath_cee::canonico::{ROTULO_MANIFESTO_V2, ROTULO_REVOGACAO_V2};
+        use ath_cee::catalogo::{Catalogo, TabelaPi};
+        use ath_cee::manifesto::Manifesto;
+        use ed25519_dalek::{Signer, SigningKey};
+        use serde_json::json;
+        use std::cell::Cell;
+        use std::rc::Rc;
+
+        pub const T0: i64 = 1_800_000_000;
+
+        fn sk() -> SigningKey {
+            SigningKey::from_bytes(&[7; 32])
+        }
+        pub fn pk() -> [u8; 32] {
+            sk().verifying_key().to_bytes()
+        }
+        fn env(rotulo: &str, d: &serde_json::Value) -> Vec<u8> {
+            let corpo = canonico::serializa(&valor(d).unwrap());
+            let sig = sk().sign(&ath_cee::manifesto::mensagem(rotulo, corpo.as_bytes()));
+            canonico::serializa(&Valor::Objeto(vec![
+                ("assinatura".into(), Valor::Texto(hex(&sig.to_bytes()))),
+                ("documento".into(), valor(d).unwrap()),
+            ]))
+            .into_bytes()
+        }
+        fn docs() -> (Catalogo, TabelaPi) {
+            let r = concat!(env!("CARGO_MANIFEST_DIR"), "/../../cee/referencia/e7-2c/");
+            (
+                Catalogo::le(&std::fs::read(format!("{r}K.json")).unwrap()).unwrap(),
+                TabelaPi::le(&std::fs::read(format!("{r}Pi.json")).unwrap()).unwrap(),
+            )
+        }
+        pub fn manifesto(seq: i64) -> Manifesto {
+            let (k, pi) = docs();
+            let d = json!({
+                "fmt": ROTULO_MANIFESTO_V2, "implantacao": "rv", "seq": seq,
+                "emitido_em": T0 - 1000, "valido_ate": T0 + 100_000, "k": k.hash, "pi": pi.hash,
+                "execucao": {"perfil": "certificado", "revogacao_max": 3600, "ath_flow": "00".repeat(32),
+                             "redirecionamento": "nunca", "proxy": "nenhum"},
+                "dominios": {"bank": "http://127.0.0.1:8080"},
+                "ligacoes": {"bank_api": {"dominio": "bank", "credencial": "BANK_TOKEN"}},
+                "modelos": {}, "chave": hex(&pk()),
+            });
+            Manifesto::abre(&env(ROTULO_MANIFESTO_V2, &d), &pk(), &k, &pi, T0).unwrap()
+        }
+        /// Um elo v2 (`n`, sobre `anterior`), emitido em `em`, válido até `ate`.
+        pub fn elo(n: i64, anterior: &str, revoga: &[&str], em: i64, ate: i64) -> Vec<u8> {
+            let d = json!({
+                "fmt": ROTULO_REVOGACAO_V2, "implantacao": "rv", "n": n, "anterior": anterior,
+                "revoga": revoga, "seq_min": 0, "emitida_em": em, "proxima": ate, "chave": hex(&pk()),
+            });
+            env(ROTULO_REVOGACAO_V2, &d)
+        }
+        pub fn hash(b: &[u8]) -> String {
+            Revogacao::abre(b, &pk()).unwrap().hash
+        }
+        pub fn grava(p: &Path, elos: &[&Vec<u8>]) {
+            let t: String = elos.iter().map(|b| format!("{}\n", String::from_utf8_lossy(b))).collect();
+            std::fs::write(p, t).unwrap();
+        }
+        pub fn vigencia(d: &Path, m: &Manifesto, relogio: Rc<Cell<i64>>) -> VigenciaArquivo {
+            VigenciaArquivo {
+                armazem: Armazem::abre(&d.join("estado")).unwrap(),
+                manifesto: m.clone(),
+                revogacao: d.join("R.jsonl"),
+                relogio: Box::new(move || relogio.get()),
+            }
+        }
+        /// Provisiona o domínio com o manifesto e o elo 1 (vazio, fresco em T0).
+        pub fn provisiona(d: &Path, m: &Manifesto) -> Vec<u8> {
+            let e1 = elo(1, ELO_ZERO, &[], T0 - 10, T0 + 600);
+            grava(&d.join("R.jsonl"), &[&e1]);
+            let a = Armazem::abre(&d.join("estado")).unwrap();
+            admite_partida(&a, m, Partida::Provisionamento, &le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap(), &|| T0)
+                .unwrap();
+            e1
+        }
+    }
+
+    /// **Revogação válida que para a execução fica persistida; a lista anterior, reapresentada
+    /// depois do reinício (ainda fresca), é recusada.** Antes desta correção, a parada não gravava
+    /// o elo novo (a atualização do estado falhava junto com o julgamento): restaurar o arquivo de
+    /// revogação com só o elo 1 fazia a retomada voltar a valer.
+    #[test]
+    fn revogacao_que_para_fica_persistida_e_lista_antiga_e_recusada() {
+        use revog::*;
+        let d = dir("revog-persistida");
+        let m = manifesto(1);
+        let e1 = provisiona(&d, &m);
+        let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 5));
+        let mut v = vigencia(&d, &m, relogio.clone());
+        v.confere().unwrap();
+        // o operador revoga o manifesto: a execução para
+        let e2 = elo(2, &hash(&e1), &[&m.hash], T0 + 6, T0 + 600);
+        grava(&d.join("R.jsonl"), &[&e1, &e2]);
+        relogio.set(T0 + 7);
+        assert!(v.confere().unwrap_err().contains("revogado"));
+        // o elo 2 está no estado
+        let a = Armazem::abre(&d.join("estado")).unwrap();
+        let s = a.le("rv", &pk()).unwrap().unwrap();
+        assert_eq!((s.e.elo, s.e.cabeca.clone()), (2, hash(&e2)));
+        assert!(s.e.revogados.contains(&m.hash));
+        // reinício com a lista anterior (só o elo 1, ainda fresca)
+        grava(&d.join("R.jsonl"), &[&e1]);
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        let r = admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 8);
+        assert!(r.unwrap_err().contains("último elo aceito"));
+        let mut v2 = vigencia(&d, &m, relogio.clone());
+        relogio.set(T0 + 9);
+        assert!(v2.confere().unwrap_err().contains("último elo aceito"));
+        // e com a lista inteira de volta, continua revogado
+        grava(&d.join("R.jsonl"), &[&e1, &e2]);
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 10).unwrap_err().contains("revogado"));
+    }
+
+    /// **A revogação recusada na partida também fica persistida** (a partida que encontra o
+    /// manifesto revogado grava o elo antes de recusar).
+    #[test]
+    fn partida_recusada_por_revogacao_persiste_o_elo() {
+        use revog::*;
+        let d = dir("revog-partida");
+        let m = manifesto(1);
+        let e1 = provisiona(&d, &m);
+        let e2 = elo(2, &hash(&e1), &[&m.hash], T0 + 6, T0 + 600);
+        grava(&d.join("R.jsonl"), &[&e1, &e2]);
+        let a = Armazem::abre(&d.join("estado")).unwrap();
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 7).unwrap_err().contains("revogado"));
+        assert_eq!(a.le("rv", &pk()).unwrap().unwrap().e.elo, 2);
+        grava(&d.join("R.jsonl"), &[&e1]);
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 8)
+            .unwrap_err()
+            .contains("último elo aceito"));
+    }
+
+    /// **Expiração entre a decisão e a emissão.** A revogação estava fresca na decisão e venceu
+    /// (o relógio passou de `proxima`) antes do envio: a vigência do ponto de emissão recusa.
+    #[test]
+    fn vigencia_vence_entre_decisao_e_emissao() {
+        use revog::*;
+        let d = dir("revog-expira");
+        let m = manifesto(1);
+        provisiona(&d, &m);
+        let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 599));
+        let mut v = vigencia(&d, &m, relogio.clone());
+        v.confere().unwrap();
+        relogio.set(T0 + 601);
+        assert!(v.confere().unwrap_err().contains("não está fresca"));
+    }
+
+    /// **Cadeia truncada (A13).** O arquivo de revogação perde o último elo aceito: recusado na
+    /// partida e na vigência, sem regredir o estado.
+    #[test]
+    fn cadeia_de_revogacao_truncada_e_recusada() {
+        use revog::*;
+        let d = dir("revog-truncada");
+        let m = manifesto(1);
+        let e1 = provisiona(&d, &m);
+        let e2 = elo(2, &hash(&e1), &[], T0 + 6, T0 + 600);
+        grava(&d.join("R.jsonl"), &[&e1, &e2]);
+        let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 7));
+        vigencia(&d, &m, relogio.clone()).confere().unwrap();
+        // truncada: só o elo 1 (ainda fresco)
+        grava(&d.join("R.jsonl"), &[&e1]);
+        let a = Armazem::abre(&d.join("estado")).unwrap();
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 8)
+            .unwrap_err()
+            .contains("último elo aceito"));
+        assert!(vigencia(&d, &m, relogio).confere().unwrap_err().contains("último elo aceito"));
+        assert_eq!(a.le("rv", &pk()).unwrap().unwrap().e.elo, 2, "o estado não regrediu");
+        // vazia
+        std::fs::write(d.join("R.jsonl"), "").unwrap();
+        let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+        assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 9).is_err());
     }
 
     #[test]

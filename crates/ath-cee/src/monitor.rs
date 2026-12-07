@@ -495,6 +495,19 @@ impl Monitor {
                 return Err(m);
             }
         };
+        // **o ponto da autorização**: a vigência (manifesto, revogação, frescor, relógio) é
+        // conferida de novo aqui, depois da credencial e imediatamente antes de gravar a tentativa.
+        // Uma revogação persistida antes deste ponto impede a emissão; uma persistida depois
+        // encontra a requisição em trânsito, que segue e tem o desfecho registrado (nenhuma
+        // emissão nova sai depois, nem reenvio, consulta ou compensação)
+        if let Err(e) = self.vigencia.confere() {
+            let _ = self.diario.grava(&Valor::Objeto(vec![
+                ("motivo".into(), t(&e)),
+                ("n".into(), Valor::Int(d.n as i64)),
+                ("tipo".into(), t("cancelada")),
+            ]));
+            return Err(self.para(e));
+        }
         let fio = d.registro.fio();
         let tentativa = Valor::Objeto(vec![
             ("n".into(), Valor::Int(d.n as i64)),

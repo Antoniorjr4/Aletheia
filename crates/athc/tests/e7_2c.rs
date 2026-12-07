@@ -104,6 +104,8 @@ struct Captura {
     alvo: String,
     cabecalhos: Vec<(String, String)>,
     corpo: Vec<u8>,
+    /// quando chegou ao provedor (relógio deste processo)
+    quando: std::time::Instant,
 }
 
 /// Como o provedor responde (mudável durante a execução).
@@ -115,6 +117,8 @@ struct Modo {
     agendamento: u16,
     /// atraso (ms) na resposta do extrato
     atraso_extrato: u64,
+    /// atraso (ms) na resposta de cada pagamento
+    atraso_pagamento: u64,
     redireciona: Option<String>,
     /// só redireciona este método (`None`: todos)
     redireciona_metodo: Option<String>,
@@ -128,6 +132,7 @@ impl Default for Modo {
             recusa_pagamento: None,
             agendamento: 200,
             atraso_extrato: 0,
+            atraso_pagamento: 0,
             redireciona: None,
             redireciona_metodo: None,
             modelo_responde: "{\"value\":{\"kind\":\"R\",\"answer\":\"ok\"}}".into(),
@@ -193,6 +198,7 @@ impl Provedor {
             alvo: it.next().unwrap().into(),
             cabecalhos: cab,
             corpo,
+            quando: std::time::Instant::now(),
         };
         // o registro independente: este processo, não o ARX
         let mut f = std::fs::OpenOptions::new().create(true).append(true).open(arquivo).unwrap();
@@ -215,6 +221,7 @@ impl Provedor {
             }
             ("GET", "/v1/conserved") => responde(&mut s, 200, "", &format!("{{\"id\":{}}}", m.conservado)),
             ("POST", "/v1/payments") => {
+                std::thread::sleep(std::time::Duration::from_millis(m.atraso_pagamento));
                 let corpo: Json = serde_json::from_slice(&c.corpo).unwrap_or(Json::Null);
                 if m.recusa_pagamento.as_deref().is_some_and(|t| corpo["to"] == t) {
                     responde(&mut s, 422, "", "{\"error\":\"recusado\"}")
@@ -1079,4 +1086,98 @@ fn revogacao_vencida_e_relogio_que_recua_sao_recusados() {
     let antes = c.bank.capturas().len();
     recusada("revogação vencida", &c.run("caixa.ath", "c.wal").output().unwrap(), "não está fresca");
     assert_eq!(c.bank.capturas().len(), antes);
+}
+
+/// **Revogação persistida e lista anterior reapresentada.** A execução cai; o operador revoga o
+/// manifesto; a retomada é recusada e o elo fica no estado. Depois, o arquivo de revogação volta a
+/// ter só o elo 1 (ainda fresco): a retomada continua recusada e nada sai. Antes da correção, a
+/// recusa não persistia o elo, e a lista anterior fazia a retomada valer de novo.
+#[test]
+fn lista_de_revogacao_anterior_apos_reinicio_e_recusada() {
+    let mut c = cena!("lista-anterior");
+    assert!(c.provisiona().status.success());
+    let hash = Manifesto::abre(&std::fs::read(c.p("M.json")).unwrap(), &publica(), &c.k, &c.pi, agora()).unwrap().hash;
+    let o = c.run("caixa.ath", "r.wal").args(["--kill-at", "sent:1"]).output().unwrap();
+    assert!(!o.status.success(), "{}", text(&o));
+    let antes = c.bank.capturas().len();
+    let r1 = std::fs::read(c.p("R.jsonl")).unwrap();
+    c.revoga(&[&hash], 0);
+    let resume = |c: &Cena| {
+        let mut cmd = c.athc();
+        cmd.arg("resume").arg(c.p("caixa.ath")).arg("--trusted").arg(c.p("t.json"));
+        cmd.args(["--timeout", "3", "--arg", "\"TESOURARIA\""]).arg("--wal").arg(c.p("r.wal"));
+        c.cee(&mut cmd);
+        cmd.output().unwrap()
+    };
+    recusada("retomada com o manifesto revogado", &resume(&c), "revogado");
+    std::fs::write(c.p("R.jsonl"), &r1).unwrap();
+    recusada("retomada com a lista anterior", &resume(&c), "último elo aceito");
+    assert_eq!(c.bank.capturas().len(), antes, "nada saiu");
+}
+
+/// **WAL de outra implantação (C04).** A retomada com um manifesto de outra implantação
+/// (provisionada à parte) é recusada antes de o estado mudar.
+#[test]
+fn wal_de_outra_implantacao_e_recusado() {
+    let mut c = cena!("outra-implantacao");
+    assert!(c.provisiona().status.success());
+    let o = c.run("caixa.ath", "r.wal").args(["--kill-at", "sent:1"]).output().unwrap();
+    assert!(!o.status.success(), "{}", text(&o));
+    let antes = c.bank.capturas().len();
+    c.manifesto(|d| d["implantacao"] = json!("outra-implantacao"));
+    // a revogação do outro domínio de persistência
+    c.revs.clear();
+    c.revoga(&[], 0);
+    let rv: Json = serde_json::from_slice(&c.revs[0]).unwrap();
+    let mut doc = rv["documento"].clone();
+    doc["implantacao"] = json!("outra-implantacao");
+    c.revs[0] = envelope(ROTULO_REVOGACAO_V2, &doc);
+    std::fs::write(c.p("R.jsonl"), format!("{}\n", String::from_utf8_lossy(&c.revs[0]))).unwrap();
+    assert!(c.provisiona().status.success(), "provisionamento da outra implantação");
+    let mut cmd = c.athc();
+    cmd.arg("resume").arg(c.p("caixa.ath")).arg("--trusted").arg(c.p("t.json"));
+    cmd.args(["--timeout", "3", "--arg", "\"TESOURARIA\""]).arg("--wal").arg(c.p("r.wal"));
+    c.cee(&mut cmd);
+    recusada("WAL de outra implantação", &cmd.output().unwrap(), "outro perfil ou implantação");
+    assert_eq!(c.bank.capturas().len(), antes);
+}
+
+/// **Concorrência entre a atualização da autoridade e a emissão.** O provedor segura cada
+/// pagamento por 300 ms; a revogação é gravada em instantes diferentes da execução. Em todo caso:
+/// no máximo uma requisição (a que já passou do ponto da emissão, em trânsito) chega depois da
+/// gravação, e nenhuma tentativa é registrada depois da parada.
+#[test]
+fn concorrencia_entre_revogacao_e_emissao() {
+    for (i, atraso) in [0u64, 150, 450, 750].into_iter().enumerate() {
+        let mut c = cena!(&format!("concorrencia-rev-{i}"));
+        assert!(c.provisiona().status.success());
+        let hash =
+            Manifesto::abre(&std::fs::read(c.p("M.json")).unwrap(), &publica(), &c.k, &c.pi, agora()).unwrap().hash;
+        c.bank.modo.lock().unwrap().atraso_pagamento = 300;
+        let filho = c.run("caixa.ath", "r.wal").stdout(std::process::Stdio::piped()).spawn().unwrap();
+        let t0 = std::time::Instant::now();
+        while c.bank.capturas().is_empty() && t0.elapsed().as_secs() < 30 {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(atraso));
+        c.revoga(&[&hash], 0);
+        let gravada = std::time::Instant::now();
+        let o = filho.wait_with_output().unwrap();
+        let cap = c.bank.capturas();
+        let depois = cap.iter().filter(|x| x.quando > gravada).count();
+        let d = c.diario("r.wal");
+        eprintln!(
+            "· revogação +{atraso} ms: {} requisições, {depois} depois da gravação, resultado {:?}",
+            cap.len(),
+            resultado(&o)
+        );
+        assert!(depois <= 1, "mais de uma requisição depois da revogação: {cap:?}");
+        if let Some(p) = d.iter().position(|r| r["tipo"] == "parada") {
+            assert!(!d[p..].iter().any(|r| r["tipo"] == "tentativa" || r["tipo"] == "autorizada"), "{d:#?}");
+        }
+        if cap.len() < 4 {
+            assert_ne!(resultado(&o).as_deref(), Some("feito"), "{}", text(&o));
+        }
+        let _ = matriz(&cap, &d);
+    }
 }

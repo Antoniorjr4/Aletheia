@@ -686,3 +686,54 @@ fn cabecalho_com_controle_e_recusado() {
     );
     assert!(r.unwrap_err().contains("controle"));
 }
+
+/// **Revogação entre `autoriza` e `emite`.** A vigência é conferida de novo no ponto da emissão
+/// (depois da credencial, antes da tentativa): revogada nesse intervalo, a decisão é cancelada, o
+/// monitor para e nada é enviado.
+#[test]
+fn revogacao_entre_autoriza_e_emite_cancela_a_emissao() {
+    let mut c = cenario();
+    let d = c.m.autoriza(pagamento(json!({"to": "A", "amount": "1"})), pay()).unwrap();
+    *c.vig.0.borrow_mut() = Some("o manifesto desta execução foi revogado ou substituído".into());
+    let n = RefCell::new(0);
+    let e = c.m.emite(d, &Token, envia(&n)).unwrap_err();
+    assert!(e.contains("revogado"), "{e}");
+    assert_eq!(*n.borrow(), 0, "a requisição saiu depois da revogação");
+    let tipos = c.diario.tipos();
+    assert!(tipos.contains(&"cancelada".to_string()) && tipos.contains(&"parada".to_string()), "{tipos:?}");
+    assert!(!tipos.contains(&"tentativa".to_string()));
+    // e a vigência de volta não reabre a execução
+    *c.vig.0.borrow_mut() = None;
+    assert!(c.m.autoriza(pagamento(json!({"to": "A", "amount": "1"})), pay()).is_err());
+}
+
+/// **Revogação durante a emissão (em trânsito).** Persistida depois do ponto da emissão, ela
+/// encontra a requisição já autorizada no fio: a requisição segue, o desfecho é registrado, e
+/// nenhuma decisão nova (nem reenvio, nem consulta) passa depois.
+#[test]
+fn revogacao_com_requisicao_em_transito() {
+    let mut c = cenario();
+    let d = c.m.autoriza(pagamento(json!({"to": "A", "amount": "1"})), pay()).unwrap();
+    let vig = c.vig.clone();
+    let r =
+        c.m.emite(d, &Token, |_, _| {
+            // a revogação chega enquanto a requisição está no fio
+            *vig.0.borrow_mut() = Some("revogado".into());
+            Ok::<_, ()>((200, ()))
+        })
+        .unwrap();
+    assert!(r.is_ok());
+    assert_eq!(c.diario.tipos(), ["partida", "autorizada", "tentativa", "resposta"]);
+    c.m.efeito(1, None, Desfecho::Confirmado);
+    let consulta = ferramenta("pay", &["Bank.Pay"], Papel::Status, Some("run-1:k1"));
+    let q = Registro::novo(
+        bank(),
+        "GET",
+        vec!["v1".into(), "operations".into()],
+        vec![("tool".into(), "pay".into()), ("key".into(), "run-1:k1".into())],
+        vec![],
+        Corpo::Vazio,
+    )
+    .unwrap();
+    assert!(c.m.autoriza(q, consulta).is_err(), "decisão nova depois da revogação");
+}
