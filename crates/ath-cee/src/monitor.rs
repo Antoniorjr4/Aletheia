@@ -495,11 +495,13 @@ impl Monitor {
                 return Err(m);
             }
         };
-        // **o ponto da autorização**: a vigência (manifesto, revogação, frescor, relógio) é
-        // conferida de novo aqui, depois da credencial e imediatamente antes de gravar a tentativa.
-        // Uma revogação persistida antes deste ponto impede a emissão; uma persistida depois
-        // encontra a requisição em trânsito, que segue e tem o desfecho registrado (nenhuma
-        // emissão nova sai depois, nem reenvio, consulta ou compensação)
+        // **o comprometimento lógico da emissão**: a vigência (manifesto, revogação, frescor,
+        // relógio) é conferida de novo aqui, depois da credencial e antes de gravar a tentativa. A
+        // emissão é linearizada nessa conferência (na `VigenciaArquivo`, a seção crítica sob a
+        // trava do estado, que lê a cadeia e depois o relógio): uma revogação incorporada ou lida
+        // ali impede a emissão; uma posterior encontra a requisição em trânsito, que segue e tem
+        // o desfecho registrado, e nenhuma emissão nova sai depois (nem reenvio, consulta ou
+        // compensação). Não há atomicidade com o provedor remoto (docs/E7-2C.md, seção 5.2)
         if let Err(e) = self.vigencia.confere() {
             let _ = self.diario.grava(&Valor::Objeto(vec![
                 ("motivo".into(), t(&e)),
