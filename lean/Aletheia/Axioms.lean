@@ -682,6 +682,9 @@ open Aletheia
 /-- info: 'Aletheia.Cee.lema3' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Cee.lema3
 
+/-- info: 'Aletheia.Cee.lema3_K' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Cee.lema3_K
+
 /-- info: 'Aletheia.Cee.resolve_unica' depends on axioms: [propext] -/
 #guard_msgs in #print axioms Cee.resolve_unica
 

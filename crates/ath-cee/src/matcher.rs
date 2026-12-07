@@ -55,8 +55,12 @@ impl Registro {
         if !METODOS.contains(&metodo) {
             return Err(format!("método `{metodo}` fora da lista"));
         }
-        if segmentos.iter().any(|s| s.is_empty() || s == "." || s == "..") {
-            return Err("segmento de caminho vazio, `.` ou `..`".into());
+        // segmentos já decodificados: um `/` (vindo de `%2F`) ou `\\` mudaria a operação para quem
+        // decodifica de novo; controle nunca é caminho
+        if segmentos.iter().any(|s| {
+            s.is_empty() || s == "." || s == ".." || s.chars().any(|c| c == '/' || c == '\\' || c.is_control())
+        }) {
+            return Err("segmento de caminho vazio, `.`, `..` ou com `/`, `\\` ou caractere de controle".into());
         }
         if !unicas(&consulta) {
             return Err("chave de consulta repetida".into());
@@ -76,7 +80,15 @@ impl Registro {
         cab.sort();
         match &corpo {
             Corpo::Form(f) if !unicas(f) => return Err("campo de formulário repetido".into()),
-            Corpo::Json(v) if v.objeto().is_none() => return Err("corpo JSON deve ser um objeto".into()),
+            Corpo::Json(v) => match v.objeto() {
+                None => return Err("corpo JSON deve ser um objeto".into()),
+                Some(o) => {
+                    let ks: Vec<(String, String)> = o.iter().map(|(k, _)| (k.clone(), String::new())).collect();
+                    if !unicas(&ks) {
+                        return Err("chave repetida no corpo JSON".into());
+                    }
+                }
+            },
             _ => {}
         }
         Ok(Registro { origem, metodo: metodo.into(), segmentos, consulta, cabecalhos: cab, corpo })
@@ -100,13 +112,10 @@ impl Registro {
             }
             Corpo::Json(v) => {
                 for (k, x) in v.objeto().unwrap_or_default() {
-                    // só escalares de primeiro nível; aninhados não satisfazem escopo algum
-                    let s = match x {
-                        Valor::Texto(s) => s.clone(),
-                        Valor::Int(n) => n.to_string(),
-                        Valor::Bool(b) => b.to_string(),
-                        _ => continue,
-                    };
+                    // só texto de primeiro nível: `1`, `true` e `"1"` não se confundem, e aninhados
+                    // não satisfazem escopo algum
+                    let Valor::Texto(s) = x else { continue };
+                    let s = s.clone();
                     m.insert(Campo::Corpo(k.clone()), s);
                 }
             }

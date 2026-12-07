@@ -46,10 +46,13 @@ impl Origem {
         }
         let (host, porta) = resto.rsplit_once(':').ok_or_else(|| format!("origem sem porta explícita `{s}`"))?;
         let porta: u16 = porta.parse().map_err(|_| format!("porta inválida em `{s}`"))?;
-        if porta == 0
-            || host.is_empty()
-            || !host.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'.' || c == b'-')
-        {
+        let rotulo_ok = |l: &str| {
+            !l.is_empty()
+                && !l.starts_with('-')
+                && !l.ends_with('-')
+                && l.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
+        };
+        if porta == 0 || !host.split('.').all(rotulo_ok) {
             return Err(format!("origem inválida `{s}` (host em minúsculas, sem caminho)"));
         }
         Ok(Origem { esquema: esq.into(), host: host.into(), porta })
@@ -269,7 +272,16 @@ fn ligacoes(v: Option<&Valor>) -> Result<BTreeMap<String, Ligacao>, RecusaManife
                 Ligacao {
                     dominio: texto(x, "dominio")?.to_string(),
                     prefixo,
-                    credencial: x.campo("credencial").and_then(Valor::texto).map(str::to_string),
+                    credencial: match x.campo("credencial") {
+                        None => None,
+                        Some(c) => Some(
+                            c.texto()
+                                .ok_or_else(|| {
+                                    RecusaManifesto::Formato(format!("ligacoes.{b}.credencial deve ser texto"))
+                                })?
+                                .to_string(),
+                        ),
+                    },
                 },
             ))
         })
@@ -313,8 +325,11 @@ impl Revogacao {
             seq_min: inteiro(&d, "seq_min")?,
             hash,
         };
-        if r.n < 1 || r.seq_min < 0 {
-            return Err(RecusaManifesto::Formato("elo `n` < 1 ou seq_min negativo".into()));
+        let h64 = |s: &str| s.len() == 64 && de_hex(s).is_some();
+        if r.n < 1 || r.seq_min < 0 || !h64(&r.anterior) || !r.revoga.iter().all(|h| h64(h)) {
+            return Err(RecusaManifesto::Formato(
+                "elo `n` < 1, seq_min negativo ou hash que não é SHA-256 hexadecimal".into(),
+            ));
         }
         Ok(r)
     }

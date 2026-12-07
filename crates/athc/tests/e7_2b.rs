@@ -135,3 +135,15 @@ fn caminhos_de_teste_nao_alcancam_a_producao() {
         assert!(corpo.contains("compile_or_report("), "{cmd} sem compile_or_report");
     }
 }
+
+/// Achado 11 da revisão: uma opção `--cee-*` sozinha não é ignorada em silêncio.
+#[test]
+fn opcao_cee_incompleta_e_erro() {
+    let o = Command::new(env!("CARGO_BIN_EXE_athc"))
+        .args(["check", &raiz("examples/rc5/treasury.ath"), "--cee-agora", AGORA])
+        .env("NO_COLOR", "1")
+        .output()
+        .unwrap();
+    assert!(!o.status.success());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("a CEE-S exige `--cee-k`"));
+}

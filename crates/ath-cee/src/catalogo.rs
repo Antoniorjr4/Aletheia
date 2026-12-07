@@ -170,8 +170,12 @@ impl Catalogo {
                     .iter()
                     .find(|x| &x.id == c)
                     .ok_or_else(|| format!("K: `{}` desfaz por `{c}`, ausente", o.id))?;
-                if alvo.dominio != o.dominio || alvo.id == o.id {
-                    return Err(format!("K: `{}` desfaz por `{c}`, de outro domínio ou ela mesma", o.id));
+                // o desfazedor altera o mundo: uma leitura nunca desfaz (revisão independente, achado 4)
+                if alvo.dominio != o.dominio || alvo.id == o.id || alvo.so_observa() {
+                    return Err(format!(
+                        "K: `{}` desfaz por `{c}`, de outro domínio, ela mesma ou só de leitura",
+                        o.id
+                    ));
                 }
             }
         }

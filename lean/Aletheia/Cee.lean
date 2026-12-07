@@ -11,7 +11,8 @@ implantado é conferida por testes diferenciais (`AletheiaCeeCasos`, `bench/cee/
 * **Lema 2** (`nao_alarga`): um átomo contido em outro nunca autoriza mais que ele; a contenção é
   transitiva (`Atomo.contido_trans`).
 * **Lema 3, revisto** (`lema3`): se o juízo residual admite o átomo `a` com `Γ` e obrigação `R`, e a
-  requisição concreta satisfaz `Γ` **e** `R`, então toda instância de `a` cai em algum átomo de Π.
+  requisição concreta satisfaz `Γ` **e** `R`, então toda instância de `a` cai em algum átomo de Π;
+  `lema3_K` estende a todos os átomos de `K(o)`.
 * **Decisor** (`decide_correto`, `resolve_unica`): uma requisição permitida resolve para uma operação
   única do catálogo, e todo efeito declarado dela cai em Π.
 * **Composição** (`confinamento`): sob a hipótese H-Mon (toda requisição emitida passa pelo decisor
@@ -242,8 +243,38 @@ theorem lema3 {pi : List Atomo} {γ g : Escopo} {a : Atomo} {o : Obrig} {r : Req
   · exact absurd h (by simp)
 
 /-- O juízo de `K(o)` inteiro: recusa se algum átomo é recusado. -/
-def julga (pi : List Atomo) (γ : Escopo) (k : List Atomo) : Option (List (Escopo × Obrig)) :=
-  k.mapM (julgaAtomo pi γ)
+def julga (pi : List Atomo) (γ : Escopo) : List Atomo → Option (List (Escopo × Obrig))
+  | [] => some []
+  | a :: k =>
+    match julgaAtomo pi γ a, julga pi γ k with
+    | some j, some l => some (j :: l)
+    | _, _ => none
+
+/-- Todo átomo de `K(o)` tem seu juízo na lista admitida. -/
+theorem julga_cada {pi : List Atomo} {γ : Escopo} :
+    ∀ {k : List Atomo} {l : List (Escopo × Obrig)}, julga pi γ k = some l →
+      ∀ a ∈ k, ∃ j ∈ l, julgaAtomo pi γ a = some j
+  | [], _, _, _, ha => absurd ha List.not_mem_nil
+  | a₀ :: k, l, h, a, ha => by
+    unfold julga at h
+    split at h
+    · rename_i j l' hj hl
+      simp only [Option.some.injEq] at h
+      subst h
+      rcases List.mem_cons.mp ha with rfl | ha'
+      · exact ⟨j, List.mem_cons_self, hj⟩
+      · obtain ⟨j', hj', hja⟩ := julga_cada hl a ha'
+        exact ⟨j', List.mem_cons_of_mem _ hj', hja⟩
+    · exact absurd h (by simp)
+
+/-- **Lema 3 sobre `K(o)` inteiro.** Juízo admitido e a requisição conferida em todas as
+obrigações ⇒ toda instância de todo átomo de `K(o)` cai em Π. -/
+theorem lema3_K {pi : List Atomo} {γ : Escopo} {k : List Atomo} {l : List (Escopo × Obrig)} {r : Req}
+    (h : julga pi γ k = some l) (hc : ∀ j ∈ l, confere r j = true) :
+    ∀ a ∈ k, ∀ q, a.recurso.den q → ∃ b ∈ pi, b.mem ⟨a.modo, a.dom, q, r⟩ := by
+  intro a ha q hq
+  obtain ⟨⟨g, o⟩, hj, hja⟩ := julga_cada h a ha
+  exact lema3 hja (hc _ hj) hq
 
 /-! ## Catálogo, resolução única e decisor -/
 

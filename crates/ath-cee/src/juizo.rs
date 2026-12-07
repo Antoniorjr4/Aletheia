@@ -3,6 +3,11 @@
 //! catálogo, confere a contenção residual `K(o) ⊑ Π(ε(t)) ▷ R` e a compatibilidade da classe com o
 //! fato de desfazimento.
 //!
+//! As obrigações dizem respeito à operação resolvida estaticamente; os valores dos parâmetros de
+//! caminho só existem na requisição. Por isso o monitor (E7.2c) decide cada requisição concreta
+//! pelo decisor de [`crate::matcher`], que **resolve de novo** a operação pelo caminho concreto, e
+//! nunca só por `Γ` e `R`.
+//!
 //! **CEE-S não é certificação de execução.** Ela diz que, se o monitor (E7.2c) decidir cada
 //! requisição por estas obrigações, as requisições emitidas ficam dentro de Π. Roda depois do
 //! verificador convencional, sobre o mesmo AST, e nunca o substitui (ajuste 4.4).
@@ -444,7 +449,10 @@ pub fn julga(m: &Module, k: &Catalogo, pi: &TabelaPi, man: &Manifesto) -> Juizo 
         j.emissoes.push(cx.principal(t));
         if let Some((_, f)) = b.finds.iter().find(|(n, _)| n.name == t.name.name) {
             j.emissoes.push(cx.administrativa(b, &d, t, f, Papel::Busca));
-        } else if let (Some(s), true) = (&b.status, t.keyed()) {
+        }
+        // a recuperação consulta `status` por chave mesmo quando há `.find` (revisão independente,
+        // achado 1): toda ferramenta com chave numa ligação com `status` tem essa emissão
+        if let (Some(s), true) = (&b.status, t.keyed()) {
             j.emissoes.push(cx.administrativa(b, &d, t, s, Papel::Status));
         }
         if let Some(c) = &t.compensator {

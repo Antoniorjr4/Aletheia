@@ -817,3 +817,76 @@ fn prefixo_da_ligacao_confina_o_repositorio() {
     assert!(matches!(decide(&gh("Antoniorjr4"), &e, &k, &pi, &m), Decisao::Permitida(_)));
     assert!(matches!(decide(&gh("outro"), &e, &k, &pi, &m), Decisao::Recusada(_)));
 }
+
+// ---------------------------------------------------------------- achados da revisão independente
+
+/// Achado 1 (ALTA): a recuperação consulta `status` por chave mesmo com `.find`; a rota tem de ser
+/// julgada.
+#[test]
+fn revisao_1_status_julgado_mesmo_com_busca() {
+    let src = std::fs::read_to_string(format!("{RAIZ}/examples/rc8/triage.ath")).unwrap().replace(
+        "  auth = secret(\"GH_TOKEN\")\n",
+        "  auth = secret(\"GH_TOKEN\")\n  status = \"GET /qualquer/coisa/fora/do/catalogo\"\n",
+    );
+    let j = julga(&modulo(&src), &k_ref().1, &pi_ref().1, &manifesto("github"));
+    assert!(!j.certificado());
+    assert!(matches!(emissao(&j, "comment", &Papel::Status).resultado, Err(Motivo::ResolucaoAusente)));
+    assert!(emissao(&j, "comment", &Papel::Busca).resultado.is_ok());
+}
+
+/// Achado 2 (ALTA): `%2F` decodificado não forma segmento.
+#[test]
+fn revisao_2_segmento_com_barra_recusado() {
+    let o = || Origem::le("https://api.stripe.com:443").unwrap();
+    let s = |x: &str| vec!["v1".to_string(), "customers".to_string(), x.to_string()];
+    for x in ["x/../../v1/refunds", "a\\b", "a\u{0}b", "a\nb"] {
+        assert!(Registro::novo(o(), "GET", s(x), vec![], vec![], Corpo::Vazio).is_err(), "{x:?}");
+    }
+    assert!(Registro::novo(o(), "GET", s("cus_1%"), vec![], vec![], Corpo::Vazio).is_ok());
+}
+
+/// Achado 4: uma leitura nunca desfaz.
+#[test]
+fn revisao_4_desfazedor_so_de_leitura_recusado() {
+    let r = Catalogo::le(&bytes(&json!({"fmt": "aletheia/cee/K/v1", "operacoes": [
+        op("pagar", "POST", "/p", "alter", "por:ler"),
+        op("ler", "GET", "/p", "observe", "sem-efeito"),
+    ]})));
+    assert!(r.is_err());
+}
+
+/// Achados 5 e 8: corpo JSON com chave repetida é recusado; só texto satisfaz escopo.
+#[test]
+fn revisao_5_8_corpo_json() {
+    use canonico::Valor;
+    let o = || Origem::le("https://api.stripe.com:443").unwrap();
+    let dup = Valor::Objeto(vec![
+        ("currency".into(), Valor::Texto("usd".into())),
+        ("currency".into(), Valor::Texto("brl".into())),
+    ]);
+    assert!(Registro::novo(o(), "POST", vec!["v1".into()], vec![], vec![], Corpo::Json(dup)).is_err());
+    let tipado = Valor::Objeto(vec![
+        ("a".into(), Valor::Int(1)),
+        ("b".into(), Valor::Bool(true)),
+        ("c".into(), Valor::Texto("1".into())),
+    ]);
+    let r = Registro::novo(o(), "POST", vec!["v1".into()], vec![], vec![], Corpo::Json(tipado)).unwrap();
+    assert_eq!(r.campos().into_iter().collect::<Vec<_>>(), vec![(Campo::Corpo("c".into()), "1".to_string())]);
+}
+
+/// Achados 6 e 10: entrada malformada do operador é recusada, não ignorada.
+#[test]
+fn revisao_6_10_entrada_malformada() {
+    let (k, pi, sk, d) = base();
+    let mut d2 = d.clone();
+    d2["ligacoes"]["stripe"]["credencial"] = json!(true);
+    assert!(matches!(
+        Manifesto::abre(&envelope(ROTULO_MANIFESTO, &d2, &sk), &publica(&sk), &k, &pi, AGORA),
+        Err(RecusaManifesto::Formato(_))
+    ));
+    for h in ["https://-.invalid:443", "https://a..b:443", "https://.:443", "https://a-.b:443"] {
+        assert!(Origem::le(h).is_err(), "{h}");
+    }
+    assert!(Revogacao::abre(&revogacao(&sk, 1, "zz", &[], 0), &publica(&sk)).is_err());
+    assert!(Revogacao::abre(&revogacao(&sk, 1, ELO_ZERO, &["abc"], 0), &publica(&sk)).is_err());
+}

@@ -339,7 +339,7 @@ fn cmd_check(opts: &Opts, st: Style) -> Result<bool, String> {
         }
         return Ok(false);
     }
-    if opts.one("cee-manifesto").is_some() || opts.one("cee-k").is_some() || opts.one("cee-pi").is_some() {
+    if ["cee-manifesto", "cee-k", "cee-pi", "cee-chave", "cee-agora"].iter().any(|k| opts.one(k).is_some()) {
         return cee_s(opts, &c, st);
     }
     Ok(true)

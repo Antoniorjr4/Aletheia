@@ -58,6 +58,10 @@ MUTANTES = [
     ("M31", "matcher.rs", "if !satisfaz(&c, &a.escopo) {", "if false {", "decisor sem r ⊨ φ_a"),
     ("M32", "matcher.rs", "if !CABECALHOS.contains(&k.as_str()) {", "if false {", "credencial no registro"),
     ("M33", "matcher.rs", "b.modo == a.modo && b.dominio == a.dominio && a.recurso.contido(&b.recurso) && satisfaz(&c, &b.escopo)", "b.dominio == a.dominio && a.recurso.contido(&b.recurso) && satisfaz(&c, &b.escopo)", "decisor sem modo"),
+    ("M35", "juizo.rs", "        if let (Some(s), true) = (&b.status, t.keyed()) {", "        if let (Some(s), true, true) = (&b.status, t.keyed(), !b.finds.iter().any(|(n, _)| n.name == t.name.name)) {", "status não julgado quando há busca (achado 1)"),
+    ("M36", "matcher.rs", "s.is_empty() || s == \".\" || s == \"..\" || s.chars().any(|c| c == '/' || c == '\\\\' || c.is_control())", "s.is_empty() || s == \".\" || s == \"..\"", "segmento com barra (achado 2)"),
+    ("M37", "catalogo.rs", "if alvo.dominio != o.dominio || alvo.id == o.id || alvo.so_observa() {", "if alvo.dominio != o.dominio || alvo.id == o.id {", "desfazedor só de leitura (achado 4)"),
+    ("M38", "matcher.rs", "                    if !unicas(&ks) {", "                    if false && !unicas(&ks) {", "corpo JSON com chave repetida (achado 5)"),
     ("M34", "manifesto.rs", "vk.verify_strict(&mensagem(rotulo, corpo.as_bytes()), &Signature::from_bytes(&sig))\n        .map_err(|_| RecusaManifesto::Assinatura)?;", "let _ = vk.verify_strict(&mensagem(rotulo, corpo.as_bytes()), &Signature::from_bytes(&sig));", "assinatura ignorada"),
 ]
 
