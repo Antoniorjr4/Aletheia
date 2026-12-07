@@ -1190,3 +1190,60 @@ fn concorrencia_entre_revogacao_e_emissao() {
         let _ = matriz(&cap, &d);
     }
 }
+
+/// **CTO-01, recusas anteriores a `admite_partida`.** A execução cai; o operador revoga o manifesto
+/// (por hash e, noutra cena, por `seq_min`); a retomada e a recuperação são tentadas com o relógio
+/// adiantado além da validade do manifesto (recusadas na abertura do manifesto, antes de
+/// `admite_partida`) e com o relógio antes da emissão dele; noutra cena, a chamada recusada é um
+/// novo `cee-provisiona` sobre o domínio existente. Depois, com o relógio normal e a lista
+/// anterior (ainda fresca), a retomada e a recuperação continuam recusadas e nada sai.
+#[test]
+fn cadeia_avanca_mesmo_com_recusa_anterior_a_partida() {
+    for (i, (por_seq, sub, desvio)) in [
+        (false, "resume", "+4000"),
+        (true, "recover", "+4000"),
+        (false, "recover", "-8000"),
+        (true, "resume", "-8000"),
+        (false, "cee-provisiona", "0"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut c = cena!(&format!("cto01-e2e-{i}"));
+        assert!(c.provisiona().status.success());
+        let hash =
+            Manifesto::abre(&std::fs::read(c.p("M.json")).unwrap(), &publica(), &c.k, &c.pi, agora()).unwrap().hash;
+        let o = c.run("caixa.ath", "r.wal").args(["--kill-at", "sent:1"]).output().unwrap();
+        assert!(!o.status.success(), "{}", text(&o));
+        let antes = c.bank.capturas().len();
+        let r1 = std::fs::read(c.p("R.jsonl")).unwrap();
+        if por_seq {
+            c.revoga(&[], 99);
+        } else {
+            c.revoga(&[&hash], 0);
+        }
+        let cmd = |c: &Cena, sub: &str| {
+            let mut cmd = c.athc();
+            cmd.arg(sub).arg(c.p("caixa.ath")).arg("--trusted").arg(c.p("t.json"));
+            cmd.args(["--timeout", "3", "--arg", "\"TESOURARIA\""]).arg("--wal").arg(c.p("r.wal"));
+            c.cee(&mut cmd);
+            cmd
+        };
+        let o = if sub == "cee-provisiona" {
+            c.provisiona()
+        } else {
+            cmd(&c, sub).env("LD_PRELOAD", clock_shim()).env("ATH_FAKE_CLOCK_OFFSET", desvio).output().unwrap()
+        };
+        recusada(
+            &format!("{sub} com o relógio {desvio}"),
+            &o,
+            if sub == "cee-provisiona" { "provisionamento" } else { "nada" },
+        );
+        std::fs::write(c.p("R.jsonl.tmp"), &r1).unwrap();
+        std::fs::rename(c.p("R.jsonl.tmp"), c.p("R.jsonl")).unwrap();
+        for s in ["resume", "recover"] {
+            recusada(&format!("{s} com a lista anterior"), &cmd(&c, s).output().unwrap(), "último elo aceito");
+        }
+        assert_eq!(c.bank.capturas().len(), antes, "nada saiu");
+    }
+}

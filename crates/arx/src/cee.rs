@@ -321,15 +321,10 @@ pub fn admite_partida(
     let p = m.politica.as_ref().ok_or("manifesto sem política (v1)")?;
     // o relógio é lido sob a trava: lido antes, outra partida ou execução concorrente pode gravar
     // um instante posterior no intervalo, e a conferência de recuo recusaria sem motivo
-    // 1. numa retomada, a cadeia de revogação nova é persistida antes de qualquer julgamento (uma
-    //    revogação válida não se perde porque a partida foi recusada). Só a cadeia: o avanço dela
-    //    não depende do relógio e só restringe; o instante só avança numa partida admitida (2), para
-    //    que uma partida recusada com o relógio adiantado não bloqueie as seguintes
-    if partida == Partida::Retomada && a.le(&m.implantacao, &m.chave)?.is_some() {
-        a.atualiza(&m.implantacao, &m.chave, |atual| {
-            let s = atual.ok_or("estado perdido")?;
-            Ok(EstadoP { e: avanca_cadeia(&s.e, revs, &m.chave)?, instante: s.instante })
-        })?;
+    // 1. numa retomada, a cadeia de revogação nova é incorporada antes de qualquer julgamento
+    //    (`incorpora_revogacoes`: sem relógio, sem instante)
+    if partida == Partida::Retomada {
+        incorpora_revogacoes(a, &m.chave, revs)?;
     }
     // 2. o manifesto, pelas regras do estado, e o julgamento
     a.atualiza(&m.implantacao, &m.chave, |atual| {
@@ -347,6 +342,31 @@ pub fn admite_partida(
         confere_frescor(&e, revs, p, agora)?;
         Ok(EstadoP { e, instante: agora.max(atual.map_or(agora, |s| s.instante)) })
     })
+}
+
+/// **Incorporação da cadeia de revogação**, independente de qualquer julgamento temporal (CTO-01).
+///
+/// Num domínio já provisionado (há estado para a implantação da cadeia sob a chave do operador),
+/// os elos novos, cada um com a assinatura do operador conferida na leitura e o encadeamento
+/// conferido aqui, são gravados no estado. O avanço é monotônico (só acrescenta hashes revogados e
+/// eleva `seq_min`), não lê o relógio e não grava instante: uma recusa posterior (relógio que
+/// recua ou adiantado, manifesto fora da validade, revogação sem frescor, programa que não
+/// certifica) não desfaz nem impede a incorporação, e não amplia autoridade. Domínio sem estado:
+/// nada a incorporar (o provisionamento adota a cadeia). Cadeia que não contém o último elo aceito
+/// ou que mistura implantações: recusada.
+pub fn incorpora_revogacoes(a: &Armazem, chave: &[u8; 32], revs: &[Revogacao]) -> Result<(), String> {
+    let Some(r0) = revs.first() else { return Ok(()) };
+    if revs.iter().any(|r| r.implantacao != r0.implantacao) {
+        return Err("a cadeia de revogação mistura implantações".into());
+    }
+    if a.le(&r0.implantacao, chave)?.is_none() {
+        return Ok(());
+    }
+    a.atualiza(&r0.implantacao, chave, |atual| {
+        let s = atual.ok_or("estado perdido")?;
+        Ok(EstadoP { e: avanca_cadeia(&s.e, revs, chave)?, instante: s.instante })
+    })?;
+    Ok(())
 }
 
 /// Aplica à cadeia aceita os elos novos do arquivo (só os seguintes; o último aceito tem de estar
@@ -392,30 +412,36 @@ pub struct VigenciaArquivo {
 }
 
 impl Vigencia for VigenciaArquivo {
+    /// **Ponto de linearização** (CTO-02). Tudo acontece numa seção crítica, sob a trava do estado
+    /// do domínio: (1) lê o estado; (2) lê a cadeia publicada no arquivo; (3) incorpora os elos
+    /// novos; (4) lê o relógio, `t`; (5) julga: recuo, validade do manifesto, revogação, frescor,
+    /// todos em `t`; (6) grava o estado (a cadeia sempre; o instante `t` só com a vigência
+    /// admitida); solta a trava.
+    ///
+    /// - Incorporações feitas por outros processos são serializadas pela trava: toda revogação
+    ///   incorporada antes desta seção é vista.
+    /// - Uma publicação no arquivo (sem trava) é vista se for anterior à leitura (2); se for
+    ///   posterior, a conferência é anterior a ela, e a próxima a vê.
+    /// - O relógio é lido depois da leitura da cadeia: julgar em `t` (posterior) é conservador,
+    ///   porque o frescor só diminui com o tempo.
+    /// - Vencer entre `t` e o fim da gravação (6), ou depois dela, não desfaz o veredito: a
+    ///   conferência vale em `t`. O que vem depois (gravar a tentativa, enviar) é posterior ao
+    ///   ponto e não é atômico com o provedor remoto.
     fn confere(&mut self) -> Result<(), String> {
-        let agora = (self.relogio)();
         let m = &self.manifesto;
-        if agora > m.valido_ate || agora < m.emitido_em {
-            return Err("manifesto fora da validade".into());
-        }
         let p = m.politica.clone().ok_or("manifesto sem política")?;
-        let revs = le_revogacoes(&self.revogacao, &m.chave)?;
-        // a cadeia nova é persistida ANTES do julgamento: uma revogação válida que para a execução
-        // fica no estado, e uma lista anterior reapresentada depois (ainda fresca) é recusada por
-        // não conter o último elo aceito
-        // o relógio é relido sob a trava (ver `admite_partida`). O julgamento é feito sob a trava,
-        // mas a cadeia nova é gravada qualquer que seja o veredito; o instante só avança quando a
-        // vigência é admitida (um relógio adiantado numa conferência recusada não fica no estado)
         let relogio = &self.relogio;
+        let revogacao = &self.revogacao;
         let mut veredito: Result<(), String> = Ok(());
         self.armazem.atualiza(&m.implantacao, &m.chave, |atual| {
-            let agora = relogio();
             let s = atual.ok_or("estado perdido durante a execução")?;
-            if agora < s.instante {
-                return Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante));
-            }
+            let revs = le_revogacoes(revogacao, &m.chave)?;
+            // a cadeia primeiro, sem relógio (CTO-01)
             let e = avanca_cadeia(&s.e, &revs, &m.chave)?;
-            veredito = if agora > m.valido_ate || agora < m.emitido_em {
+            let agora = relogio();
+            veredito = if agora < s.instante {
+                Err(format!("o relógio recuou (agora {agora} < último instante {})", s.instante))
+            } else if agora > m.valido_ate || agora < m.emitido_em {
                 Err("manifesto fora da validade".into())
             } else if e.vigente != m.hash || !vigente_valido(&e) {
                 Err("o manifesto desta execução foi revogado ou substituído".into())
@@ -947,9 +973,13 @@ mod tests {
         }
         /// Um elo v2 (`n`, sobre `anterior`), emitido em `em`, válido até `ate`.
         pub fn elo(n: i64, anterior: &str, revoga: &[&str], em: i64, ate: i64) -> Vec<u8> {
+            elo_seq(n, anterior, revoga, 0, em, ate)
+        }
+        /// Um elo v2 com `seq_min` (revogação por elevação do mínimo).
+        pub fn elo_seq(n: i64, anterior: &str, revoga: &[&str], seq_min: i64, em: i64, ate: i64) -> Vec<u8> {
             let d = json!({
                 "fmt": ROTULO_REVOGACAO_V2, "implantacao": "rv", "n": n, "anterior": anterior,
-                "revoga": revoga, "seq_min": 0, "emitida_em": em, "proxima": ate, "chave": hex(&pk()),
+                "revoga": revoga, "seq_min": seq_min, "emitida_em": em, "proxima": ate, "chave": hex(&pk()),
             });
             env(ROTULO_REVOGACAO_V2, &d)
         }
@@ -1104,6 +1134,195 @@ mod tests {
         assert_eq!(a.le("rv", &pk()).unwrap().unwrap().instante, T0 + 5);
         relogio.set(T0 + 6);
         v.confere().unwrap();
+    }
+
+    /// **CTO-01: o avanço válido da cadeia não depende da admissão temporal.** Para cada recusa
+    /// temporal da vigência em execução (relógio que recua, manifesto vencido pelo relógio
+    /// adiantado, relógio antes da emissão do manifesto e, como controle, revogação sem frescor) e
+    /// para as duas formas de revogação (por hash e por `seq_min`): a conferência que recusa grava o
+    /// elo novo e não grava instante; depois, com o relógio normal, a lista anterior (ainda fresca)
+    /// é recusada na vigência e na partida, e a lista inteira continua revogando.
+    #[test]
+    fn cadeia_avanca_mesmo_com_recusa_temporal_na_vigencia() {
+        use revog::*;
+        let casos = [
+            ("recuo", T0 + 3, "relógio recuou"),
+            ("vencido", T0 + 100_001, "fora da validade"),
+            ("antes-da-emissao", T0 - 1001, "o relógio recuou|fora da validade"),
+            ("sem-frescor", T0 + 700, "não está fresca|revogado|substituído"),
+        ];
+        for (nome, quando, motivo) in casos {
+            for por_seq in [false, true] {
+                let d = dir(&format!("cto01-vig-{nome}-{por_seq}"));
+                let m = manifesto(1);
+                let e1 = provisiona(&d, &m);
+                let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 5));
+                let mut v = vigencia(&d, &m, relogio.clone());
+                v.confere().unwrap();
+                let e2 = if por_seq {
+                    elo_seq(2, &hash(&e1), &[], 2, T0 + 6, T0 + 600)
+                } else {
+                    elo(2, &hash(&e1), &[&m.hash], T0 + 6, T0 + 600)
+                };
+                grava(&d.join("R.jsonl"), &[&e1, &e2]);
+                relogio.set(quando);
+                let e = v.confere().unwrap_err();
+                assert!(motivo.split('|').any(|x| e.contains(x)), "{nome}/{por_seq}: {e}");
+                let a = Armazem::abre(&d.join("estado")).unwrap();
+                let s = a.le("rv", &pk()).unwrap().unwrap();
+                assert_eq!(s.e.elo, 2, "{nome}/{por_seq}: a recusa temporal ({e}) não gravou o elo novo");
+                assert_eq!(s.instante, T0 + 5, "{nome}/{por_seq}: a recusa gravou um instante");
+                // reinício, relógio normal, lista anterior ainda fresca
+                relogio.set(T0 + 8);
+                grava(&d.join("R.jsonl"), &[&e1]);
+                let e = vigencia(&d, &m, relogio.clone()).confere().unwrap_err();
+                assert!(e.contains("último elo aceito"), "{nome}/{por_seq}: {e}");
+                let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+                let e = admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 8).unwrap_err();
+                assert!(e.contains("último elo aceito"), "{nome}/{por_seq}: {e}");
+                grava(&d.join("R.jsonl"), &[&e1, &e2]);
+                assert!(vigencia(&d, &m, relogio.clone()).confere().is_err());
+            }
+        }
+    }
+
+    /// **CTO-01, partida.** As mesmas recusas temporais em `admite_partida` (retomada): o elo novo
+    /// fica no estado, sem instante.
+    #[test]
+    fn cadeia_avanca_mesmo_com_recusa_temporal_na_partida() {
+        use revog::*;
+        for (nome, quando) in [("recuo", T0 + 3), ("sem-frescor", T0 + 700)] {
+            for por_seq in [false, true] {
+                let d = dir(&format!("cto01-par-{nome}-{por_seq}"));
+                let m = manifesto(1);
+                let e1 = provisiona(&d, &m);
+                let a = Armazem::abre(&d.join("estado")).unwrap();
+                let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+                admite_partida(&a, &m, Partida::Retomada, &revs, &|| T0 + 5).unwrap();
+                let e2 = if por_seq {
+                    elo_seq(2, &hash(&e1), &[], 2, T0 + 6, T0 + 600)
+                } else {
+                    elo(2, &hash(&e1), &[&m.hash], T0 + 6, T0 + 600)
+                };
+                grava(&d.join("R.jsonl"), &[&e1, &e2]);
+                let revs = le_revogacoes(&d.join("R.jsonl"), &pk()).unwrap();
+                assert!(admite_partida(&a, &m, Partida::Retomada, &revs, &|| quando).is_err());
+                let s = a.le("rv", &pk()).unwrap().unwrap();
+                assert_eq!((s.e.elo, s.instante), (2, T0 + 5), "{nome}/{por_seq}");
+            }
+        }
+    }
+
+    /// O inode da trava do estado do domínio `rv` (para reconhecer a espera em `/proc/locks`).
+    fn inode_da_trava(d: &Path) -> u64 {
+        use std::os::unix::fs::MetadataExt;
+        let e = std::fs::read_dir(d.join("estado"))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .find(|p| p.extension().is_some_and(|x| x == "lock"))
+            .unwrap();
+        std::fs::metadata(e).unwrap().ino()
+    }
+
+    /// Barreira: espera até o núcleo registrar um pedido de `flock` bloqueado sobre o inode (a
+    /// linha `->` de `/proc/locks`). Condição, não tempo: o tempo máximo só evita travar a suíte.
+    fn espera_bloqueio(ino: u64) {
+        let t0 = std::time::Instant::now();
+        loop {
+            let l = std::fs::read_to_string("/proc/locks").unwrap();
+            if l.lines().any(|x| x.contains("->") && x.contains(&format!(":{ino} "))) {
+                return;
+            }
+            assert!(t0.elapsed().as_secs() < 20, "a conferência não chegou a esperar pela trava");
+            std::thread::yield_now();
+        }
+    }
+
+    /// **CTO-02: publicação enquanto a conferência espera pela trava.** Um processo segura a trava
+    /// do estado; a conferência do ponto de emissão chega e espera; o operador publica a revogação;
+    /// a trava é solta. A cadeia é lida dentro da seção crítica, então a revogação é vista e a
+    /// emissão não é comprometida. (Com a cadeia lida antes da trava, a conferência usava a lista
+    /// anterior e admitia.)
+    #[test]
+    fn publicacao_durante_a_espera_pela_trava_e_vista() {
+        use revog::*;
+        let d = dir("cto02-espera");
+        let m = manifesto(1);
+        let e1 = provisiona(&d, &m);
+        let ino = inode_da_trava(&d);
+        let a = Armazem::abre(&d.join("estado")).unwrap();
+        let (solta_tx, solta_rx) = std::sync::mpsc::channel::<()>();
+        let (segura_tx, segura_rx) = std::sync::mpsc::channel::<()>();
+        let dono = std::thread::spawn(move || {
+            a.atualiza("rv", &pk(), |atual| {
+                segura_tx.send(()).unwrap();
+                solta_rx.recv().unwrap();
+                Ok(atual.unwrap().clone())
+            })
+            .unwrap();
+        });
+        segura_rx.recv().unwrap();
+        let (d2, m2) = (d.clone(), m.clone());
+        let conferencia = std::thread::spawn(move || {
+            let mut v = vigencia(&d2, &m2, std::rc::Rc::new(std::cell::Cell::new(T0 + 7)));
+            v.confere()
+        });
+        espera_bloqueio(ino);
+        let e2 = elo(2, &hash(&e1), &[&m.hash], T0 + 6, T0 + 600);
+        grava(&d.join("R.jsonl"), &[&e1, &e2]);
+        solta_tx.send(()).unwrap();
+        dono.join().unwrap();
+        let r = conferencia.join().unwrap();
+        assert!(r.as_ref().is_err_and(|e| e.contains("revogado")), "{r:?}");
+    }
+
+    /// **CTO-02: publicação depois da leitura da cadeia.** O relógio injetável publica a
+    /// revogação no instante em que é lido (depois da leitura da cadeia, na mesma seção crítica):
+    /// esta conferência é anterior à publicação e admite; a seguinte a vê e recusa. Fixa o ponto
+    /// de linearização em relação às publicações: a leitura da cadeia.
+    #[test]
+    fn publicacao_depois_da_leitura_vale_na_conferencia_seguinte() {
+        use revog::*;
+        let d = dir("cto02-depois");
+        let m = manifesto(1);
+        let e1 = provisiona(&d, &m);
+        let e2 = elo(2, &hash(&e1), &[&m.hash], T0 + 6, T0 + 600);
+        let (arq, b1, b2) = (d.join("R.jsonl"), e1.clone(), e2.clone());
+        let publicada = std::rc::Rc::new(std::cell::Cell::new(false));
+        let p2 = publicada.clone();
+        let mut v = VigenciaArquivo {
+            armazem: Armazem::abre(&d.join("estado")).unwrap(),
+            manifesto: m.clone(),
+            revogacao: d.join("R.jsonl"),
+            relogio: Box::new(move || {
+                if !p2.get() {
+                    grava(&arq, &[&b1, &b2]);
+                    p2.set(true);
+                }
+                T0 + 7
+            }),
+        };
+        v.confere().unwrap();
+        assert!(publicada.get());
+        assert!(v.confere().unwrap_err().contains("revogado"));
+    }
+
+    /// **CTO-02: vencimento logo depois do ponto.** Relógio injetável: em `t` = `proxima` − 1 a
+    /// conferência admite (o veredito vale em `t`, mesmo que a revogação vença durante a gravação
+    /// do estado ou antes do envio); em `proxima` + 1 a seguinte recusa, sem gravar o instante.
+    #[test]
+    fn vencimento_depois_do_ponto_vale_na_conferencia_seguinte() {
+        use revog::*;
+        let d = dir("cto02-vence");
+        let m = manifesto(1);
+        provisiona(&d, &m);
+        let relogio = std::rc::Rc::new(std::cell::Cell::new(T0 + 599));
+        let mut v = vigencia(&d, &m, relogio.clone());
+        v.confere().unwrap();
+        relogio.set(T0 + 601);
+        assert!(v.confere().unwrap_err().contains("não está fresca"));
+        let a = Armazem::abre(&d.join("estado")).unwrap();
+        assert_eq!(a.le("rv", &pk()).unwrap().unwrap().instante, T0 + 599);
     }
 
     #[test]

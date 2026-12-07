@@ -17,7 +17,9 @@
 //!
 //! O primeiro estado é criado só por `athc cee-provisiona`, nunca por uma execução.
 
-use arx::cee::{admite_partida, agente_governado, le_revogacoes, Armazem, DiarioArquivo, VigenciaArquivo};
+use arx::cee::{
+    admite_partida, agente_governado, incorpora_revogacoes, le_revogacoes, Armazem, DiarioArquivo, VigenciaArquivo,
+};
 use ath_cee::canonico::Valor;
 use ath_cee::catalogo::{Catalogo, TabelaPi};
 use ath_cee::manifesto::{Execucao, Manifesto, Partida};
@@ -98,6 +100,10 @@ pub fn config(flags: &dyn Fn(&str) -> Option<String>) -> Result<Option<Config>, 
 
 /// Passos 1 e 2: os documentos e o binário do fluxo, antes de compilar.
 pub fn abre(cfg: Config) -> Result<Abertos, String> {
+    // a cadeia de revogação é incorporada antes de qualquer outra recusa (CTO-01): manifesto fora
+    // da validade, relógio, binário do fluxo, programa ou WAL não impedem que uma revogação válida
+    // fique no estado de um domínio já provisionado
+    incorpora_revogacoes(&Armazem::abre(&cfg.estado)?, &cfg.chave, &le_revogacoes(&cfg.revogacao, &cfg.chave)?)?;
     let k = Catalogo::le(&cfg.k).map_err(|e| format!("K: {e}"))?;
     let pi = TabelaPi::le(&cfg.pi).map_err(|e| format!("Π: {e}"))?;
     let man = Manifesto::abre(&cfg.man, &cfg.chave, &k, &pi, agora()).map_err(|e| e.to_string())?;
@@ -263,6 +269,8 @@ pub fn partida(
 /// `athc cee-provisiona`: o primeiro estado de um domínio de persistência, por decisão explícita
 /// do operador. Recusa se já há estado (provisionar de novo permitiria voltar atrás).
 pub fn provisiona(cfg: Config) -> Result<String, String> {
+    // num domínio já provisionado (recusa adiante), a cadeia nova ainda é incorporada (CTO-01)
+    incorpora_revogacoes(&Armazem::abre(&cfg.estado)?, &cfg.chave, &le_revogacoes(&cfg.revogacao, &cfg.chave)?)?;
     let k = Catalogo::le(&cfg.k).map_err(|e| format!("K: {e}"))?;
     let pi = TabelaPi::le(&cfg.pi).map_err(|e| format!("Π: {e}"))?;
     let man = Manifesto::abre(&cfg.man, &cfg.chave, &k, &pi, agora()).map_err(|e| e.to_string())?;
