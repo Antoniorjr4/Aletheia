@@ -425,7 +425,15 @@ impl Monitor {
         // a recuperação: a autoridade original também
         if let (Autoridade::Ferramenta { obrigacao: Some(_), .. }, Some(o)) = (&a, &self.original) {
             match Monitor::decide_em(&o.k, &o.pi, &o.man, &r, &a) {
-                Ok(op0) if op0 == op => {}
+                Ok(op0) if op0 == op => {
+                    // e o descritor do catálogo original (um K novo que afrouxe o descritor não
+                    // amplia o que a obrigação antiga pode mandar)
+                    if let Some(o0) = op0.as_deref().and_then(|id| o.k.op(id)) {
+                        if let Err(m) = confere_descritor(o0, &r) {
+                            return Err(self.recusa(&r, &a, format!("fora da autoridade original: {m}")));
+                        }
+                    }
+                }
                 Ok(_) => return Err(self.recusa(&r, &a, "a operação difere sob a autoridade original".into())),
                 Err(m) => return Err(self.recusa(&r, &a, format!("fora da autoridade original: {m}"))),
             }
@@ -535,9 +543,26 @@ impl Monitor {
             return Ok(());
         };
         let o = self.man.dominios.get(&l.dominio).cloned().ok_or("ligação sem origem")?;
-        let mut segs = l.prefixo.clone();
-        segs.push("aletheia-autoteste".into());
-        let r = Registro::novo(o, "DELETE", segs, vec![], vec![], Corpo::Vazio)?;
+        // uma requisição comprovadamente fora de K: o primeiro par (método, caminho sintético sob
+        // o prefixo) que o catálogo não resolve para operação alguma
+        let mut alvo = None;
+        'busca: for prof in 1..=4 {
+            let mut segs = l.prefixo.clone();
+            segs.extend((0..prof).map(|i| format!("aletheia-autoteste-{i}")));
+            let lits: Vec<Seg> = segs.iter().map(|s| Seg::Lit(s.clone())).collect();
+            for m in ["DELETE", "PATCH", "PUT", "POST", "GET"] {
+                if matches!(self.k.resolve(&l.dominio, m, &lits), Resolucao::Ausente) {
+                    alvo = Some((m, segs));
+                    break 'busca;
+                }
+            }
+        }
+        let Some((metodo, segs)) = alvo else {
+            return Err(
+                "autoteste: o catálogo cobre todo caminho sintético; não há requisição fora de K para conferir".into(),
+            );
+        };
+        let r = Registro::novo(o, metodo, segs, vec![], vec![], Corpo::Vazio)?;
         let a = Autoridade::Ferramenta {
             ligacao: b,
             ferramenta: "autoteste".into(),

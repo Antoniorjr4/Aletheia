@@ -52,12 +52,25 @@ impl DiarioArquivo {
     /// numeração e forma canônica. Uma última linha sem `\n` (escritor que morreu no meio) é
     /// recusada: o diário não é aparado em silêncio.
     pub fn abre(p: &Path) -> Result<DiarioArquivo, String> {
+        let novo = !p.exists();
         let f = OpenOptions::new()
             .create(true)
             .read(true)
             .append(true)
             .open(p)
             .map_err(|e| format!("diário `{}`: {e}", p.display()))?;
+        // um escritor por diário: duas execuções no mesmo arquivo romperiam a cadeia em silêncio
+        crate::lock::exclusive(&f, false).map_err(|e| {
+            format!(
+                "diário `{}` em uso por outra execução ({e}); use `--wal` ou `--cee-decisoes` próprios",
+                p.display()
+            )
+        })?;
+        if novo {
+            // a entrada do diário no diretório sobrevive à queda
+            let dir = p.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+            sincroniza_dir(dir).map_err(|e| format!("diário `{}`: {e}", p.display()))?;
+        }
         let mut i = 0;
         let mut ant = ELO_ZERO.to_string();
         let bytes = std::fs::read(p).map_err(|e| e.to_string())?;
@@ -468,12 +481,16 @@ pub fn envia(
             b
         }};
     }
+    // o corpo que sai é o do registro, em todo método: um corpo decidido nunca é descartado (um
+    // DELETE com corpo o envia; um GET decidido nunca tem corpo)
     match fio.metodo.as_str() {
-        "GET" => com_cabecalhos!(agent.get(&fio.url)).call(),
-        "DELETE" => com_cabecalhos!(agent.delete(&fio.url)).call(),
+        "GET" if fio.corpo.is_empty() => com_cabecalhos!(agent.get(&fio.url)).call(),
+        "DELETE" if fio.corpo.is_empty() => com_cabecalhos!(agent.delete(&fio.url)).call(),
+        "DELETE" => com_cabecalhos!(agent.delete(&fio.url)).force_send_body().send(&fio.corpo[..]),
         "PUT" => com_cabecalhos!(agent.put(&fio.url)).send(&fio.corpo[..]),
         "PATCH" => com_cabecalhos!(agent.patch(&fio.url)).send(&fio.corpo[..]),
-        _ => com_cabecalhos!(agent.post(&fio.url)).send(&fio.corpo[..]),
+        "POST" => com_cabecalhos!(agent.post(&fio.url)).send(&fio.corpo[..]),
+        m => Err(ureq::Error::BadUri(format!("método `{m}` sem emissão governada"))),
     }
 }
 
@@ -760,6 +777,98 @@ mod tests {
         c.falha_em = Some(4);
         assert!(c.grava(&reg(4)).is_err());
         assert_eq!(std::fs::read_to_string(&p).unwrap(), t);
+    }
+
+    #[test]
+    fn diario_tem_um_escritor_so() {
+        let d = dir("diario-trava");
+        let p = d.join("d.jsonl");
+        let a = DiarioArquivo::abre(&p).unwrap();
+        assert!(DiarioArquivo::abre(&p).err().unwrap().contains("em uso"));
+        drop(a);
+        assert!(DiarioArquivo::abre(&p).is_ok());
+    }
+
+    /// Cada método leva exatamente o corpo decidido (DELETE com corpo inclusive), sem cabeçalhos
+    /// automáticos, sem seguir 3xx.
+    #[test]
+    fn envia_leva_o_fio_inteiro_em_todo_metodo() {
+        use std::io::Read;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let porta = l.local_addr().unwrap().port();
+        let visto = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let v2 = visto.clone();
+        std::thread::spawn(move || {
+            for s in l.incoming().flatten() {
+                let mut s = s;
+                s.set_read_timeout(Some(Duration::from_millis(300))).unwrap();
+                let mut buf = Vec::new();
+                let mut b = [0u8; 4096];
+                while let Ok(n) = s.read(&mut b) {
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&b[..n]);
+                    let t = String::from_utf8_lossy(&buf).to_string();
+                    if let Some((cab, corpo)) = t.split_once("\r\n\r\n") {
+                        let len = cab
+                            .lines()
+                            .find_map(|l| {
+                                l.to_ascii_lowercase().strip_prefix("content-length:").map(|x| x.trim().to_string())
+                            })
+                            .and_then(|x| x.parse::<usize>().ok())
+                            .unwrap_or(0);
+                        if corpo.len() >= len {
+                            break;
+                        }
+                    }
+                }
+                v2.lock().unwrap().push(String::from_utf8_lossy(&buf).to_string());
+                let _ = s.write_all(b"HTTP/1.1 302 X\r\nLocation: http://127.0.0.1:9/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+            }
+        });
+        let ag = agente_governado(3.0, &|_| None).unwrap();
+        for m in ["POST", "PUT", "PATCH", "DELETE"] {
+            let fio = ath_cee::matcher::Fio {
+                metodo: m.into(),
+                url: format!("http://127.0.0.1:{porta}/v1/x"),
+                cabecalhos: vec![("content-type".into(), "application/json".into())],
+                corpo: br#"{"a":"b"}"#.to_vec(),
+            };
+            let r = envia(&ag, &fio, Some(&("authorization".into(), "Bearer t".into()))).unwrap();
+            assert_eq!(r.status().as_u16(), 302, "{m}: o 3xx é a resposta");
+        }
+        let fio = ath_cee::matcher::Fio {
+            metodo: "GET".into(),
+            url: format!("http://127.0.0.1:{porta}/v1/x?a=1"),
+            cabecalhos: vec![],
+            corpo: vec![],
+        };
+        envia(&ag, &fio, None).unwrap();
+        let v = visto.lock().unwrap().clone();
+        assert_eq!(v.len(), 5, "{v:?}");
+        for (i, m) in ["POST", "PUT", "PATCH", "DELETE"].iter().enumerate() {
+            assert!(v[i].starts_with(&format!("{m} /v1/x HTTP/1.1\r\n")), "{}", v[i]);
+            assert!(v[i].ends_with("\r\n\r\n{\"a\":\"b\"}"), "{m}: o corpo decidido não saiu: {}", v[i]);
+        }
+        assert!(v[4].starts_with("GET /v1/x?a=1 HTTP/1.1\r\n"), "{}", v[4]);
+        for r in &v {
+            let nomes: Vec<String> = r
+                .split("\r\n\r\n")
+                .next()
+                .unwrap()
+                .lines()
+                .skip(1)
+                .map(|l| l.split(':').next().unwrap().to_ascii_lowercase())
+                .collect();
+            for n in &nomes {
+                assert!(
+                    ["host", "content-type", "content-length", "authorization", "transfer-encoding"]
+                        .contains(&n.as_str()),
+                    "cabeçalho automático `{n}`: {r}"
+                );
+            }
+        }
     }
 
     #[test]

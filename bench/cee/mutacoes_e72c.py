@@ -57,6 +57,8 @@ MUTANTES = [
      "a partida (`cee_exec::abre`) recusa o perfil antes, e o `config` recusa `--cee certificado+sc`; o monitor repete a recusa"),
     ("E15", CEE + "monitor.rs", "if !juizo.certificado() {", "if false {", "juízo certificado exigido", None),
     ("E16", CEE + "monitor.rs", "if man.politica.is_none() {", "if false {", "manifesto v2 exigido", None),
+    ("E17", CEE + "monitor.rs", "                        if let Err(m) = confere_descritor(o0, &r) {", "                        if let Err(m) = Ok::<(), String>(()) {", "descritor do catálogo original (revisão, achado 6)", None),
+    ("E25", CEE + "matcher.rs", "            if v.chars().any(|c| c.is_control()) {", "            if false {", "cabeçalho com controle (revisão, achado 15)", None),
     # --- o descritor
     ("E20", CEE + "matcher.rs", "            return Err(format!(\"campo `{nome}` fora do descritor de `{}`\", o.id));",
      "            continue;", "campo fora do descritor", None),
@@ -83,6 +85,8 @@ MUTANTES = [
     ("A13", ARX + "cee.rs", "        if elo0 > 0 && !revs.iter().any(|r| r.n == elo0 && r.hash == e.cabeca) {\n            return Err(\"a cadeia de revogação não contém o último elo aceito\".into());\n        }\n        for r in revs.iter().filter(|r| r.n > elo0) {\n            e = admite_revogacao",
      "        for r in revs.iter().filter(|r| r.n > elo0) {\n            e = admite_revogacao", "cadeia com o último elo aceito (partida)",
      "o arquivo de revogação dos testes é sempre a cadeia inteira; truncar a cadeia não está nos testes de ponta a ponta"),
+    ("A14", ARX + "cee.rs", "        \"DELETE\" => com_cabecalhos!(agent.delete(&fio.url)).force_send_body().send(&fio.corpo[..]),", "        \"DELETE\" => com_cabecalhos!(agent.delete(&fio.url)).call(),", "DELETE leva o corpo decidido (revisão, achado 1)", None),
+    ("A15", ARX + "cee.rs", "        crate::lock::exclusive(&f, false).map_err(|e| {", "        Ok::<(), std::io::Error>(()).map_err(|e| {", "um escritor por diário (revisão, achado 4)", None),
     ("B01", ARX + "bind.rs", "        if (300..400).contains(&out.0) {", "        if false {", "3xx não é sucesso", None),
     ("B02", ARX + "bind.rs", "        if self.gov.is_some() && (self.mcp_tools.contains_key(tool) || !self.tools.contains_key(tool)) {",
      "        if false {", "ferramenta sem ligação governada",
@@ -93,11 +97,14 @@ MUTANTES = [
     ("C03", ATHC + "cee_exec.rs", "    if !j.certificado() {", "    if false {", "CEE-S refeita na partida", None),
     ("C04", ATHC + "cee_exec.rs", "            if s(\"perfil\")? != \"certificado\" || s(\"implantacao\")? != a.man.implantacao {", "            if false {", "cabeçalho CEE do WAL na retomada",
      "nenhum teste retoma sob outra implantação; registrado"),
+    ("C08", ATHC + "main.rs", "                        \"`--{o}` não é aceito numa recuperação certificada (canal fora do monitor); nada foi executado\"\n                    ));",
+     "                        \"`--{o}` não é aceito numa recuperação certificada (canal fora do monitor); nada foi executado\"\n                    )).or(Ok::<(), String>(()))?;", "âncora e relógio na recuperação (revisão, achado 2)", None),
+    ("C09", ATHC + "main.rs", "    if opts.one(\"cee\").is_some() && opts.one(\"anchor\").is_some() {", "    if false {", "âncora na retomada (revisão, achado 2)", None),
     ("C05", ATHC + "main.rs", "            if resumed.as_ref().is_some_and(|(_, h)| h.get(\"cee\").is_some_and(|x| x.is_object())) {",
      "            if false {", "sem rebaixamento (run/resume)",
      "inalcançável pela linha de comando: `athc run` recusa um WAL existente (W0004) e `athc resume` passa antes pela fase 1, que recusa sem `--cee` (C06); fica como defesa em profundidade"),
     ("C06", ATHC + "main.rs", "        let certificada = head.get(\"cee\").is_some_and(|x| x.is_object());", "        let certificada = false;", "sem rebaixamento (recover)", None),
-    ("C07", ATHC + "main.rs", "            for o in [\"host\", \"anchor\", \"clock\", \"record\", \"no-bind\", \"world\"] {", "            for o in [\"anchor\", \"clock\", \"record\", \"no-bind\", \"world\"] {", "--host recusado", None),
+    ("C07", ATHC + "main.rs", "        Some(cfg) => {\n            for o in [\"host\", \"anchor\", \"clock\", \"record\", \"no-bind\", \"world\"] {", "        Some(cfg) => {\n            for o in [\"anchor\", \"clock\", \"record\", \"no-bind\", \"world\"] {", "--host recusado", None),
 ]
 
 

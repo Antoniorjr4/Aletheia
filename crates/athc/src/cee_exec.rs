@@ -177,6 +177,16 @@ pub fn partida(
             }
         }
     }
+    // o cabeçalho do WAL é conferido antes de o estado mudar: uma retomada recusada não adota um
+    // manifesto novo como vigente (o que pararia execuções concorrentes sob o anterior)
+    if let Some(h) = head {
+        let cee = h.get("cee").filter(|x| x.is_object()).ok_or(
+            "a execução foi iniciada sem certificação CEE e não passa a certificada na retomada; nada foi executado",
+        )?;
+        if cee["perfil"].as_str() != Some("certificado") || cee["implantacao"].as_str() != Some(&a.man.implantacao) {
+            return Err("o cabeçalho CEE do WAL é de outro perfil ou implantação".into());
+        }
+    }
     let armazem = Armazem::abre(&a.cfg.estado)?;
     let revs = le_revogacoes(&a.cfg.revogacao, &a.cfg.chave)?;
     admite_partida(&armazem, &a.man, Partida::Retomada, &revs, agora())?;

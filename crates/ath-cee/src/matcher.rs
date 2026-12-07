@@ -73,6 +73,9 @@ impl Registro {
             if !CABECALHOS.contains(&k.as_str()) {
                 return Err(format!("cabeçalho `{k}` fora da lista fechada"));
             }
+            if v.chars().any(|c| c.is_control()) {
+                return Err(format!("cabeçalho `{k}` com caractere de controle"));
+            }
             cab.push((k, v));
         }
         if !unicas(&cab) {

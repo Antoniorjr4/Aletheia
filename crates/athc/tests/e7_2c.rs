@@ -850,6 +850,20 @@ fn sem_rebaixamento_na_retomada() {
     cmd.arg("recover").arg(c.p("caixa.ath")).arg("--wal").arg(c.p("r.wal")).args(["--timeout", "3"]);
     recusada("recover sem --cee", &cmd.output().unwrap(), "rebaixamento");
     assert_eq!(c.bank.capturas().len(), antes);
+    // a recuperação e a retomada certificadas recusam os canais fora do monitor (revisão
+    // independente, achado 2): a âncora e o relógio abririam TCP sem decisão nem diário
+    let ancora = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let alvo = format!("tcp://{}", ancora.local_addr().unwrap());
+    ancora.set_nonblocking(true).unwrap();
+    for (sub, op) in [("recover", "--anchor"), ("recover", "--clock"), ("resume", "--anchor")] {
+        let mut cmd = c.athc();
+        cmd.arg(sub).arg(c.p("caixa.ath")).arg("--trusted").arg(c.p("t.json"));
+        cmd.args(["--timeout", "3", "--arg", "\"TESOURARIA\""]).arg("--wal").arg(c.p("r.wal"));
+        cmd.args([op, alvo.as_str()]);
+        c.cee(&mut cmd);
+        recusada(&format!("{sub} {op}"), &cmd.output().unwrap(), "canal fora do monitor");
+    }
+    assert!(ancora.accept().is_err(), "a âncora foi contatada");
     // sem obrigação em aberto (a queda depois do primeiro pagamento fechado): a fase 1 da retomada
     // recusa do mesmo jeito, antes de olhar as obrigações
     let o = c.run("caixa.ath", "s.wal").args(["--kill-at", "closed:1"]).output().unwrap();

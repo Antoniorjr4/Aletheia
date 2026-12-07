@@ -567,6 +567,12 @@ fn cmd_resume(opts: &Opts, st: Style) -> Result<bool, String> {
     if opts.one("wal").is_none() {
         return Err("`athc resume` exige --wal (a execução a retomar)".into());
     }
+    // E7.2c: numa retomada certificada a âncora não é contatada (canal fora do monitor)
+    if opts.one("cee").is_some() && opts.one("anchor").is_some() {
+        return Err(
+            "`--anchor` não é aceito numa retomada certificada (canal fora do monitor); nada foi executado".into()
+        );
+    }
     // RC5.1: a fita é conferida contra a âncora ANTES da fase de recuperação. A recuperação
     // reenvia operações idempotentes em aberto: nenhuma chamada sai com a fita adulterada.
     if let Some(a) = opts.one("anchor") {
@@ -1992,14 +1998,26 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
     // E7.2c: a recuperação de uma execução certificada é governada como a execução
     let cee = match cee_exec::config(&|k| opts.one(k).map(String::from))? {
         Some(cfg) => {
-            if opts.one("host").is_some() {
-                return Err("`--host` não é aceito numa recuperação certificada; nada foi executado".into());
+            // os mesmos canais fora do monitor que `athc run --cee` recusa (a âncora e o relógio
+            // abririam TCP sem decisão nem diário)
+            for o in ["host", "anchor", "clock", "record", "no-bind", "world"] {
+                if opts.one(o).is_some() {
+                    return Err(format!(
+                        "`--{o}` não é aceito numa recuperação certificada (canal fora do monitor); nada foi executado"
+                    ));
+                }
             }
             Some(cee_exec::abre(cfg).map_err(|e| format!("CEE: {e}; nada foi executado"))?)
         }
         None => None,
     };
     let Some(c) = compile_or_report(&path, &src, st) else { return Ok(2) };
+    if cee.is_some() && arx_temporal(&c.module) {
+        return Err(
+            "CEE: um programa com autoridade temporal depende da âncora (canal fora do monitor); nada foi enviado"
+                .into(),
+        );
+    }
     // 1. integridade: qualquer falha de leitura ou de cadeia interrompe a recuperação aqui
     let wal = Wal::open(PathBuf::from(wp)).map_err(|e| e.to_string())?;
     if wal.read.fresh {

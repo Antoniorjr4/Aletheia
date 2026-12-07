@@ -786,7 +786,10 @@ impl BoundHost {
         let (path, query) = route.path.split_once('?').unwrap_or((&route.path, ""));
         for seg in path.split('/').filter(|x| !x.is_empty()) {
             let v = match seg.strip_prefix('{').and_then(|x| x.strip_suffix('}')) {
-                Some(name) => text(&fields.remove(name).unwrap_or(Json::Null)),
+                Some(name) => match fields.remove(name) {
+                    Some(v) if !v.is_null() => text(&v),
+                    _ => return Err(nada(format!("variável de caminho `{name}` sem valor"))),
+                },
                 None => crate::cee::decodifica(seg).ok_or_else(|| nada("segmento literal mal codificado".into()))?,
             };
             segs.push(v);
@@ -1090,6 +1093,8 @@ impl BoundHost {
     /// operação de resultado desconhecido (`Host::resend`). A requisição é a mesma nos dois; a
     /// leitura da resposta é a de `classify`.
     fn send_tool(&mut self, tool: &str, args: &[Value], resend: bool) -> Result<(Value, f64), HostError> {
+        // E7.2c: o desfecho só se atribui a uma emissão desta chamada
+        self.last_n.set(None);
         if self.gov.is_some() && (self.mcp_tools.contains_key(tool) || !self.tools.contains_key(tool)) {
             // E7.2c: numa execução certificada só as ligações HTTP governadas emitem
             return Err(HostError::Unreachable(format!(
@@ -1250,6 +1255,8 @@ impl Host for BoundHost {
     }
 
     fn status(&mut self, tool: &str, key: u64) -> (Status, f64) {
+        // E7.2c: o desfecho só se atribui a uma emissão desta chamada
+        self.last_n.set(None);
         if self.gov.is_some() && !self.tools.contains_key(tool) {
             return (Status::Unknown, 0.0);
         }
@@ -1297,6 +1304,8 @@ impl Host for BoundHost {
     /// `NotApplied`. Não achado e há mais páginas, ou a consulta falhou: `Unknown` (ausência
     /// numa página não é prova de ausência).
     fn status_with(&mut self, tool: &str, key: u64, args: &[Value]) -> (Status, f64) {
+        // E7.2c: o desfecho só se atribui a uma emissão desta chamada
+        self.last_n.set(None);
         if self.gov.is_some() && !self.tools.contains_key(tool) {
             return (Status::Unknown, 0.0);
         }
@@ -1364,6 +1373,10 @@ impl Host for BoundHost {
     }
 
     fn state(&self) -> Json {
+        // E7.2c: governado, o host de dentro não é consultado (seria uma conexão fora do monitor)
+        if self.gov.is_some() {
+            return Json::Null;
+        }
         self.inner.state()
     }
 
@@ -1525,6 +1538,8 @@ impl BoundHost {
                         }
                         None if more => return (Status::Unknown, total),
                         None if attempt == 0 && settle > 0 => {
+                            // a primeira busca não achou: o desfecho dela, antes da segunda
+                            self.efeito(Some(&wire), Desfecho::Desconhecido);
                             std::thread::sleep(Duration::from_secs(settle as u64));
                             total += settle as f64;
                         }

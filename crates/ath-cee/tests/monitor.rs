@@ -509,6 +509,19 @@ fn inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem() {
     .unwrap();
     let e = c.m.autoriza(resp, inf()).unwrap_err();
     assert!(e.contains("fora da operação"), "{e}");
+    // a mesma operação noutra origem
+    let mut fora = chat("teste-modelo", json!({}));
+    fora = Registro::novo(
+        Origem::le("http://127.0.0.1:9999").unwrap(),
+        "POST",
+        fora.segmentos().to_vec(),
+        vec![],
+        fora.cabecalhos().to_vec(),
+        fora.corpo().clone(),
+    )
+    .unwrap();
+    let e = c.m.autoriza(fora, inf()).unwrap_err();
+    assert!(e.contains("outra origem"), "{e}");
     // um contrato sem autoridade de inferência
     assert!(c.m.autoriza(chat("teste-modelo", json!({})), Autoridade::Inferencia { contrato: "x".into() }).is_err());
     // a autoridade de ferramenta não serve à inferência
@@ -612,4 +625,64 @@ fn diario_canonico() {
         let s = canonico::serializa(v);
         assert_eq!(canonico::le(s.as_bytes()).unwrap(), *v);
     }
+}
+
+/// **O descritor da autoridade original.** O K vigente afrouxa o descritor do pagamento (aceita
+/// `memo`); uma chamada nova segue o vigente, mas o reenvio de uma obrigação da execução original
+/// não pode mandar o campo que o K original recusava.
+#[test]
+fn recuperacao_confere_o_descritor_do_catalogo_original() {
+    let (k0, pi) = docs("Pi.json");
+    let mut kj: Value =
+        serde_json::from_slice(&std::fs::read(format!("{RAIZ}/cee/referencia/e7-2c/K.json")).unwrap()).unwrap();
+    for o in kj["operacoes"].as_array_mut().unwrap() {
+        if o["id"] == "bank.payment.create" {
+            o["campos"]["memo"] = json!({"local": "corpo", "tipo": "texto", "obrigatorio": false});
+        }
+    }
+    let k = Catalogo::le(&bytes(&kj)).unwrap();
+    assert_ne!(k.hash, k0.hash);
+    let man = manifesto_v2(&k, &pi, 2);
+    let man0 = manifesto_v2(&k0, &pi, 1);
+    let j = juizo(&k, &pi, &man);
+    let ctx = Contexto {
+        execucao: "r".into(),
+        decisao: "d".into(),
+        manifesto: man.hash.clone(),
+        original: man0.hash.clone(),
+    };
+    let mut m = Monitor::novo(
+        k,
+        pi.clone(),
+        man,
+        &j,
+        ctx,
+        Box::new(Mem::default()),
+        Box::new(Vig::default()),
+        Some(Original { k: k0, pi, man: man0 }),
+    )
+    .unwrap();
+    let com_memo = || pagamento(json!({"to": "A", "amount": "1", "memo": "x"}));
+    assert!(m.autoriza(com_memo(), pay()).is_ok());
+    let e = m.autoriza(com_memo(), ferramenta("pay", &["Bank.Pay"], Papel::Principal, Some("r:k1"))).unwrap_err();
+    assert!(e.contains("autoridade original") && e.contains("memo"), "{e}");
+    assert!(m
+        .autoriza(
+            pagamento(json!({"to": "A", "amount": "1"})),
+            ferramenta("pay", &["Bank.Pay"], Papel::Principal, Some("r:k1"))
+        )
+        .is_ok());
+}
+
+#[test]
+fn cabecalho_com_controle_e_recusado() {
+    let r = Registro::novo(
+        bank(),
+        "POST",
+        vec!["v1".into(), "payments".into()],
+        vec![],
+        vec![("idempotency-key".into(), "k\r\nx-injetado: 1".into())],
+        Corpo::Vazio,
+    );
+    assert!(r.unwrap_err().contains("controle"));
 }
