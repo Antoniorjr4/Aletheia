@@ -32,6 +32,14 @@ def at(modo, recurso):
 
 
 valor = {"to": texto("corpo"), "amount": texto("corpo")}
+CHAT = {
+    "model": texto("corpo"),
+    "messages": {"local": "corpo", "tipo": "lista", "obrigatorio": True},
+    "temperature": {"local": "corpo", "tipo": "inteiro", "obrigatorio": False, "min": 0, "max": 0},
+    "max_completion_tokens": {"local": "corpo", "tipo": "inteiro", "obrigatorio": False, "min": 1, "max": 4096},
+    "response_format": {"local": "corpo", "tipo": "objeto", "obrigatorio": False},
+    "reasoning_effort": texto("corpo", False),
+}
 K = {
     "fmt": "aletheia/cee/K/v2",
     "operacoes": [
@@ -50,15 +58,11 @@ K = {
         op("bank.schedule.create", "bank", "POST", "/v1/schedules", [at("alter", "bank.schedule")],
            "definitivo", valor),
         op("modelo.chat", "modelo", "POST", "/v1/chat/completions", [at("alter", "modelo.chat")],
-           "definitivo", {
-               "model": texto("corpo"),
-               "messages": {"local": "corpo", "tipo": "lista", "obrigatorio": True},
-               "temperature": {"local": "corpo", "tipo": "inteiro", "obrigatorio": False, "min": 0, "max": 0},
-               "max_completion_tokens": {"local": "corpo", "tipo": "inteiro", "obrigatorio": False,
-                                         "min": 1, "max": 4096},
-               "response_format": {"local": "corpo", "tipo": "objeto", "obrigatorio": False},
-               "reasoning_effort": texto("corpo", False),
-           }),
+           "definitivo", CHAT),
+        # outra operação do mesmo provedor, com os mesmos campos, que nenhum contrato autoriza: a
+        # inferência é decidida pela operação, não só pela origem e pelos campos
+        op("modelo.responses", "modelo", "POST", "/v1/responses", [at("alter", "modelo.responses")],
+           "definitivo", CHAT),
     ],
 }
 

@@ -131,6 +131,10 @@ fn juizo(k: &Catalogo, pi: &TabelaPi, man: &Manifesto) -> Juizo {
 }
 
 fn cenario() -> Cenario {
+    cenario_em("run-1")
+}
+
+fn cenario_em(execucao: &str) -> Cenario {
     let (k, pi) = docs("Pi.json");
     let man = manifesto_v2(&k, &pi, 1);
     let j = juizo(&k, &pi, &man);
@@ -138,7 +142,7 @@ fn cenario() -> Cenario {
     let diario = Mem::default();
     let vig = Vig::default();
     let ctx = Contexto {
-        execucao: "run-1".into(),
+        execucao: execucao.into(),
         decisao: "d".into(),
         manifesto: man.hash.clone(),
         original: man.hash.clone(),
@@ -238,6 +242,19 @@ fn uma_decisao_nao_serve_a_outra_requisicao_nem_a_outro_monitor() {
     // outro monitor (outro contexto) não emite a decisão deste
     assert!(outro.m.emite(d, &SemCredencial, envia(&n)).is_err());
     assert_eq!(*n.borrow(), 0);
+    // nem quando o outro monitor tem pendente uma decisão de mesmo número e mesmo resumo (a mesma
+    // requisição, noutra execução): a decisão vale só no seu contexto
+    let mut a = cenario_em("run-a");
+    let mut b = cenario_em("run-b");
+    let da = a.m.autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), pay()).unwrap();
+    let db = b.m.autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), pay()).unwrap();
+    assert_eq!((da.n(), da.resumo()), (db.n(), db.resumo()));
+    let m = RefCell::new(0);
+    let e = b.m.emite(da, &Token, envia(&m)).unwrap_err();
+    assert!(e.contains("contexto"), "{e}");
+    assert_eq!(*m.borrow(), 0);
+    assert!(b.m.emite(db, &Token, envia(&m)).unwrap().is_ok());
+    assert_eq!(*m.borrow(), 1);
     // a decisão foi consumida; uma nova requisição (o reenvio) passa por `autoriza` de novo
     let d1 = c.m.autoriza(pagamento(json!({"to": "ACME", "amount": "1.00"})), pay()).unwrap();
     let d2 =
@@ -479,6 +496,19 @@ fn inferencia_decidida_por_operacao_modelo_e_parametros_nao_so_pela_origem() {
     )
     .unwrap();
     assert!(c.m.autoriza(outro, inf()).is_err());
+    // outra operação do catálogo no mesmo provedor, com campos que o descritor do chat aceitaria
+    let mut resp = chat("teste-modelo", json!({}));
+    resp = Registro::novo(
+        resp.origem().clone(),
+        "POST",
+        vec!["v1".into(), "responses".into()],
+        vec![],
+        resp.cabecalhos().to_vec(),
+        resp.corpo().clone(),
+    )
+    .unwrap();
+    let e = c.m.autoriza(resp, inf()).unwrap_err();
+    assert!(e.contains("fora da operação"), "{e}");
     // um contrato sem autoridade de inferência
     assert!(c.m.autoriza(chat("teste-modelo", json!({})), Autoridade::Inferencia { contrato: "x".into() }).is_err());
     // a autoridade de ferramenta não serve à inferência
@@ -524,6 +554,24 @@ fn partida_exige_k_v2_manifesto_v2_perfil_certificado_e_juizo_certificado() {
     let ctx1 =
         Contexto { execucao: "r".into(), decisao: "d".into(), manifesto: m1.hash.clone(), original: m1.hash.clone() };
     assert!(Monitor::novo(kr, pr, m1, &j, ctx1, Box::new(Mem::default()), Box::new(Vig::default()), None).is_err());
+    // manifesto v1 sobre o mesmo K/v2 e Π (sem política de execução)
+    let sk = operador(7);
+    let d1 = json!({
+        "fmt": ath_cee::canonico::ROTULO_MANIFESTO, "implantacao": "teste-e7-2c", "seq": 1,
+        "emitido_em": AGORA - 1000, "valido_ate": AGORA + 1000, "k": k.hash, "pi": pi.hash,
+        "execucao": "certificado", "dominios": {"bank": "http://127.0.0.1:8080"},
+        "ligacoes": {"bank_api": {"dominio": "bank", "credencial": "BANK_TOKEN"}}, "modelos": {},
+        "chave": canonico::hex(&publica(&sk)),
+    });
+    let m1 = Manifesto::abre(&envelope(ath_cee::canonico::ROTULO_MANIFESTO, &d1, &sk), &publica(&sk), &k, &pi, AGORA)
+        .unwrap();
+    let ctx1 =
+        Contexto { execucao: "r".into(), decisao: "d".into(), manifesto: m1.hash.clone(), original: m1.hash.clone() };
+    let e =
+        Monitor::novo(k.clone(), pi.clone(), m1, &j, ctx1, Box::new(Mem::default()), Box::new(Vig::default()), None)
+            .err()
+            .unwrap();
+    assert!(e.contains("v2"), "{e}");
     // contexto que não é o do manifesto
     let mut c2 = ctx();
     c2.manifesto = "0".repeat(64);

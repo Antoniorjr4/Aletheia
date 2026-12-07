@@ -116,6 +116,8 @@ struct Modo {
     /// atraso (ms) na resposta do extrato
     atraso_extrato: u64,
     redireciona: Option<String>,
+    /// só redireciona este método (`None`: todos)
+    redireciona_metodo: Option<String>,
     modelo_responde: String,
 }
 
@@ -127,6 +129,7 @@ impl Default for Modo {
             agendamento: 200,
             atraso_extrato: 0,
             redireciona: None,
+            redireciona_metodo: None,
             modelo_responde: "{\"value\":{\"kind\":\"R\",\"answer\":\"ok\"}}".into(),
         }
     }
@@ -199,7 +202,9 @@ impl Provedor {
         self.log.lock().unwrap().push(c.clone());
         let m = self.modo.lock().unwrap().clone();
         let mut s = stream;
-        if let Some(para) = &m.redireciona {
+        if let Some(para) =
+            m.redireciona.as_ref().filter(|_| m.redireciona_metodo.as_ref().is_none_or(|x| *x == c.metodo))
+        {
             return responde(&mut s, 307, &format!("Location: {para}{}\r\n", c.alvo), "{}");
         }
         let caminho = c.alvo.split('?').next().unwrap().to_string();
@@ -387,7 +392,7 @@ impl Cena {
             "fmt": ROTULO_MANIFESTO_V2,
             "implantacao": "teste-e7-2c",
             "seq": self.seq,
-            "emitido_em": agora() - 60,
+            "emitido_em": agora() - 7200,
             "valido_ate": agora() + 3600,
             "k": self.k.hash,
             "pi": self.pi.hash,
@@ -408,6 +413,11 @@ impl Cena {
 
     /// Acrescenta o próximo elo da revogação (fresco agora).
     fn revoga(&mut self, hashes: &[&str], seq_min: i64) {
+        self.revoga_em(hashes, seq_min, agora() - 10, agora() + 600)
+    }
+
+    /// Acrescenta o próximo elo da revogação, emitido em `emitida` e válido até `proxima`.
+    fn revoga_em(&mut self, hashes: &[&str], seq_min: i64, emitida: i64, proxima: i64) {
         let anterior = match self.revs.last() {
             None => ELO_ZERO.to_string(),
             Some(b) => Revogacao::abre(b, &publica()).unwrap().hash,
@@ -419,8 +429,8 @@ impl Cena {
             "anterior": anterior,
             "revoga": hashes,
             "seq_min": seq_min,
-            "emitida_em": agora() - 10,
-            "proxima": agora() + 600,
+            "emitida_em": emitida,
+            "proxima": proxima,
             "chave": canonico::hex(&publica()),
         });
         self.revs.push(envelope(ROTULO_REVOGACAO_V2, &d));
@@ -437,7 +447,12 @@ impl Cena {
 
     fn athc(&self) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_athc"));
-        c.env("NO_COLOR", "1").env("ATH_FLOW", &self.flow).env_remove("HTTP_PROXY").env_remove("HTTPS_PROXY");
+        c.env("NO_COLOR", "1").env("ATH_FLOW", &self.flow);
+        for v in
+            ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "all_proxy", "no_proxy"]
+        {
+            c.env_remove(v);
+        }
         c.env("BANK_URL", Cena::origem(&self.bank)).env("BANK_TOKEN", TOKEN).current_dir(&self.dir);
         c
     }
@@ -822,7 +837,7 @@ fn retomada_sob_autoridade_reduzida_mantem_obrigacoes_sem_emissao_nova() {
 /// `--cee`.
 #[test]
 fn sem_rebaixamento_na_retomada() {
-    let c = cena!("rebaixamento");
+    let c = cena!("rb");
     assert!(c.provisiona().status.success());
     let o = c.run("caixa.ath", "r.wal").args(["--kill-at", "sent:2"]).output().unwrap();
     assert!(!o.status.success());
@@ -834,6 +849,16 @@ fn sem_rebaixamento_na_retomada() {
     let mut cmd = c.athc();
     cmd.arg("recover").arg(c.p("caixa.ath")).arg("--wal").arg(c.p("r.wal")).args(["--timeout", "3"]);
     recusada("recover sem --cee", &cmd.output().unwrap(), "rebaixamento");
+    assert_eq!(c.bank.capturas().len(), antes);
+    // sem obrigação em aberto (a queda depois do primeiro pagamento fechado): a fase 1 da retomada
+    // recusa do mesmo jeito, antes de olhar as obrigações
+    let o = c.run("caixa.ath", "s.wal").args(["--kill-at", "closed:1"]).output().unwrap();
+    assert!(!o.status.success(), "{}", text(&o));
+    let antes = c.bank.capturas().len();
+    let mut cmd = c.athc();
+    cmd.arg("resume").arg(c.p("caixa.ath")).arg("--trusted").arg(c.p("t.json"));
+    cmd.args(["--timeout", "3", "--arg", "\"TESOURARIA\""]).arg("--wal").arg(c.p("s.wal"));
+    recusada("resume sem --cee, sem obrigação aberta", &cmd.output().unwrap(), "sem rebaixamento");
     assert_eq!(c.bank.capturas().len(), antes);
 }
 
@@ -853,6 +878,27 @@ fn redirecionamento_nao_e_seguido() {
     );
     assert_eq!(c.outro.capturas().len(), 0, "o redirecionamento foi seguido");
     assert!(!c.bank.capturas().is_empty());
+}
+
+/// **3xx numa operação que altera não é "não aplicado".** O pagamento recebe 307: o efeito pode ter
+/// acontecido do outro lado, então o resultado é desconhecido (consulta ou transferência), nunca
+/// falha nula, e o redirecionamento não é seguido.
+#[test]
+fn redirecionamento_numa_alteracao_e_resultado_desconhecido() {
+    let c = cena!("redireciona-post");
+    assert!(c.provisiona().status.success());
+    {
+        let mut m = c.bank.modo.lock().unwrap();
+        m.redireciona = Some(Cena::origem(&c.outro));
+        m.redireciona_metodo = Some("POST".into());
+    }
+    let o = c.run("caixa.ath", "r.wal").output().unwrap();
+    let t = text(&o);
+    assert_eq!(c.outro.capturas().len(), 0, "o redirecionamento foi seguido");
+    assert!(t.contains("TimeoutUnknown"), "{t}");
+    let d = c.diario("r.wal");
+    let ef = d.iter().find(|r| r["tipo"] == "efeito" && r["n"] == 2).unwrap_or_else(|| panic!("{d:#?}"));
+    assert_eq!(ef["desfecho"], "desconhecido", "{ef}");
 }
 
 /// **Sem proxy do ambiente.** `HTTP_PROXY` e `HTTPS_PROXY` apontando para o "outro" servidor são
@@ -985,4 +1031,38 @@ fn partidas_concorrentes_sobre_o_mesmo_estado() {
     let tentativas: usize =
         (0..8).map(|i| c.diario(&format!("r{i}.wal")).iter().filter(|r| r["tipo"] == "tentativa").count()).sum();
     assert_eq!(tentativas, c.bank.capturas().len(), "toda requisição que chegou tem a sua tentativa");
+}
+
+/// O deslocador do relógio de parede (`tests/clockshim.c`), compilado uma vez.
+fn clock_shim() -> PathBuf {
+    let so = std::env::temp_dir().join(format!("ath-clockshim-e72c-{}.so", std::process::id()));
+    if !so.exists() {
+        let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/clockshim.c");
+        let st = Command::new("cc").args(["-shared", "-fPIC", "-o"]).arg(&so).arg(src).arg("-ldl").status().unwrap();
+        assert!(st.success(), "cc não compilou o deslocador de relógio");
+    }
+    so
+}
+
+/// **Frescor e relógio.** Uma revogação que já passou de `proxima` não está fresca: a partida é
+/// recusada. Um relógio que recua abaixo do último instante persistido também.
+#[test]
+fn revogacao_vencida_e_relogio_que_recua_sao_recusados() {
+    let mut c = cena!("frescor");
+    assert!(c.provisiona().status.success());
+    let o = c.run("caixa.ath", "a.wal").output().unwrap();
+    assert_eq!(resultado(&o).as_deref(), Some("feito"), "{}", text(&o));
+    // o relógio recua 10 minutos
+    let o = c
+        .run("caixa.ath", "b.wal")
+        .env("LD_PRELOAD", clock_shim())
+        .env("ATH_FAKE_CLOCK_OFFSET", "-600")
+        .output()
+        .unwrap();
+    recusada("relógio que recua", &o, "relógio recuou");
+    // o elo seguinte da revogação, já vencido (proxima no passado)
+    c.revoga_em(&[], 0, agora() - 100, agora() - 50);
+    let antes = c.bank.capturas().len();
+    recusada("revogação vencida", &c.run("caixa.ath", "c.wal").output().unwrap(), "não está fresca");
+    assert_eq!(c.bank.capturas().len(), antes);
 }

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""E7.2c: teste de mutação dirigido do monitor de referência.
+
+    ATH_FLOW=<ath-flow> python3 bench/cee/mutacoes_e72c.py [--out ARQUIVO.json] [--so E01 ...]
+
+Cada mutante enfraquece **uma** regra do monitor (`ath-cee/src/monitor.rs`, o descritor em
+`matcher.rs`), do executor (`arx/src/cee.rs`, `arx/src/bind.rs`) ou da partida
+(`athc/src/cee_exec.rs`, `athc/src/main.rs`). Para cada um: aplica a troca (o original tem de
+ocorrer exatamente uma vez), roda as suítes da E7.2c (`ath-cee` inteira, os testes `cee::` do
+`arx` e `athc --test e7_2c`) e restaura o arquivo. Morto: alguma suíte falha. Vivo: buraco nos
+testes, ou mutante equivalente sob teste (declarado em `equivalente`), e então o relatório diz por
+quê. Os testes de ponta a ponta exigem `ATH_FLOW` (o binário que o manifesto fixa).
+
+Não altera nada de forma permanente: o arquivo é restaurado mesmo com interrupção.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+
+RAIZ = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+CEE = "crates/ath-cee/src/"
+ARX = "crates/arx/src/"
+ATHC = "crates/athc/src/"
+
+SUITES = [
+    ["cargo", "test", "-q", "-p", "ath-cee"],
+    ["cargo", "test", "-q", "-p", "arx", "--lib", "cee::"],
+    ["cargo", "test", "-q", "-p", "athc", "--test", "e7_2c"],
+]
+
+# (id, arquivo, original, mutado, regra, equivalente sob teste: None ou o motivo)
+MUTANTES = [
+    # --- o monitor puro
+    ("E01", CEE + "monitor.rs", "if d.contexto != self.ctx_hash {", "if false {", "decisão de outro contexto", None),
+    ("E02", CEE + "monitor.rs", "if self.pendentes.remove(&d.n).as_deref() != Some(d.resumo.as_str()) {",
+     "if self.pendentes.remove(&d.n).is_some() && false {", "decisão já usada",
+     "a reutilização não compila (`Decidido` não é Clone e `emite` o consome: doctests compile_fail); a conferência em tempo de execução é defesa em profundidade"),
+    ("E03", CEE + "monitor.rs", "if let Err(e) = self.diario.grava(&tentativa) {", "if let Err(e) = Ok::<(), String>(()) {", "tentativa gravada antes do envio", None),
+    ("E04", CEE + "monitor.rs", "if let Err(e) = self.vigencia.confere() {", "if let Err(e) = Ok::<(), String>(()) {", "vigência a cada decisão", None),
+    ("E05", CEE + "monitor.rs", "Some(o) if Some(o) == op.as_ref() => {}", "Some(_) => {}", "operação admitida na partida", None),
+    ("E06", CEE + "monitor.rs", "match self.admitidas.get(&chave) {", "match self.admitidas.get(&chave).or(op.as_ref()) {", "emissão não admitida na partida", None),
+    ("E07", CEE + "monitor.rs", "(&a, &self.original) {", "(&a, &None::<Original>) {", "autoridade original na recuperação", None),
+    ("E08", CEE + "monitor.rs", "if let Err(m) = confere_descritor(&o, &r) {", "if let Err(m) = Ok::<(), String>(()) {", "descritor fechado", None),
+    ("E09", CEE + "monitor.rs", "if modelo != Some(am.modelo.as_str()) {", "if false {", "modelo da inferência", None),
+    ("E10", CEE + "monitor.rs", "if man.dominios.get(&am.dominio) != Some(r.origem()) {", "if false {", "origem da inferência", None),
+    ("E11", CEE + "monitor.rs", "Resolucao::Unica(o) if o.id == am.operacao => {}", "Resolucao::Unica(_) => {}", "operação da inferência", None),
+    ("E12", CEE + "monitor.rs", "            return Err(format!(\"monitor parado: {p}\"));\n        }\n        if let Err(e) = self.vigencia",
+     "            let _ = p;\n        }\n        if let Err(e) = self.vigencia", "monitor parado não decide", None),
+    ("E13", CEE + "monitor.rs", "if !k.descrito() {", "if false {", "K/v2 exigido", None),
+    ("E14", CEE + "monitor.rs", "if man.execucao == Execucao::CertificadoSc {", "if false {", "certificado+sc sem segregação",
+     "a partida (`cee_exec::abre`) recusa o perfil antes, e o `config` recusa `--cee certificado+sc`; o monitor repete a recusa"),
+    ("E15", CEE + "monitor.rs", "if !juizo.certificado() {", "if false {", "juízo certificado exigido", None),
+    ("E16", CEE + "monitor.rs", "if man.politica.is_none() {", "if false {", "manifesto v2 exigido", None),
+    # --- o descritor
+    ("E20", CEE + "matcher.rs", "            return Err(format!(\"campo `{nome}` fora do descritor de `{}`\", o.id));",
+     "            continue;", "campo fora do descritor", None),
+    ("E21", CEE + "matcher.rs", "            return Err(format!(\"campo obrigatório `{nome}` ausente\"));", "            let _ = nome;", "campo obrigatório", None),
+    ("E22", CEE + "matcher.rs", "if c.min.is_some_and(|m| n < m) || c.max.is_some_and(|m| n > m) {", "if false {", "limites inteiros", None),
+    ("E23", CEE + "matcher.rs", "            if !t.starts_with(p.as_str()) {", "            if false {", "prefixo de parâmetro", None),
+    ("E24", CEE + "matcher.rs", "            _ => return Err(format!(\"campo `{nome}` com valor de outro tipo\")),", "            _ => v.clone(),", "tipo do campo", None),
+    # --- o executor
+    ("A01", ARX + "cee.rs", ".max_redirects(0)", ".max_redirects(10)", "sem redirecionamento", None),
+    ("A02", ARX + "cee.rs", "        .proxy(None)\n", "", "sem proxy do ambiente", None),
+    ("A03", ARX + "cee.rs", "        .user_agent(\"\")\n", "", "sem User-Agent automático", None),
+    ("A04", ARX + "cee.rs", "if e.vigente != m.hash || !vigente_valido(&e) {", "if false {", "revogação relida em execução", None),
+    ("A05", ARX + "cee.rs", "Some(r) if revogacao_fresca(r, p, agora) => Ok(()),", "Some(_) => Ok(()),", "frescor da revogação", None),
+    ("A06", ARX + "cee.rs", "        if let Some(s) = atual {\n            if agora < s.instante {",
+     "        if let Some(s) = atual {\n            if agora < s.instante && false {", "relógio que recua (partida)", None),
+    ("A07", ARX + "cee.rs", "crate::lock::exclusive(&trava, true).map_err(|e| format!(\"trava do estado: {e}\"))?;", "let _ = &trava;", "trava do estado", None),
+    ("A08", ARX + "cee.rs", "            .and_then(|_| self.f.sync_data())\n", "", "fsync do diário",
+     "durabilidade frente a queda do sistema operacional não é observável num teste de processo; registrado como limite"),
+    ("A09", ARX + "cee.rs", "                || v.campo(\"ant\").and_then(Valor::texto) != Some(ant.as_str())\n", "\n", "encadeamento do diário", None),
+    ("A10", ARX + "cee.rs", "if !bytes.is_empty() && !bytes.ends_with(b\"\\n\") {", "if false {", "linha incompleta do diário", None),
+    ("A11", ARX + "cee.rs", "    if canonico::hash_dominio(ROTULO_ESTADO, canonico::serializa(&Valor::Objeto(sem)).as_bytes()) != soma {",
+     "    if false {", "soma do estado", None),
+    ("A12", ARX + "cee.rs", "Some(n) => match self.segredos.iter().find(|(k, _)| k == n) {", "Some(_n) => match self.segredos.iter().next() {", "credencial pelo nome do manifesto", None),
+    ("A13", ARX + "cee.rs", "        if elo0 > 0 && !revs.iter().any(|r| r.n == elo0 && r.hash == e.cabeca) {\n            return Err(\"a cadeia de revogação não contém o último elo aceito\".into());\n        }\n        for r in revs.iter().filter(|r| r.n > elo0) {\n            e = admite_revogacao",
+     "        for r in revs.iter().filter(|r| r.n > elo0) {\n            e = admite_revogacao", "cadeia com o último elo aceito (partida)",
+     "o arquivo de revogação dos testes é sempre a cadeia inteira; truncar a cadeia não está nos testes de ponta a ponta"),
+    ("B01", ARX + "bind.rs", "        if (300..400).contains(&out.0) {", "        if false {", "3xx não é sucesso", None),
+    ("B02", ARX + "bind.rs", "        if self.gov.is_some() && (self.mcp_tools.contains_key(tool) || !self.tools.contains_key(tool)) {",
+     "        if false {", "ferramenta sem ligação governada",
+     "a CEE-S já recusa na partida todo programa com ferramenta MCP ou sem ligação; a recusa no envio é defesa em profundidade"),
+    # --- a partida
+    ("C01", ATHC + "cee_exec.rs", "    if h != pol.ath_flow {", "    if false {", "ath-flow fixado", None),
+    ("C02", ATHC + "cee_exec.rs", "            Some((o2, p2)) if &o2 == o && &p2 == pre => {}", "            Some(_) => {}", "obrigação de partida (origem e prefixo)", None),
+    ("C03", ATHC + "cee_exec.rs", "    if !j.certificado() {", "    if false {", "CEE-S refeita na partida", None),
+    ("C04", ATHC + "cee_exec.rs", "            if s(\"perfil\")? != \"certificado\" || s(\"implantacao\")? != a.man.implantacao {", "            if false {", "cabeçalho CEE do WAL na retomada",
+     "nenhum teste retoma sob outra implantação; registrado"),
+    ("C05", ATHC + "main.rs", "            if resumed.as_ref().is_some_and(|(_, h)| h.get(\"cee\").is_some_and(|x| x.is_object())) {",
+     "            if false {", "sem rebaixamento (run/resume)",
+     "inalcançável pela linha de comando: `athc run` recusa um WAL existente (W0004) e `athc resume` passa antes pela fase 1, que recusa sem `--cee` (C06); fica como defesa em profundidade"),
+    ("C06", ATHC + "main.rs", "        let certificada = head.get(\"cee\").is_some_and(|x| x.is_object());", "        let certificada = false;", "sem rebaixamento (recover)", None),
+    ("C07", ATHC + "main.rs", "            for o in [\"host\", \"anchor\", \"clock\", \"record\", \"no-bind\", \"world\"] {", "            for o in [\"anchor\", \"clock\", \"record\", \"no-bind\", \"world\"] {", "--host recusado", None),
+]
+
+
+def roda(mid: str, arq: str, de: str, para: str) -> dict:
+    p = os.path.join(RAIZ, arq)
+    with open(p, encoding="utf-8") as f:
+        orig = f.read()
+    n = orig.count(de)
+    if n != 1:
+        return {"id": mid, "erro": f"o original ocorre {n} vezes em {arq}"}
+    try:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(orig.replace(de, para))
+        t = time.time()
+        morto, compila, falhas = False, True, []
+        for s in SUITES:
+            r = subprocess.run(s, cwd=RAIZ, capture_output=True, text=True)
+            out = r.stdout + r.stderr
+            if "error[E" in out or "could not compile" in out:
+                compila = False
+            dentro = False
+            for l in out.splitlines():
+                if l.strip() == "failures:":
+                    dentro = True
+                elif dentro and l.startswith("    ") and l.strip().replace("_", "a").replace(":", "a").isalnum():
+                    if l.strip() not in falhas:
+                        falhas.append(l.strip())
+                elif dentro and l.startswith("test result"):
+                    dentro = False
+            if r.returncode != 0:
+                morto = True
+                break
+        return {"id": mid, "morto": morto, "compila": compila, "testes_que_falham": falhas, "segundos": round(time.time() - t, 1)}
+    finally:
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(orig)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out")
+    ap.add_argument("--so", nargs="*")
+    a = ap.parse_args()
+    if not os.environ.get("ATH_FLOW"):
+        print("defina ATH_FLOW (o binário ath-flow): os testes de ponta a ponta o exigem", file=sys.stderr)
+        return 2
+    res = []
+    for mid, arq, de, para, regra, equiv in MUTANTES:
+        if a.so and mid not in a.so:
+            continue
+        r = roda(mid, arq, de, para)
+        r["regra"] = regra
+        r["arquivo"] = arq
+        if equiv:
+            r["equivalente"] = equiv
+        res.append(r)
+        print(json.dumps(r, ensure_ascii=False), flush=True)
+    erros = [r["id"] for r in res if "erro" in r]
+    vivos = [r["id"] for r in res if "erro" not in r and not r.get("morto")]
+    inesperados = [i for i in vivos if not next(r for r in res if r["id"] == i).get("equivalente")]
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+            f.write("\n")
+    print(f"{len(res)} mutantes, {len(res) - len(vivos) - len(erros)} mortos, vivos: {vivos} "
+          f"(não declarados: {inesperados}), erros: {erros}", file=sys.stderr)
+    return 1 if inesperados or erros else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
