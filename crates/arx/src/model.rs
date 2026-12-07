@@ -177,6 +177,9 @@ pub struct HttpReply {
 /// camada: o corpo da requisição e a interpretação da resposta continuam sendo do provedor.
 pub trait Transport {
     fn post(&mut self, url: &str, api_key: Option<&str>, body: &str) -> Result<HttpReply, String>;
+    /// E7.2c: a declaração `model` do programa em nome da qual as próximas requisições saem (o
+    /// transporte governado decide cada uma com a autoridade de inferência desse contrato).
+    fn contrato(&mut self, _modelo: &str) {}
     /// Esperas impostas por 429 acontecem de verdade (no replay, só são contabilizadas).
     fn live(&self) -> bool {
         true
@@ -485,6 +488,7 @@ impl ModelProvider for OpenAiCompat {
     fn complete(&mut self, req: &Request) -> Result<Completion, String> {
         let url = format!("{}/chat/completions", self.base_url);
         let body = self.body(req).to_string();
+        self.transport.contrato(req.model);
         let mut queued = 0.0;
         let mut attempt = 0;
         loop {

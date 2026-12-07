@@ -1,4 +1,4 @@
-//! **ath-cee** — Confinamento de Efeitos Externos (E7.2b).
+//! **ath-cee** — Confinamento de Efeitos Externos (E7.2b, E7.2c).
 //!
 //! Componentes puros, sem rede, sem ambiente e sem estado próprio:
 //!
@@ -10,8 +10,9 @@
 //! * [`juizo`]: o juízo estático CEE-S sobre um módulo já aceito pelo verificador convencional;
 //! * [`matcher`]: o decisor de uma requisição concreta.
 //!
-//! O monitor que usa o decisor em cada requisição do ARX **não** faz parte desta etapa: nenhuma
-//! execução pode alegar certificação CEE com o que está aqui.
+//! * [`monitor`] (E7.2c): o monitor de referência, que vincula cada decisão à requisição, à
+//!   autoridade e ao contexto (`Decidido`), grava o diário antes da emissão e só emite o que
+//!   decidiu. A persistência, o relógio e a rede são do executor (ARX).
 
 pub mod canonico;
 pub mod catalogo;
@@ -19,6 +20,7 @@ pub mod juizo;
 pub mod manifesto;
 pub mod matcher;
 pub mod modelo;
+pub mod monitor;
 
 /// A versão do decisor, gravada no registro de decisão `D`.
 pub const VERSAO: &str = concat!("ath-cee/", env!("CARGO_PKG_VERSION"));

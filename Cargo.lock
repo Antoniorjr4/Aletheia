@@ -30,6 +30,7 @@ checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
 name = "arx"
 version = "0.0.1"
 dependencies = [
+ "ath-cee",
  "ath-codex",
  "ath-grammar",
  "ath-syntax",
@@ -115,6 +116,8 @@ dependencies = [
  "ath-world",
  "blake3",
  "serde_json",
+ "sha2",
+ "ureq",
 ]
 
 [[package]]

@@ -20,6 +20,8 @@ ath-emit.workspace = true
 ath-cee.workspace = true
 serde_json.workspace = true
 blake3.workspace = true
+sha2.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
 ath-world = { path = "../ath-world" }

@@ -11,6 +11,7 @@
 pub mod anchor;
 pub mod bind;
 pub mod cassette;
+pub mod cee;
 pub mod grant;
 pub mod host;
 pub mod journal;
@@ -1422,7 +1423,7 @@ impl<'m> Arx<'m> {
                 residual.push(format!("{}: retomada divergente, nada é enviado", comp.name.name));
                 continue;
             }
-            let res = match self.host.compensate(&comp.name.name, &op.args) {
+            let res = match self.host.compensate_for(&op.tool.name.name, &comp.name.name, &op.args) {
                 Ok((_, lat)) if !(lat.is_finite() && lat >= 0.0) => {
                     Err(HostError::Failed(format!("`{}`: latência inválida devolvida pelo host", comp.name.name)))
                 }
@@ -2133,7 +2134,7 @@ impl<'m> Arx<'m> {
                     .zip(op["args"].as_array().into_iter().flatten())
                     .map(|(p, j)| self.arg_from_json(j, &p.ty))
                     .collect();
-                let ok = match args.map(|a| self.host.compensate(&comp.name.name, &a)) {
+                let ok = match args.map(|a| self.host.compensate_for(tool, &comp.name.name, &a)) {
                     Some(Ok(_)) => true,
                     // o provedor não foi alcançado: o estorno não saiu. A saga continua aberta
                     // para a próxima recuperação; nada é dado por compensado nem por perdido
