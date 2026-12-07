@@ -1,0 +1,396 @@
+[
+ {
+  "id": "M01",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "contencao_de_padroes_pelas_tres_regras",
+   "lema1_por_enumeracao",
+   "ligacao_sem_dominio_credencial_ou_origem_recusada",
+   "matcher_decide_pela_operacao_e_por_pi",
+   "regra_do_par",
+   "residuo_tres_saidas",
+   "x13_busca_exige_observe_proprio",
+   "x25_autoridade_especifica_nao_autoriza_o_abrangente"
+  ],
+  "segundos": 1.0,
+  "regra": "prefixo invertido (o erro da v1)"
+ },
+ {
+  "id": "M02",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema1_por_enumeracao"
+  ],
+  "segundos": 1.2,
+  "regra": "p.* cabe em p"
+ },
+ {
+  "id": "M03",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema1_por_enumeracao"
+  ],
+  "segundos": 1.1,
+  "regra": "exato contido por prefixo"
+ },
+ {
+  "id": "M04",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema3_e_nunca_permissivo_por_geracao",
+   "residuo_tres_saidas",
+   "x25_autoridade_especifica_nao_autoriza_o_abrangente"
+  ],
+  "segundos": 1.0,
+  "regra": "implicação de escopo invertida"
+ },
+ {
+  "id": "M05",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "rust_concorda_com_a_referencia_independente"
+  ],
+  "segundos": 1.4,
+  "regra": "campo do mundo satisfeito"
+ },
+ {
+  "id": "M06",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "residuo_tres_saidas"
+  ],
+  "segundos": 1.1,
+  "regra": "Γ não avaliável aceito"
+ },
+ {
+  "id": "M07",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema3_e_nunca_permissivo_por_geracao",
+   "x13_busca_exige_observe_proprio",
+   "x5_x6_o_catalogo_decide_nao_o_metodo"
+  ],
+  "segundos": 1.0,
+  "regra": "candidato de outro modo"
+ },
+ {
+  "id": "M08",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema3_e_nunca_permissivo_por_geracao",
+   "residuo_tres_saidas"
+  ],
+  "segundos": 1.2,
+  "regra": "candidato contraditório com Γ"
+ },
+ {
+  "id": "M09",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema3_e_nunca_permissivo_por_geracao",
+   "residuo_tres_saidas"
+  ],
+  "segundos": 1.1,
+  "regra": "descarga invertida"
+ },
+ {
+  "id": "M10",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "residuo_tres_saidas"
+  ],
+  "segundos": 1.2,
+  "regra": "resíduo não avaliável aceito"
+ },
+ {
+  "id": "M11",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "lema3_e_nunca_permissivo_por_geracao"
+  ],
+  "segundos": 1.1,
+  "regra": "conferência sem r ⊨ Γ"
+ },
+ {
+  "id": "M12",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "resolucao_unica_ausente_parcial_ambigua"
+  ],
+  "segundos": 1.2,
+  "regra": "resolução parcial aceita"
+ },
+ {
+  "id": "M13",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "resolucao_unica_ausente_parcial_ambigua"
+  ],
+  "segundos": 1.4,
+  "regra": "resolução ambígua aceita"
+ },
+ {
+  "id": "M14",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "resolucao_unica_ausente_parcial_ambigua"
+  ],
+  "segundos": 1.6,
+  "regra": "variável da rota casa literal"
+ },
+ {
+  "id": "M15",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "regra_do_par"
+  ],
+  "segundos": 1.1,
+  "regra": "tabela de classes: reversible"
+ },
+ {
+  "id": "M16",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "regra_do_par"
+  ],
+  "segundos": 1.1,
+  "regra": "regra do par"
+ },
+ {
+  "id": "M17",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "x13_busca_exige_observe_proprio"
+  ],
+  "segundos": 1.0,
+  "regra": "consulta administrativa com efeito"
+ },
+ {
+  "id": "M18",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "regra_do_par"
+  ],
+  "segundos": 1.0,
+  "regra": "compensador chamado direto sem tabela"
+ },
+ {
+  "id": "M19",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "ligacao_sem_dominio_credencial_ou_origem_recusada"
+  ],
+  "segundos": 1.3,
+  "regra": "credencial divergente"
+ },
+ {
+  "id": "M20",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "manifesto_adulterado_ou_incompativel_recusado",
+   "revogacao_encadeada_e_cumulativa"
+  ],
+  "segundos": 1.3,
+  "regra": "chave do operador"
+ },
+ {
+  "id": "M21",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "manifesto_adulterado_ou_incompativel_recusado"
+  ],
+  "segundos": 1.1,
+  "regra": "vínculo com K"
+ },
+ {
+  "id": "M22",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "manifesto_adulterado_ou_incompativel_recusado"
+  ],
+  "segundos": 1.1,
+  "regra": "validade vencida"
+ },
+ {
+  "id": "M23",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "x21_regras_de_admissao_do_manifesto"
+  ],
+  "segundos": 1.0,
+  "regra": "perda de estado (troca de motivo)"
+ },
+ {
+  "id": "M24",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "x21_regras_de_admissao_do_manifesto"
+  ],
+  "segundos": 1.1,
+  "regra": "equívoco"
+ },
+ {
+  "id": "M25",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revogacao_encadeada_e_cumulativa"
+  ],
+  "segundos": 1.0,
+  "regra": "revogação por hash"
+ },
+ {
+  "id": "M26",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revogacao_encadeada_e_cumulativa"
+  ],
+  "segundos": 1.1,
+  "regra": "encadeamento da revogação"
+ },
+ {
+  "id": "M27",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "forma_canonica_restrita"
+  ],
+  "segundos": 1.2,
+  "regra": "forma canônica"
+ },
+ {
+  "id": "M28",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "forma_canonica_restrita"
+  ],
+  "segundos": 1.3,
+  "regra": "chave duplicada"
+ },
+ {
+  "id": "M29",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "prefixo_da_ligacao_confina_o_repositorio"
+  ],
+  "segundos": 1.3,
+  "regra": "prefixo da ligação"
+ },
+ {
+  "id": "M30",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "matcher_decide_pela_operacao_e_por_pi"
+  ],
+  "segundos": 1.2,
+  "regra": "origem do domínio"
+ },
+ {
+  "id": "M31",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "rust_concorda_com_a_referencia_independente"
+  ],
+  "segundos": 1.4,
+  "regra": "decisor sem r ⊨ φ_a"
+ },
+ {
+  "id": "M32",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "registro_canonico_recusa_o_ambiguo"
+  ],
+  "segundos": 1.0,
+  "regra": "credencial no registro"
+ },
+ {
+  "id": "M33",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "rust_concorda_com_a_referencia_independente"
+  ],
+  "segundos": 1.3,
+  "regra": "decisor sem modo"
+ },
+ {
+  "id": "M35",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revisao_1_status_julgado_mesmo_com_busca"
+  ],
+  "segundos": 1.1,
+  "regra": "status não julgado quando há busca (achado 1)"
+ },
+ {
+  "id": "M36",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revisao_2_segmento_com_barra_recusado"
+  ],
+  "segundos": 1.1,
+  "regra": "segmento com barra (achado 2)"
+ },
+ {
+  "id": "M37",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revisao_4_desfazedor_so_de_leitura_recusado"
+  ],
+  "segundos": 1.1,
+  "regra": "desfazedor só de leitura (achado 4)"
+ },
+ {
+  "id": "M38",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "revisao_5_8_corpo_json"
+  ],
+  "segundos": 1.1,
+  "regra": "corpo JSON com chave repetida (achado 5)"
+ },
+ {
+  "id": "M34",
+  "morto": true,
+  "compila": true,
+  "testes_que_falham": [
+   "manifesto_adulterado_ou_incompativel_recusado"
+  ],
+  "segundos": 1.1,
+  "regra": "assinatura ignorada"
+ }
+]

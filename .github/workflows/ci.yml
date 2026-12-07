@@ -61,6 +61,12 @@ jobs:
       # bench/fluxo/posteriores/inventario.json, e um programa novo fora dele é erro
       - name: Λgent-01, utilitários (regressões de examples/agent01/estado.py, relacao.py e missao.py)
         run: python3 -m unittest discover -s bench/agent01/tests -v
+      # E7.2b: a referência independente da CEE-S e os arquivos gerados (casos do tripé, K e Π)
+      - name: E7.2b, referência da CEE-S e arquivos gerados
+        run: python3 -m unittest discover -s bench/cee/tests -v
+      # E7.2b: cada mutante enfraquece uma regra do juízo, do manifesto ou do decisor; vivo é erro
+      - name: E7.2b, mutações do ath-cee
+        run: python3 bench/cee/mutacoes.py
       - name: conferência do corpus (regressões de confere_padrao.py)
         run: python3 -m unittest discover -s bench/fluxo/e2/tests -v
       - name: E3 e E2, vereditos do corpus (bench/fluxo/e2/padrao.json ⊇ bench/fluxo/e3/depois.json) e posteriores

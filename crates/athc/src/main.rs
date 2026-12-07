@@ -115,6 +115,12 @@ uso:
       --inspect   só confere e lista; não envia nada
       --strict-authority (em `athc check`) recusa (E0430) autoridade com garantia mais fraca que a
                       temporal (RC4): só identidade (RC2), forma textual (RC3) ou tipada incompleta
+  athc check <arquivo.ath> --cee-k K.json --cee-pi Pi.json --cee-manifesto M.json
+             --cee-chave <hex da chave pública do operador> [--cee-agora <segundos Unix>]
+      (E7.2b) depois do verificador convencional, o juízo estático CEE-S sobre o mesmo programa:
+      cada emissão resolve uma operação única de K e cabe em Π (com resíduo por requisição, se
+      houver). Não é certificação de execução: sem o monitor (E7.2c), nenhuma execução alega CEE.
+      Sai com erro se a CEE-S não certifica.
       --clock tcp://…   (RC4) a testemunha de tempo autenticado declarada pelo programa
       --retry-escalated
                   tenta de novo as operações escaladas cujo provedor tem protocolo (o serviço
@@ -259,8 +265,16 @@ fn compile_or_report(path: &str, src: &str, st: Style) -> Option<Compiled> {
 fn cmd_check(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
     let Some(c) = compile_or_report(&path, &src, st) else {
-        for l in athc::flow_lines(&src) {
+        // E7.2b: uma propriedade de fluxo aprovada não pode ser lida como aprovação do programa
+        let fl = athc::flow_lines(&src);
+        if !fl.is_empty() {
+            println!("nota: o programa foi rejeitado; as linhas de fluxo abaixo descrevem só a propriedade de fluxo de cada handler");
+        }
+        for l in fl {
             println!("{l}");
+        }
+        if opts.one("cee-manifesto").is_some() {
+            println!("CEE-S: não avaliada (o programa foi rejeitado pelo verificador convencional)");
         }
         return Ok(false);
     };
@@ -325,7 +339,76 @@ fn cmd_check(opts: &Opts, st: Style) -> Result<bool, String> {
         }
         return Ok(false);
     }
+    if ["cee-manifesto", "cee-k", "cee-pi", "cee-chave", "cee-agora"].iter().any(|k| opts.one(k).is_some()) {
+        return cee_s(opts, &c, st);
+    }
     Ok(true)
+}
+
+/// E7.2b: o juízo CEE-S, depois do verificador convencional e sobre o mesmo AST (ajuste 4.4).
+fn cee_s(opts: &Opts, c: &athc::Compiled, st: Style) -> Result<bool, String> {
+    let arq = |k: &str| -> Result<Vec<u8>, String> {
+        let p = opts.one(k).ok_or_else(|| format!("a CEE-S exige `--{k}`"))?;
+        std::fs::read(p).map_err(|e| format!("{p}: {e}"))
+    };
+    let k = ath_cee::catalogo::Catalogo::le(&arq("cee-k")?).map_err(|e| format!("K: {e}"))?;
+    let pi = ath_cee::catalogo::TabelaPi::le(&arq("cee-pi")?).map_err(|e| format!("Π: {e}"))?;
+    let chave: [u8; 32] = opts
+        .one("cee-chave")
+        .and_then(ath_cee::canonico::de_hex)
+        .and_then(|b| b.try_into().ok())
+        .ok_or("a CEE-S exige `--cee-chave` com a chave pública Ed25519 do operador (64 dígitos hexadecimais)")?;
+    let agora: i64 = match opts.one("cee-agora") {
+        Some(t) => t.parse().map_err(|_| "`--cee-agora` deve ser segundos Unix".to_string())?,
+        None => {
+            std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_err(|e| e.to_string())?.as_secs()
+                as i64
+        }
+    };
+    let man = match ath_cee::manifesto::Manifesto::abre(&arq("cee-manifesto")?, &chave, &k, &pi, agora) {
+        Ok(m) => m,
+        Err(e) => {
+            println!("{} CEE-S: não avaliada: {e}", st.red("✗"));
+            println!("resultado: programa aceito pelo verificador convencional · CEE-S não certificada");
+            return Ok(false);
+        }
+    };
+    let j = ath_cee::juizo::julga(&c.module, &k, &pi, &man);
+    for e in &j.emissoes {
+        let rota = e.rota.as_deref().map(|r| format!(" `{r}`")).unwrap_or_default();
+        match &e.resultado {
+            Ok(a) => {
+                let res = a
+                    .obrigacoes
+                    .iter()
+                    .filter(|(_, _, o)| matches!(o, ath_cee::modelo::Obrigacao::Residual(_)))
+                    .count();
+                let mut extra = if res > 0 { format!(" · {res} resíduo(s) por requisição") } else { String::new() };
+                if !a.classe_julgada {
+                    extra.push_str(" · classe não julgada (só compensador)");
+                }
+                println!("{} cee `{}` {}{rota} → {}{extra}", st.green("✓"), e.ferramenta, e.papel, a.operacao);
+            }
+            Err(m) => println!("{} cee `{}` {}{rota}: {m}", st.bold("!"), e.ferramenta, e.papel),
+        }
+    }
+    for (n, r) in &j.modelos {
+        match r {
+            Ok(()) => println!("{} cee modelo `{n}`: contrato autorizado pelo manifesto", st.green("✓")),
+            Err(m) => println!("{} cee modelo `{n}`: {m}", st.bold("!")),
+        }
+    }
+    for (b, v, o, pre) in &j.partida {
+        let base: String = pre.iter().map(|s| format!("/{s}")).collect();
+        println!("  cee partida `{b}`: env({v}) deve ser {o}{base} (conferido na partida, E7.2c)");
+    }
+    let ok = j.certificado();
+    println!(
+        "resultado: programa aceito pelo verificador convencional · CEE-S {} (estática; manifesto seq {}, sem monitor: não é certificação de execução)",
+        if ok { st.green("certificada") } else { st.red(&format!("não certificada, {} recusa(s)", j.recusas())) },
+        man.seq
+    );
+    Ok(ok)
 }
 
 /// `athc operacoes prog.ath` (protótipo, 27/11/2026): para cada chamada de ferramenta, se os

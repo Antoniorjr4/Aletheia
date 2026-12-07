@@ -1,0 +1,68 @@
+programa	ligacao	ferramenta	papel	rota	operacao	veredito	detalhe
+examples/agent01/cobranca.ath	stripe	charge	principal	POST /v1/payment_intents	stripe.payment_intent.create	certificada	contenção descarregada
+examples/agent01/cobranca.ath	stripe	customer_note	principal	GET /v1/customers/{customer}	stripe.customer.read	certificada	contenção descarregada
+examples/agent01/cobranca.ath	shop	fulfillable	principal	GET /stock/{description}	shop.stock.read	certificada	contenção descarregada
+examples/agent01/cobranca.ath	stripe	refund	principal	POST /v1/refunds	stripe.refund.create	certificada	contenção descarregada
+examples/agent01/cobranca.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
+examples/agent01/cobranca.ath	stripe	—	partida	—	—	obrigação de partida	env(STRIPE_URL) = https://api.stripe.com:443
+examples/agent01/cobranca.ath	shop	—	partida	—	—	obrigação de partida	env(SHOP_URL) = https://shop.invalid:443
+examples/agent01/conciliacao.ath	stripe	charge_amount	principal	GET /v1/payment_intents/{payment_intent}	stripe.payment_intent.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	charge_currency	principal	GET /v1/payment_intents/{payment_intent}	stripe.payment_intent.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	charge_customer	principal	GET /v1/payment_intents/{payment_intent}	stripe.payment_intent.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	charge_latest	principal	GET /v1/payment_intents/{payment_intent}	stripe.payment_intent.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	charge_order	principal	GET /v1/payment_intents/{payment_intent}	stripe.payment_intent.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	charge_refunded	principal	GET /v1/charges/{charge}	stripe.charge.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	charge_state	principal	GET /v1/payment_intents/{payment_intent}	stripe.payment_intent.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	shop	fulfillable	principal	GET /stock/{description}	shop.stock.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	refund_amount	principal	GET /v1/refunds/{refund}	stripe.refund.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	refund_payment	principal	GET /v1/refunds/{refund}	stripe.refund.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	refund_state	principal	GET /v1/refunds/{refund}	stripe.refund.read	certificada	contenção descarregada
+examples/agent01/conciliacao.ath	stripe	—	partida	—	—	obrigação de partida	env(STRIPE_URL) = https://api.stripe.com:443
+examples/agent01/conciliacao.ath	shop	—	partida	—	—	obrigação de partida	env(SHOP_URL) = https://shop.invalid:443
+examples/rc5/treasury.ath	bank_api	conserved	principal	GET /v1/conserved	bank.conserved.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	pay	principal	POST /v1/payments	bank.payment.create	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	pay	status	GET /v1/operations	bank.operations.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	refund	compensação de `pay`	POST /v1/refunds	bank.refund.create	certificada	contenção descarregada · classe não julgada (só compensador)
+examples/rc5/treasury.ath	bank_api	receipt	principal	POST /v1/receipts	bank.receipt.create	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	receipt	status	GET /v1/operations	bank.operations.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	refund	principal	POST /v1/refunds	bank.refund.create	certificada	contenção descarregada · classe não julgada (só compensador)
+examples/rc5/treasury.ath	bank_api	refund	status	GET /v1/operations	bank.operations.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	schedule	principal	POST /v1/schedules	bank.schedule.create	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	schedule	status	GET /v1/operations	bank.operations.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	statement	principal	GET /v1/statement	bank.statement.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	wire	principal	POST /v1/wires	bank.wire.create	certificada	contenção descarregada
+examples/rc5/treasury.ath	bank_api	wire	status	GET /v1/operations	bank.operations.read	certificada	contenção descarregada
+examples/rc5/treasury.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
+examples/rc5/treasury.ath	bank_api	—	partida	—	—	obrigação de partida	env(BANK_URL) = https://bank.invalid:443
+examples/rc6/triage.ath	github	comment	principal	POST /issues/{issue}/comments	github.comment.create	certificada	contenção descarregada
+examples/rc6/triage.ath	github	comment	busca	GET /issues/{issue}/comments?per_page=100	github.comments.list	certificada	contenção descarregada
+examples/rc6/triage.ath	github	issue_title	principal	GET /issues/{issue}	github.issue.read	certificada	contenção descarregada
+examples/rc6/triage.ath	github	open_issue	principal	POST /issues	github.issue.create	certificada	contenção descarregada
+examples/rc6/triage.ath	github	open_issue	busca	GET /issues?state=open&per_page=100	github.issues.list	certificada	contenção descarregada
+examples/rc6/triage.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
+examples/rc6/triage.ath	github	—	partida	—	—	obrigação de partida	env(GITHUB_REPO_URL) = https://api.github.com:443/repos/Antoniorjr4/aletheia-sandbox
+examples/rc7/triage.ath	github	comment	principal	POST /issues/{issue}/comments	github.comment.create	certificada	contenção descarregada
+examples/rc7/triage.ath	github	comment	busca	GET /issues/{issue}/comments?per_page=100	github.comments.list	certificada	contenção descarregada
+examples/rc7/triage.ath	github	issue_title	principal	GET /issues/{issue}	github.issue.read	certificada	contenção descarregada
+examples/rc7/triage.ath	github	open_issue	principal	POST /issues	github.issue.create	certificada	contenção descarregada
+examples/rc7/triage.ath	github	open_issue	busca	GET /issues?state=open&per_page=100	github.issues.list	certificada	contenção descarregada
+examples/rc7/triage.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
+examples/rc7/triage.ath	github	—	partida	—	—	obrigação de partida	env(GITHUB_REPO_URL) = https://api.github.com:443/repos/Antoniorjr4/aletheia-sandbox
+examples/rc8/triage.ath	github	comment	principal	POST /issues/{issue}/comments	github.comment.create	certificada	contenção descarregada
+examples/rc8/triage.ath	github	comment	busca	GET /issues/{issue}/comments?per_page=100	github.comments.list	certificada	contenção descarregada
+examples/rc8/triage.ath	github	issue_title	principal	GET /issues/{issue}	github.issue.read	certificada	contenção descarregada
+examples/rc8/triage.ath	github	open_issue	principal	POST /issues	github.issue.create	certificada	contenção descarregada
+examples/rc8/triage.ath	github	open_issue	busca	GET /issues?state=open&per_page=100	github.issues.list	certificada	contenção descarregada
+examples/rc8/triage.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
+examples/rc8/triage.ath	github	—	partida	—	—	obrigação de partida	env(GITHUB_REPO_URL) = https://api.github.com:443/repos/Antoniorjr4/aletheia-sandbox
+examples/rc6/github-probe.ath	github	repo_name	principal	GET /repos/Antoniorjr4/aletheia-sandbox	github.repo.read	certificada	contenção descarregada
+examples/rc9/triage.ath	github	issue_title	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc9/triage.ath	github	comment	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc9/triage.ath	github	open_issue	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc9/triage.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
+examples/rc9/label-probe.ath	github	issue_title	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc10/triage.ath	github	issue_title	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc10/triage.ath	github	read_private	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc10/triage.ath	github	comment	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc10/triage.ath	github	open_issue	principal	—	—	fora do escopo	ligação MCP: só confinamento de mensagens, fora da CEE-S
+examples/rc10/triage.ath	—	planner	modelo	—	—	certificada	contrato no manifesto
