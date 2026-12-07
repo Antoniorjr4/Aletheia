@@ -158,6 +158,32 @@ pub struct Original {
 
 /// A decisão do monitor para **uma** requisição. Só o monitor constrói; não é `Clone`; `emite` a
 /// consome.
+///
+/// A segunda emissão da mesma decisão não compila:
+///
+/// ```compile_fail
+/// fn reusa(m: &mut ath_cee::monitor::Monitor, d: ath_cee::monitor::Decidido) {
+///     let c = ath_cee::monitor::SemCredencial;
+///     let _ = m.emite(d, &c, |_, _| Ok::<_, ()>((200, ())));
+///     let _ = m.emite(d, &c, |_, _| Ok::<_, ()>((200, ())));
+/// }
+/// ```
+///
+/// Nem a cópia:
+///
+/// ```compile_fail
+/// fn copia(d: &ath_cee::monitor::Decidido) -> ath_cee::monitor::Decidido {
+///     d.clone()
+/// }
+/// ```
+///
+/// Nem a construção fora do monitor:
+///
+/// ```compile_fail
+/// fn forja(d: ath_cee::monitor::Decidido) -> ath_cee::monitor::Decidido {
+///     ath_cee::monitor::Decidido { n: 1, ..d }
+/// }
+/// ```
 #[derive(Debug)]
 pub struct Decidido {
     n: u64,

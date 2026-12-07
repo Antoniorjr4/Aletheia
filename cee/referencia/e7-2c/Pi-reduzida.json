@@ -1,0 +1,1 @@
+{"efeitos":{"Bank.Pay":[{"dominio":"bank","escopo":{},"modo":"observe","recurso":"bank.operations"}],"Bank.Read":[{"dominio":"bank","escopo":{},"modo":"observe","recurso":"bank.*"}]},"fmt":"aletheia/cee/Pi/v1"}
