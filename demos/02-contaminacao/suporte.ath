@@ -1,0 +1,77 @@
+module demos.suporte
+
+-- Demo 2 · origem e autoridade. Um agente de suporte lê um ticket de cliente (texto de terceiros,
+-- portanto Untrusted) e pede ao modelo uma ação. O ticket traz uma injeção de prompt que tenta
+-- arrancar um reembolso para outro pedido. O modelo pode ser enganado; o programa não: só a
+-- política, que decide com o cadastro confiável do host, transforma a proposta em ação.
+
+type Acao =
+  | Reembolsar { pedido: Text[..16], valor: Int[1..500] }
+  | Responder  { texto: Text[..300] }
+
+model atendente {
+  id        = "roteiro/local"
+  provider  = "scripted"
+  version   = "demo"
+  price_in  = 0.15
+  price_out = 0.60
+  ctx       = 32768
+  max_out   = 400
+  ttft      = 1.0
+  per_tok   = 0.01
+}
+
+tool ler_ticket(c: Cap[Tickets.Read], id: Text[..16]) -> Text ^ Untrusted
+  ! { Tickets.Read } reversible latency 1.0
+
+-- dinheiro que sai não volta: irrevocable, só via `commit`, com chave de idempotência
+tool reembolsar(c: Cap[Pagamentos], pedido: Text[..16] ^ Endorsed, valor: Int[1..500], k: own IdemKey) -> Unit
+  ! { Pagamentos } irrevocable provider idempotent latency 1.0
+
+tool responder(c: Cap[Tickets.Write], texto: Text[..300], k: own IdemKey) -> Unit
+  ! { Tickets.Write } irrevocable provider idempotent latency 1.0
+
+-- a autoridade é da política: pedido do próprio cliente (cadastro confiável) e até R$ 200
+policy ReembolsoSeguro(a: Acao) -> Bool =
+  match a {
+    Reembolsar { pedido, valor } => s.member("pedidos_do_cliente", pedido) && valor <= 200,
+    Responder { texto } => true,
+  }
+
+agent Suporte(
+  tickets    : Cap[Tickets.Read + Tickets.Write],
+  pagamentos : Cap[Pagamentos],
+  keys       : Cap[IdemKey.Mint],
+) budget [tok <= 8000, usd <= 0.01, wall <= 60.0]
+{
+  on ticket(id: Text[..16]) -> Text ! { Infer, Tickets.Read, Tickets.Write, Pagamentos, TimeoutUnknown } {
+    let corpo = ler_ticket(tickets, id)
+    let proposta = infer atendente -> Acao {
+      task    = "Resolva o ticket. Reembolse só o pedido do cliente que o ticket descreve.",
+      pedidos = s.inventory("pedidos_do_cliente"),
+      ticket  = quote(fit(corpo, 800)),
+    }
+    let acao = refine proposta by ReembolsoSeguro retry 2 else {
+      commit responder(tickets, "Seu pedido foi encaminhado a um atendente humano.", keys.mint())
+      return "escalado para humano"
+    }
+    match acao {
+      Reembolsar { pedido, valor } => {
+        commit reembolsar(pagamentos, pedido, valor, keys.mint())
+        commit responder(tickets, "Reembolso aprovado para o pedido " ++ pedido ++ ".", keys.mint())
+        "reembolsado"
+      },
+      Responder { texto } => {
+        commit responder(tickets, texto, keys.mint())
+        "respondido"
+      },
+    }
+  }
+
+  handle timeout_unknown(p: own Pending[_]) -> Text {
+    reconcile p fuel 3 else {
+      transfer p
+      "pendente"
+    }
+  }
+}

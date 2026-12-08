@@ -342,6 +342,10 @@ pub struct SimWorld {
     cell_tools: HashMap<String, CellTool>,
     /// Sondas de célula: `lo ≤ célula ≤ hi`, sem argumento e sem efeito.
     probes: HashMap<String, CellProbe>,
+    /// Ferramentas de texto genéricas (demos): ferramenta → (primeiro argumento de texto → resposta).
+    texts: HashMap<String, HashMap<String, String>>,
+    /// Nomes legíveis das células, só para o resumo da execução.
+    cell_labels: BTreeMap<u64, String>,
 }
 
 #[derive(Clone, Debug)]
@@ -478,6 +482,27 @@ impl SimWorld {
                 w.probes.insert(k.clone(), CellProbe { cell: cell(v)?, lo, hi });
             }
         }
+        if let Some(m) = j.get("texts").and_then(|v| v.as_object()) {
+            for (tool, table) in m {
+                let obj = table.as_object().ok_or("`texts.<ferramenta>` deve ser um objeto")?;
+                let mut out = HashMap::new();
+                for (arg, v) in obj {
+                    let text = match v {
+                        Json::String(s) => s.clone(),
+                        Json::Array(lines) => lines.iter().filter_map(|l| l.as_str()).collect::<Vec<_>>().join("\n"),
+                        _ => return Err("respostas de `texts` devem ser texto ou lista de linhas".into()),
+                    };
+                    out.insert(arg.clone(), text);
+                }
+                w.texts.insert(tool.clone(), out);
+            }
+        }
+        if let Some(m) = j.get("cells").and_then(|c| c.get("labels")).and_then(|v| v.as_object()) {
+            for (k, v) in m {
+                let i: u64 = k.parse().map_err(|_| "rótulo de célula com índice não numérico")?;
+                w.cell_labels.insert(i, v.as_str().ok_or("rótulo de célula não textual")?.to_string());
+            }
+        }
         if let Some(m) = j.get("health").and_then(|v| v.as_object()) {
             for (k, v) in m {
                 w.health.insert(k.clone(), v.as_bool().ok_or("saúde deve ser booleana")?);
@@ -565,6 +590,10 @@ impl SimWorld {
                 let p = &self.probes[other];
                 let v = self.cells.get(&p.cell).copied().unwrap_or(0);
                 Value::Bool(p.lo <= v && v <= p.hi)
+            }
+            (other, _) if self.texts.contains_key(other) => {
+                let q = text_arg(args).unwrap_or_default();
+                Value::Text(self.texts[other].get(&q).cloned().unwrap_or_else(|| format!("(nada para {q})")))
             }
             (other, _) if self.sinks.iter().any(|s| s == other) => {
                 self.sunk.push((other.to_string(), args.to_vec()));
@@ -656,6 +685,9 @@ impl Host for SimWorld {
         for m in &self.outbox {
             s.push(format!("pager ← {m:?}"));
         }
+        for (i, label) in &self.cell_labels {
+            s.push(format!("{label} = {}", self.cells.get(i).copied().unwrap_or(0)));
+        }
         s
     }
 }
@@ -702,5 +734,29 @@ mod links_tests {
             assert_eq!(found, want, "links de {text:?}");
             assert_eq!(snap.links_within("urls", text), c["ok"].as_bool().unwrap(), "{text:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod demo_world_tests {
+    use super::*;
+
+    /// O mundo das demos (`texts` e `cells.labels`): resposta por argumento, padrão sem resposta,
+    /// e o rótulo da célula no resumo.
+    #[test]
+    fn textos_e_rotulos_de_celula() {
+        let j = serde_json::json!({
+            "texts": { "buscar": { "a": ["linha 1", "linha 2"], "b": "só b" } },
+            "cells": { "tools": { "cobrar": { "cell": 0 } }, "labels": { "0": "cobrado" } }
+        });
+        let mut w = SimWorld::from_json(&j).unwrap();
+        let (v, _) = w.call("buscar", &[Value::Text("a".into())]).unwrap();
+        assert!(matches!(v, Value::Text(ref s) if s == "linha 1\nlinha 2"));
+        let (v, _) = w.call("buscar", &[Value::Text("c".into())]).unwrap();
+        assert!(matches!(v, Value::Text(ref s) if s == "(nada para c)"));
+        w.call("cobrar", &[Value::Int(7)]).unwrap();
+        assert!(w.summary().contains(&"cobrado = 7".to_string()));
+        assert!(SimWorld::from_json(&serde_json::json!({ "texts": { "x": 1 } })).is_err());
+        assert!(SimWorld::from_json(&serde_json::json!({ "cells": { "labels": { "z": "r" } } })).is_err());
     }
 }

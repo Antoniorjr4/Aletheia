@@ -33,6 +33,94 @@
     }
    ],
    "desde": "Λgent-01, A3 (02/12/2026)"
+  },
+  {
+   "programa": "demos/01-orcamento/pesquisa-apertada.ath",
+   "conjunto": "P2",
+   "compila": false,
+   "codigos": [
+    "B0201",
+    "B0207"
+   ],
+   "fluxo": [
+    {
+     "handler": "Pesquisador.on pergunta",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "v0.1.0 experimental, demos (07/12/2026)"
+  },
+  {
+   "programa": "demos/01-orcamento/pesquisa.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Pesquisador.on pergunta",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "v0.1.0 experimental, demos (07/12/2026)"
+  },
+  {
+   "programa": "demos/02-contaminacao/suporte-ingenuo.ath",
+   "conjunto": "P2",
+   "compila": false,
+   "codigos": [
+    "E0412",
+    "E0412",
+    "E0412",
+    "E0412"
+   ],
+   "fluxo": [
+    {
+     "handler": "Suporte.on ticket",
+     "estado": "não certificado",
+     "motivo": "`responder` recebe chave de idempotência (fora de F₁; etapa E2)"
+    }
+   ],
+   "desde": "v0.1.0 experimental, demos (07/12/2026)"
+  },
+  {
+   "programa": "demos/02-contaminacao/suporte.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Suporte.on ticket",
+     "estado": "não certificado",
+     "motivo": "`responder` recebe chave de idempotência (fora de F₁; etapa E2)"
+    }
+   ],
+   "desde": "v0.1.0 experimental, demos (07/12/2026)"
+  },
+  {
+   "programa": "demos/03-desfazer/viagem-aviso-na-saga.ath",
+   "conjunto": "P2",
+   "compila": false,
+   "codigos": [
+    "T0302"
+   ],
+   "fluxo": [],
+   "desde": "v0.1.0 experimental, demos (07/12/2026)"
+  },
+  {
+   "programa": "demos/03-desfazer/viagem.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Agencia.on pacote",
+     "estado": "não certificado",
+     "motivo": "`reservar_voo` recebe chave de idempotência (fora de F₁; etapa E2)"
+    }
+   ],
+   "desde": "v0.1.0 experimental, demos (07/12/2026)"
   }
  ]
 }

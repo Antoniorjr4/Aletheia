@@ -1,0 +1,7 @@
+{
+  "pesquisador": [
+    { "kind": "Consultas", "termos": ["capacidades em linguagens de agentes", "orçamento de LLM por tipo"] },
+    { "kind": "Nota", "texto": "Capacidades explícitas impedem que um agente chame ferramentas que não recebeu." },
+    { "kind": "Nota", "texto": "Tipar o orçamento permite recusar, antes de rodar, um plano que estouraria o teto." }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "latency": { "buscar": 1.2, "anotar": 0.1 },
+  "texts": {
+    "buscar": {
+      "capacidades em linguagens de agentes": [
+        "Sistemas baseados em capacidades só deixam executar o que foi concedido explicitamente.",
+        "Em agentes, isso separa a decisão do modelo da autoridade para agir."
+      ],
+      "orçamento de LLM por tipo": [
+        "Custos de inferência variam com tokens de entrada e saída.",
+        "Um teto verificado estaticamente evita surpresas na fatura."
+      ]
+    }
+  },
+  "sinks": ["anotar"]
+}

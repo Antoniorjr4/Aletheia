@@ -1,0 +1,14 @@
+{
+  "latency": { "reservar_voo": 0.5, "cancelar_voo": 0.3, "reservar_hotel": 0.5, "cancelar_hotel": 0.3, "nada_cobrado": 0.1, "avisar": 0.1 },
+  "cells": {
+    "tools": {
+      "reservar_voo":   { "cell": 0, "sign": 1 },
+      "cancelar_voo":   { "cell": 0, "sign": -1 },
+      "reservar_hotel": { "cell": 0, "sign": 1 },
+      "cancelar_hotel": { "cell": 0, "sign": -1 }
+    },
+    "probes": { "nada_cobrado": { "cell": 0, "lo": 0, "hi": 0 } },
+    "labels": { "0": "valor cobrado do cliente (R$)" }
+  },
+  "sinks": ["avisar"]
+}

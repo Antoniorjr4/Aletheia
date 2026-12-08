@@ -1,0 +1,53 @@
+module demos.viagem
+
+-- Demo 3 · efeitos reversíveis. Um agente reserva voo e hotel para uma viagem. As duas reservas
+-- são compensáveis e rodam numa saga (`atomic`): se um passo falha no meio, o runtime desfaz o
+-- que já foi feito, em ordem inversa, e confere com uma sonda que nada ficou cobrado. O aviso
+-- ao cliente é irrevogável, então só pode existir fora da saga, via `commit`.
+
+tool reservar_voo(c: Cap[Reservas], viagem: Text[..16], valor: Int[1..5000], k: own IdemKey) -> Unit
+  ! { Reservas } compensable by cancelar_voo provider queryable latency 1.0
+
+tool cancelar_voo(c: Cap[Reservas], viagem: Text[..16], valor: Int[1..5000], k: own IdemKey) -> Unit
+  ! { Reservas } reversible provider idempotent latency 1.0
+
+tool reservar_hotel(c: Cap[Reservas], viagem: Text[..16], valor: Int[1..5000], k: own IdemKey) -> Unit
+  ! { Reservas } compensable by cancelar_hotel provider queryable latency 1.0
+
+tool cancelar_hotel(c: Cap[Reservas], viagem: Text[..16], valor: Int[1..5000], k: own IdemKey) -> Unit
+  ! { Reservas } reversible provider idempotent latency 1.0
+
+-- sonda do host: nada cobrado (valor comprometido igual a zero)
+tool nada_cobrado(c: Cap[Reservas]) -> Bool
+  ! { Reservas } reversible latency 0.5
+
+tool avisar(c: Cap[Avisos], msg: Text, k: own IdemKey) -> Unit
+  ! { Avisos } irrevocable provider idempotent latency 0.5
+
+agent Agencia(
+  reservas : Cap[Reservas],
+  avisos   : Cap[Avisos],
+  keys     : Cap[IdemKey.Mint],
+) budget [tok <= 1000, usd <= 0.01, wall <= 60.0]
+{
+  on pacote(viagem: Text[..16]) -> Text ! { Reservas, Avisos, TimeoutUnknown, CompensationFailed } {
+    let r = atomic recover nada_cobrado(reservas) {
+      reservar_voo(reservas, viagem, 1200, keys.mint())
+      reservar_hotel(reservas, viagem, 800, keys.mint())
+      "confirmado"
+    } on failure(e) {
+      "desfeito: " ++ e
+    } on compensation_failed(cf) {
+      "intervenção humana: " ++ cf
+    }
+    commit avisar(avisos, viagem ++ " · " ++ r, keys.mint())
+    r
+  }
+
+  handle timeout_unknown(p: own Pending[_]) -> Text {
+    reconcile p fuel 3 else {
+      transfer p
+      "pendente"
+    }
+  }
+}

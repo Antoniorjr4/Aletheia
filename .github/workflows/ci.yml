@@ -86,6 +86,16 @@ jobs:
       - name: raízes do Codex dos programas existentes (bench/agent01/codex_raizes_a1.json)
         run: python3 bench/agent01/confere_codex.py --athc target/release/athc
 
+  demos:
+    name: demos (offline, US$ 0)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: demos/rodar.sh
+        run: demos/rodar.sh
+
   agentdojo:
     # A ponte AgentDojo × Aletheia contra o pacote oficial, offline: modelo roteirizado e uma
     # API compatível local. Nenhuma chamada sai para a rede e nenhuma cota é gasta.
