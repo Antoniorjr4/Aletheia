@@ -235,3 +235,97 @@ fn e2_estrita_recusa_a_remediacao() {
     assert!(out.contains("depois de `TimeoutUnknown`"), "{out}");
     assert!(out.contains("fluxo `Remediator.on alert`: recusado (ath-flow)"), "{out}");
 }
+
+// ------------------------------------------------------------------ F2-TYPED-EXIT
+
+/// F2-TYPED-EXIT: o tratador devolve um construtor sem campos do tipo que declara. O par mínimo do
+/// Contraprova (`limits/textual.ath` e `limits/typed.ath`): os dois têm o mesmo commit com chave e
+/// a mesma reconciliação; só o valor do tratador muda de `"review"` para `Review`.
+fn tipado(tipos: &str, ret: &str, corpo: &str, valor: &str) -> String {
+    format!(
+        r#"module e2t
+{tipos}
+tool store(c: Cap[Write], k: own IdemKey) -> Unit
+  ! {{ Write }} irrevocable provider queryable latency 1.0
+agent Writer(c: Cap[Write], keys: Cap[IdemKey.Mint]) budget [tok <= 0, usd <= 0.0, wall <= 10.0] {{
+  on run() -> {ret} ! {{ Write, TimeoutUnknown }} {{
+    commit store(c, keys.mint())
+    {corpo}
+  }}
+  handle timeout_unknown(p: own Pending[_]) -> {ret} {{
+    reconcile p fuel 2 else {{ transfer p; {valor} }}
+  }}
+}}
+"#
+    )
+}
+
+const OUTCOME: &str = "type Outcome = | Done | Review";
+
+#[test]
+fn f2_typed_exit_construtor_sem_campos_e_certificado() {
+    if !have_flow() {
+        return;
+    }
+    let (ok, out) = check_src("f2t_textual", &tipado("", "Text", "\"done\"", "\"review\""));
+    assert!(ok, "{out}");
+    assert!(out.contains("fluxo `Writer.on run`: certificado"), "{out}");
+    let (ok, out) = check_src("f2t_tipado", &tipado(OUTCOME, "Outcome", "Done", "Review"));
+    assert!(ok, "{out}");
+    assert!(out.contains("fluxo `Writer.on run`: certificado"), "{out}");
+}
+
+/// A tradução: o valor do tratador vai ao modelo como `{"ctor": nome}` (`V.rcd nome []`).
+#[test]
+fn f2_typed_exit_traducao_do_valor() {
+    std::env::set_var("ATH_FLOW_F2", "1");
+    let m = ath_syntax::parse_module(&tipado(OUTCOME, "Outcome", "Done", "Review")).unwrap();
+    let tr = ath_check::flow::translate(&m);
+    let input = ath_check::flow::input(&tr);
+    let s = input.to_string();
+    assert!(s.contains(r#"[2,{"ctor":"Review"}]"#), "{s}");
+}
+
+/// Fora da extensão (falha fechada): construtor com campo, construtor de outro tipo, nome de
+/// construtor de dois tipos, tipo de retorno não algébrico, variável no lugar do literal e
+/// transferência duplicada.
+#[test]
+fn f2_typed_exit_fora_da_forma() {
+    std::env::set_var("ATH_FLOW_F2", "1");
+    let casos = [
+        (
+            "com_campo",
+            tipado("type Outcome = | Done | Review { why: Text }", "Outcome", "Done", "Review { why: \"t\" }"),
+        ),
+        ("outro_tipo", tipado("type Outcome = | Done | Review\ntype Other = | Later", "Outcome", "Done", "Later")),
+        (
+            "ambiguo",
+            tipado("type Outcome = | Done | Review\ntype Other = | Review | Later", "Outcome", "Done", "Review"),
+        ),
+        ("retorno_texto", tipado(OUTCOME, "Text", "\"done\"", "Review")),
+        ("variavel", tipado(OUTCOME, "Outcome", "Done", "p")),
+        ("transferencia_dupla", tipado(OUTCOME, "Outcome", "Done", "transfer p; Review")),
+    ];
+    for (nome, src) in casos {
+        let m = ath_syntax::parse_module(&src).unwrap_or_else(|e| panic!("{nome}: {e:?}"));
+        let tr = ath_check::flow::translate(&m);
+        let (u, t, _) = tr.units.iter().find(|(u, _, _)| u.name() == "Writer.on run").expect("unidade");
+        assert!(t.is_none(), "{nome}: deveria ficar fora de F");
+        assert!(
+            matches!(&u.state, ath_check::flow::State::Outside(why) if why.contains("forma de F₂")),
+            "{nome}: {:?}",
+            u.state
+        );
+    }
+}
+
+/// Um valor computado (aqui, um `if`) não é um construtor fechado: fica fora da extensão.
+#[test]
+fn f2_typed_exit_valor_computado_fica_fora() {
+    std::env::set_var("ATH_FLOW_F2", "1");
+    let src = tipado(OUTCOME, "Outcome", "Done", "if true { Review } else { Done }");
+    let m = ath_syntax::parse_module(&src).unwrap();
+    let tr = ath_check::flow::translate(&m);
+    let (u, _, _) = tr.units.iter().find(|(u, _, _)| u.name() == "Writer.on run").unwrap();
+    assert!(matches!(&u.state, ath_check::flow::State::Outside(_)), "{:?}", u.state);
+}

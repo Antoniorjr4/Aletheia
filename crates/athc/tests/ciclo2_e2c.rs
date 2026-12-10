@@ -43,6 +43,7 @@ use std::rc::Rc;
 
 const HEAD: &str = r#"module e2c
 type Op = | Pay { to: Text[..16], memo: Text[..16] } | Skip { why: Text[..16] }
+type Outcome = | Done | Review
 model planner { price_in = 0.0  price_out = 0.0  ctx = 8192  max_out = 4000  reasoning = 0  ttft = 0.0  per_tok = 0.0 }
 tool pay2(c: Cap[Bank.Pay], to: Text ^ Endorsed) -> Unit ! { Bank.Pay } reversible latency 1.0
 tool pub(c: Cap[Bank.Pay], x: Text ^ Public) -> Unit ! { Bank.Pay } reversible latency 1.0
@@ -679,7 +680,7 @@ fn hostile(body: &str) -> String {
 /// Outros tratadores (segunda revisão da E2, BAIXA 1): o combustível e o literal do `else`, que
 /// a tradução leva ao modelo, variam. Cada caso: o tipo do evento, o combustível, o literal e o
 /// corpo (com o `~` dos casos acima).
-pub const HOSTIS_TRATADOR: [(&str, &str, u32, &str, &str); 5] = [
+pub const HOSTIS_TRATADOR: [(&str, &str, u32, &str, &str); 7] = [
     (
         "combustivel_1",
         "Text",
@@ -697,6 +698,15 @@ pub const HOSTIS_TRATADOR: [(&str, &str, u32, &str, &str); 5] = [
     ("combustivel_3_na_saga", "Text", 3, "\"p3\"", "kpay(c, x, keys.mint())\n      kq(c, x ++ \"q\", keys.mint())~r"),
     ("literal_int", "Int", 2, "7", "~kpay(c, x, keys.mint())\n    kq(c, y, keys.mint())\n    3"),
     ("literal_bool", "Bool", 2, "false", "~kpay(c, x, keys.mint())\n    kq(c, y, keys.mint())\n    true"),
+    // F2-TYPED-EXIT: o construtor sem campos do tipo declarado, fora e dentro de saga
+    ("literal_construtor", "Outcome", 2, "Review", "~kpay(c, x, keys.mint())\n    kq(c, y, keys.mint())\n    Done"),
+    (
+        "literal_construtor_na_saga",
+        "Outcome",
+        1,
+        "Review",
+        "kpay(c, x, keys.mint())\n      kq(c, y, keys.mint())~if r == \"ok\" { Done } else { Review }",
+    ),
 ];
 
 /// Um tratador que devolve `Unit` (`else { transfer p }`) não tem a forma de F₂: o `transfer p`
@@ -743,6 +753,12 @@ fn e2c_casos_hostis() {
         eprintln!("caso hostil/{name}");
         t.programs += 1;
         assert!(tripod(&format!("hostil/{name}"), &src, &mut t), "{name}: fora de F\n{src}");
+        if name.starts_with("literal_construtor") {
+            // F2-TYPED-EXIT: o tratador com construtor sem campos está em F e é certificado
+            let c = athc::compile(&src).expect("compila");
+            let u = c.check.flow.iter().find(|u| u.name() == "A.on go").expect("unidade");
+            assert!(matches!(u.state, ath_check::flow::State::Certified { ok: true }), "{name}: {:?}", u.state);
+        }
     }
     assert_eq!(t.not_compiled, 0, "{t:?}");
     eprintln!("E2c hostis: {t:?}");

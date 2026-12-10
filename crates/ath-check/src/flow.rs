@@ -43,6 +43,10 @@ pub enum Lit {
     Int(i64),
     Bool(bool),
     Str(String),
+    /// F2-TYPED-EXIT: um construtor fechado sem campos de um tipo algébrico declarado. Só aparece
+    /// como valor do tratador de `TimeoutUnknown`; no modelo é `V.rcd nome []`, o mesmo valor que o
+    /// `prim "ctor:Nome{}"` do corpo produz.
+    Ctor(String),
 }
 
 #[derive(Clone, Debug)]
@@ -157,6 +161,7 @@ impl At {
             At::L(Lit::Int(n)) => json!(["l", n]),
             At::L(Lit::Bool(b)) => json!(["l", b]),
             At::L(Lit::Str(s)) => json!(["l", s]),
+            At::L(Lit::Ctor(c)) => json!(["l", { "ctor": c }]),
         }
     }
 }
@@ -253,7 +258,11 @@ struct Ser<'m> {
 
 /// E2: o tratador de `TimeoutUnknown` na forma de F₂:
 /// `reconcile p fuel n else { transfer p; "literal" }`, com `p` o parâmetro.
-fn handler_f2(h: &HandleClause) -> Result<(u32, Lit), String> {
+///
+/// F2-TYPED-EXIT: o literal pode ser também um construtor sem campos do tipo algébrico que o
+/// tratador declara devolver (`-> Outcome`, `… transfer p; Review }`), desde que o nome do
+/// construtor seja de um único tipo declarado. Qualquer outra forma fica fora (falha fechada).
+fn handler_f2(h: &HandleClause, types: &BTreeMap<&str, &TypeDecl>) -> Result<(u32, Lit), String> {
     let bad = || {
         "tratador de `TimeoutUnknown` fora da forma de F₂ (`reconcile p fuel n else { transfer p; \"…\" }`)".to_string()
     };
@@ -276,9 +285,27 @@ fn handler_f2(h: &HandleClause) -> Result<(u32, Lit), String> {
         Some(ExprKind::Int(n)) => Lit::Int(*n),
         Some(ExprKind::Bool(v)) => Lit::Bool(*v),
         None => Lit::Unit,
+        Some(ExprKind::Ctor { name, fields }) if fields.is_empty() => {
+            nullary_ctor(&h.ret, &name.name, types).map(Lit::Ctor).ok_or_else(bad)?
+        }
         _ => return Err(bad()),
     };
     Ok((*fuel, w))
+}
+
+/// F2-TYPED-EXIT: `c` resolve, sem ambiguidade, para um construtor sem campos do tipo `ret`.
+/// O tipo de retorno tem de ser um nome declarado (sem rótulo nem refinamento), o construtor tem
+/// de ser dele e não ter campos, e nenhum outro tipo declarado pode ter um construtor com o mesmo
+/// nome (o valor no modelo leva só o nome do construtor).
+fn nullary_ctor(ret: &TypeExpr, c: &str, types: &BTreeMap<&str, &TypeDecl>) -> Option<String> {
+    let TypeExpr::Named(id) = ret else { return None };
+    let d = types.get(id.name.as_str())?;
+    let v = d.variants.iter().find(|v| v.name.name == c)?;
+    if !v.fields.is_empty() {
+        return None;
+    }
+    let owners = types.values().filter(|t| t.variants.iter().any(|v| v.name.name == c)).count();
+    (owners == 1 && d.variants.iter().filter(|v| v.name.name == c).count() == 1).then(|| c.to_string())
 }
 
 /// **E2: F₂ ligado?** `ATH_FLOW_F2=1`. Desligado por padrão até a decisão do Antonio sobre a
@@ -936,7 +963,7 @@ pub fn translate(m: &Module) -> Translation {
     for i in &m.items {
         let Item::Agent(a) = i else { continue };
         for h in &a.handlers {
-            let handler = a.handles.iter().find(|c| c.effect.name == "timeout_unknown").map(handler_f2);
+            let handler = a.handles.iter().find(|c| c.effect.name == "timeout_unknown").map(|c| handler_f2(c, &types));
             let mut s = Ser {
                 tools: tools.clone(),
                 policies: policies.clone(),

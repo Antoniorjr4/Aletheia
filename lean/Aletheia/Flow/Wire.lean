@@ -27,7 +27,8 @@ Termos, em arranjos com a tag na frente:
                                       2 opaque; o tratador `reconcile p fuel n else { transfer p; V }`)
 ```
 
-com `A = ["v", x] | ["l", V]` e `V = null (unit) | inteiro | booleano | texto | [V]`.
+com `A = ["v", x] | ["l", V]` e `V = null (unit) | inteiro | booleano | texto | [V] | {"ctor": nome}`
+(F2-TYPED-EXIT: o construtor sem campos, `V.rcd nome []`).
 -/
 
 namespace Aletheia.Flow.Wire
@@ -61,7 +62,12 @@ partial def val (j : Json) : P V :=
   | .arr xs => do
     let vs ← xs.toList.mapM val
     pure (.list vs)
-  | .obj _ => throw s!"valor literal inválido: {j.compress}"
+  -- F2-TYPED-EXIT: `{"ctor": nome}` é o construtor sem campos, o mesmo valor que
+  -- `prim "ctor:nome{}"` produz. Qualquer outro objeto é recusado.
+  | .obj kvs =>
+    match kvs.fold (fun n _ _ => n + 1) 0, j.getObjValAs? String "ctor" with
+    | 1, .ok c => pure (.rcd c [])
+    | _, _ => throw s!"valor literal inválido: {j.compress}"
 
 def atom (j : Json) : P At := do
   match ← arr j with
