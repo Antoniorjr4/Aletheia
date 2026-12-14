@@ -153,6 +153,33 @@ pub fn sealed_call(
     Ok(j)
 }
 
+/// **A testemunha de um recibo** (`arx::receipt`): uma leitura selada da marca do escopo, pedida
+/// com o nonce dado, devolvida inteira (pedido, resposta, selo) para ser conferida depois, sem
+/// rede. Com `key`, o selo é conferido já.
+pub fn witness(addr: &str, timeout: f64, scope: &str, nonce: &str, key: Option<&[u8; 32]>) -> Result<Json, String> {
+    let a = TcpAnchor::new(addr, timeout)?;
+    let req = json!({ "op": "anchor", "do": "read", "scope": scope, "nonce": nonce });
+    let un = |e: std::io::Error| format!("a âncora não respondeu: {e}");
+    let mut s = TcpStream::connect_timeout(&a.addr, a.timeout).map_err(un)?;
+    s.set_read_timeout(Some(a.timeout)).map_err(un)?;
+    s.set_write_timeout(Some(a.timeout)).map_err(un)?;
+    s.write_all(format!("{req}\n").as_bytes()).map_err(un)?;
+    let mut line = String::new();
+    BufReader::new(s).read_line(&mut line).map_err(un)?;
+    let mut reply: Json = serde_json::from_str(&line).map_err(|e| format!("resposta ilegível: {e}"))?;
+    let seal = reply
+        .as_object_mut()
+        .and_then(|o| o.remove("seal"))
+        .filter(|v| v.is_string())
+        .ok_or("L0007: a âncora não sela as respostas (inicie-a com uma chave)")?;
+    if let Some(k) = key {
+        if !crate::sign::verify(k, "anchor-reply", &seal_payload(&req, &reply), seal.as_str().unwrap_or_default()) {
+            return Err("L0007: a resposta não tem o selo da âncora para este pedido".into());
+        }
+    }
+    Ok(json!({ "req": req, "reply": reply, "seal": seal }))
+}
+
 /// A âncora num serviço (`ath-world serve`, operação `anchor`): uma linha JSON por conexão.
 #[derive(Debug)]
 pub struct TcpAnchor {

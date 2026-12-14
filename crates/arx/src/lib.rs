@@ -20,6 +20,7 @@ pub mod lifecycle;
 pub mod lock;
 pub mod mcp;
 pub mod model;
+pub mod receipt;
 pub mod remote;
 pub mod resume;
 

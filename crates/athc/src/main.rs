@@ -75,6 +75,7 @@ uso:
   athc hash <arquivo.ath> [--codex dir]
       grava as formas canônicas no Codex (padrão: .codex) e lista os hashes
   athc verify-journal <journal.jsonl>
+  athc verify-receipt <recibo.json> --journal <journal.jsonl> --key ed25519:… [--anchor-key ed25519:…]
       recalcula a cadeia de hashes do journal
   athc contract-report <journal.jsonl> [--journal outro.jsonl]...
       aderência ao contrato Δ medida nos journals: latência contra o contrato, overhead de entrada
@@ -211,6 +212,7 @@ fn main() -> ExitCode {
         "hash" => cmd_hash(&opts, st),
         "grammar" => cmd_grammar(&opts, st),
         "verify-journal" => cmd_verify(&opts, st),
+        "verify-receipt" => cmd_verify_receipt(&opts, st),
         "contract-report" => cmd_contract_report(&opts, st),
         "obligations" => cmd_obligations(&opts, st),
         "operacoes" => cmd_operacoes(&opts, st),
@@ -1264,6 +1266,40 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         &arx.journal.head[..12],
         chain
     );
+    // **O recibo da execução** (Sprint 1): o journal ligado à chave do executor e, com âncora,
+    // à marca que ela atesta para um nonce que é o resumo do recibo.
+    match (opts.one("receipt"), opts.one("receipt-key")) {
+        (Some(out), Some(k)) => {
+            let key = read_secret(k)?;
+            let wal_head = arx.wal.as_ref().map(|w| w.log.head.clone());
+            let body =
+                arx::receipt::body(&c.codex.root, &run_id, &arx.journal, wal_head.as_deref(), env!("CARGO_PKG_VERSION"));
+            let witness = match opts.one("anchor") {
+                Some(a) => Some(arx::anchor::witness(
+                    a.strip_prefix("tcp://").unwrap_or(a),
+                    5.0,
+                    &arx::anchor::scope(&c.codex.root, &run_id),
+                    &arx::receipt::witness_nonce(&body),
+                    anchor_key(opts)?.as_ref(),
+                )?),
+                None => None,
+            };
+            let anchored = witness.is_some();
+            let r = arx::receipt::sign(&key, body, witness);
+            std::fs::write(out, format!("{r}\n")).map_err(|e| format!("falha ao gravar o recibo: {e}"))?;
+            println!(
+                "  {:<9} {out} · assinado por {}…{}",
+                "recibo",
+                &r["by"].as_str().unwrap_or_default()[..16],
+                if anchored { " · com a testemunha da âncora" } else { "" }
+            );
+        }
+        (Some(_), None) => return Err("--receipt exige --receipt-key (a chave privada do executor, `athc keygen`)".into()),
+        (None, _) if prod(opts) => {
+            return Err("L0008: no perfil de produção toda execução emite recibo; informe --receipt e --receipt-key".into())
+        }
+        _ => {}
+    }
     if let Some(cp) = opts.one("core-journal") {
         let core = Journal::core_view_with(&arx.journal.entries, &athc::compensable_tools(&c.module));
         std::fs::write(cp, core.to_jsonl()).map_err(|e| format!("falha ao gravar o journal do núcleo: {e}"))?;
@@ -1430,6 +1466,39 @@ fn cmd_grammar(opts: &Opts, st: Style) -> Result<bool, String> {
         }
     }
     Ok(true)
+}
+
+/// `athc verify-receipt`: confere, sem rede, que o journal é o da execução que o recibo assina.
+fn cmd_verify_receipt(opts: &Opts, st: Style) -> Result<bool, String> {
+    let path = opts.file.clone().ok_or("informe o recibo")?;
+    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("não foi possível ler `{p}`: {e}"));
+    let receipt: serde_json::Value = serde_json::from_str(&read(&path)?).map_err(|e| format!("`{path}`: {e}"))?;
+    let jp = opts.one("journal").ok_or("informe --journal (o journal da execução)")?;
+    let mut entries = Vec::new();
+    for (i, line) in read(jp)?.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+        entries.push(serde_json::from_str(line).map_err(|e| format!("`{jp}`, linha {}: {e}", i + 1))?);
+    }
+    let key = arx::sign::parse_public(opts.one("key").ok_or("informe --key ed25519:… (a chave pública do executor)")?)?;
+    let anchor = match opts.one("anchor-key") {
+        Some(k) => Some(arx::sign::parse_public(k).map_err(|e| format!("--anchor-key: {e}"))?),
+        None => None,
+    };
+    match arx::receipt::verify(&receipt, &entries, &key, anchor.as_ref()) {
+        Ok(v) => {
+            println!("{} o journal é o da execução `{}` do programa #{}", st.green("✓"), v.run, &v.program[..12.min(v.program.len())]);
+            println!("  {} entradas, {} efeito(s), assinatura do executor confere", v.entries, v.effects);
+            match v.anchored {
+                Some(Some(n)) => println!("  a âncora atestou a marca {n} do registro de consumo para este recibo"),
+                Some(None) => println!("  o recibo tem a testemunha da âncora; não conferida (informe --anchor-key)"),
+                None => println!("  sem testemunha da âncora"),
+            }
+            Ok(true)
+        }
+        Err(why) => {
+            println!("{} recibo recusado: {why}", st.red("✗"));
+            Ok(false)
+        }
+    }
 }
 
 fn cmd_verify(opts: &Opts, st: Style) -> Result<bool, String> {
