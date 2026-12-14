@@ -45,9 +45,10 @@ Em relação ao que o plano do Sprint 1 descrevia:
 1. **Teto estático de entrada em bytes: não feito.** O que existe é a reserva em tempo de execução
    sob `prod`. O pior caso estático da E6 continua podendo ser otimista; a execução é recusada antes
    de pagar, mas o certificado de custo não ficou mais forte.
-2. **Achado novo.** Em `examples/sprint1/entrada.ath`, o pior caso estático da E6 (74 tokens) fica
-   abaixo da estimativa do próprio runtime (87): a moldura do prompt não é coberta pela regra de
-   "4 por campo". É uma falha de solidez do limite estático, anterior a este sprint, ainda aberta.
+2. **Achado novo, corrigido depois deste sprint.** Em `examples/sprint1/entrada.ath`, o pior caso
+   estático da E6 (74 tokens) ficava abaixo da estimativa do próprio runtime (87): a moldura do
+   prompt não era coberta pela regra de "8 de cabeçalho e 4 por campo". Corrigido em
+   [E6-ENTRADA.md](E6-ENTRADA.md).
 3. **Cotas.** O registro de cotas não é ancorado: quem escreve no disco pode voltá-lo a um estado
    anterior válido. Chamadas refeitas por retomada não entram na contagem em memória. O runtime
    Python só tem a contagem em memória. A cota é por ferramenta; não há cota por soma de valores nem

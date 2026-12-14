@@ -346,6 +346,108 @@ impl<'m> Ctx<'m> {
         );
     }
 
+    /// **Teto de caracteres de um valor mostrado num prompt** (`Value::show` nos dois runtimes),
+    /// tirado só do tipo. `None` = sem teto (tipo recursivo ou que não se mostra com tamanho
+    /// limitado). É o que o E6 soma à moldura para o teto estático de entrada.
+    ///
+    /// - `Int`: os dígitos do intervalo declarado, ou 20 (`i64::MIN` em decimal);
+    /// - `Bool`: 5 (`false`);
+    /// - `Text` **dentro** de um valor: no máximo 48 caracteres, cada um com até 10 depois do
+    ///   escape (`\u{10ffff}`), mais as aspas e a reticência;
+    /// - registro: o nome do construtor e, por campo, `nome: valor`, com `, ` entre eles;
+    /// - lista: `[a, b, …]` com o teto de elementos do tipo.
+    pub fn show_chars(&self, ty: &Ty, refn: Option<Refn>, seen: &mut Vec<String>) -> Option<u64> {
+        let digits = |n: i64| n.to_string().chars().count() as u64;
+        match ty {
+            Ty::Int => Some(match refn {
+                Some(Refn::Int { lo: Some(lo), hi: Some(hi) }) => digits(lo).max(digits(hi)),
+                _ => 20,
+            }),
+            Ty::Bool => Some(5),
+            Ty::Text => {
+                let shown = match refn {
+                    Some(Refn::Text { max }) => (max as u64).min(48),
+                    _ => 48,
+                };
+                Some(shown * 10 + 3)
+            }
+            Ty::Unit => Some(2),
+            Ty::Cap(_) => Some(5),
+            Ty::Never => Some(0),
+            Ty::List(elem, er, _, hi) => {
+                let n = *hi as u64;
+                let each = self.show_chars(elem, *er, seen)?;
+                Some(2 + n * each + 2 * n.saturating_sub(1))
+            }
+            Ty::Adt(name) => {
+                if seen.iter().any(|s| s == name) {
+                    return None;
+                }
+                let decl = *self.types.get(name)?;
+                seen.push(name.clone());
+                let mut worst = Some(0u64);
+                for v in &decl.variants {
+                    let mut n = v.name.name.chars().count() as u64;
+                    if !v.fields.is_empty() {
+                        // `V { a: x, b: y }`
+                        n += 5 + 2 * (v.fields.len() as u64 - 1);
+                        for f in &v.fields {
+                            let Some((fty, fr)) = self.show_ty(&f.ty) else {
+                                worst = None;
+                                break;
+                            };
+                            match self.show_chars(&fty, fr, seen) {
+                                Some(c) => n += f.name.name.chars().count() as u64 + 2 + c,
+                                None => {
+                                    worst = None;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    worst = worst.map(|w| w.max(n));
+                    if worst.is_none() {
+                        break;
+                    }
+                }
+                seen.pop();
+                worst
+            }
+            _ => None,
+        }
+    }
+
+    /// O tipo e o refinamento de um campo declarado, sem diagnósticos (a declaração já foi
+    /// conferida em `check_type`).
+    fn show_ty(&self, te: &TypeExpr) -> Option<(Ty, Option<Refn>)> {
+        match te {
+            TypeExpr::Named(id) => Some((
+                match id.name.as_str() {
+                    "Int" => Ty::Int,
+                    "Bool" => Ty::Bool,
+                    "Text" => Ty::Text,
+                    "Unit" => Ty::Unit,
+                    n if self.types.contains_key(n) => Ty::Adt(n.to_string()),
+                    _ => return None,
+                },
+                None,
+            )),
+            TypeExpr::Refined { base, .. } => match base.name.as_str() {
+                "Int" => Some((Ty::Int, self.refn_of(te))),
+                "Text" => Some((Ty::Text, self.refn_of(te))),
+                _ => None,
+            },
+            TypeExpr::Cap(effs, _) => Some((Ty::Cap(effs.iter().map(|e| e.name.clone()).collect()), None)),
+            TypeExpr::Labeled(inner, _, _) | TypeExpr::ConfLabeled(inner, _, _) | TypeExpr::Own(inner, _) => {
+                self.show_ty(inner)
+            }
+            TypeExpr::List { elem, lo, hi, .. } => {
+                let (et, er) = self.show_ty(elem)?;
+                Some((Ty::List(Box::new(et), er, *lo, *hi), None))
+            }
+        }
+    }
+
     /// Refinamento declarado num tipo, se houver.
     pub fn refn_of(&self, te: &TypeExpr) -> Option<Refn> {
         match te.unlabeled() {
@@ -3626,7 +3728,10 @@ impl<'m> Ctx<'m> {
         if self.pc < Label::Trusted {
             acc.origin.push("contexto de controle (pc)".into());
         }
-        let mut tok_in: u64 = 8;
+        // **Teto estático da entrada (E6).** Conta-se em caracteres o prompt inteiro que o runtime
+        // monta (a moldura sai de `ath_syntax::prompt`, a mesma que ele usa) e só então se
+        // converte em tokens: o teto nunca fica abaixo da estimativa da execução.
+        let mut chars_in: u64 = ath_syntax::prompt::head(&out.display()).chars().count() as u64;
         let mut bounded = true;
         let mut fconf = self.pc_conf;
         for (k, v) in fields {
@@ -3647,9 +3752,11 @@ impl<'m> Ctx<'m> {
                     d.help(format!("envolva com `quote(…)`: `{} = quote(…)` marca o conteúdo como dado", k.name)),
                 );
             }
-            let ft = match &t.ty {
+            // caracteres do valor no prompt: o texto entra cru (4 por token do seu teto); o
+            // resto entra como `show` o escreve
+            let fc = match &t.ty {
                 Ty::Text => match t.tok {
-                    Some(n) => n,
+                    Some(n) => 4 * n,
                     None => {
                         bounded = false;
                         self.push(
@@ -3659,22 +3766,19 @@ impl<'m> Ctx<'m> {
                         0
                     }
                 },
-                Ty::Int | Ty::Bool => 4,
-                Ty::Adt(_) => 64,
-                Ty::List(..) => {
-                    match t.tok.or_else(|| ty_tokens(&t.ty, t.refn)) {
+                Ty::Int | Ty::Bool | Ty::Adt(_) | Ty::List(..) | Ty::Never => {
+                    match self.show_chars(&t.ty, t.refn, &mut Vec::new()) {
                         Some(n) => n,
                         None => {
                             bounded = false;
                             self.push(
-                            Diag::new(E6, "B0110", "contagem de tokens ilimitada no prompt", v.span, "lista de `Text` sem limite superior")
-                                .help("use elementos `Text[..n]`: o teto da lista vezes o teto do elemento limita o prompt"),
-                        );
+                                Diag::new(E6, "B0110", "contagem de tokens ilimitada no prompt", v.span, "valor sem tamanho máximo")
+                                    .help("um tipo recursivo não tem teto de tamanho: passe ao prompt campos de tamanho limitado"),
+                            );
                             0
                         }
                     }
                 }
-                Ty::Never => 0,
                 other => {
                     self.push(Diag::new(
                         E0,
@@ -3686,7 +3790,14 @@ impl<'m> Ctx<'m> {
                     0
                 }
             };
-            tok_in += 4 + ft;
+            let kind = if quoted {
+                ath_syntax::prompt::Field::Quoted
+            } else if v.is_snapshot_field() {
+                ath_syntax::prompt::Field::Trusted
+            } else {
+                ath_syntax::prompt::Field::Plain
+            };
+            chars_in += ath_syntax::prompt::field_frame_chars(&k.name, kind) + fc;
             acc.meet_from(&t);
             // 28/11 (R4): o rascunho é tão secreto quanto o campo mais secreto do prompt
             acc.join_conf_from(&t);
@@ -3710,6 +3821,7 @@ impl<'m> Ctx<'m> {
         // Contrato Δ estendido: o provedor acrescenta template de chat e esquema de decodificação
         // ao prompt. O overhead declarado entra na janela, no orçamento e na reserva do ARX.
         let overhead = p("overhead") as u64;
+        let mut tok_in = chars_in.div_ceil(4);
         let prompt = tok_in;
         tok_in += overhead;
         if md.prop("overhead").is_some() {

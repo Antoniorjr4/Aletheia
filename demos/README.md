@@ -18,11 +18,11 @@ parâmetro do agente: `budget [tok <= 12000, usd <= 0.01, wall <= 60.0]`.
 
 ```sh
 ./target/release/athc check demos/01-orcamento/pesquisa.ath
-#  ✓ E6 orçamento  Pesquisador.pergunta: pior caminho 4.548 tok · US$ 0,0018 · 35,5 s
+#  ✓ E6 orçamento  Pesquisador.pergunta: pior caminho 4.684 tok · US$ 0,0018 · 35,5 s
 #                  caminho: infer pesquisador 7,0 → for t ×3 ⟨buscar 2,0 → infer pesquisador 7,0 → anotar 0,5⟩ 28,5
 
 ./target/release/athc check demos/01-orcamento/pesquisa-apertada.ath    # teto de 3.000 tok e 20 s
-#  error[B0201]: orçamento de tokens excedido … pior caso: 4.548 tok
+#  error[B0201]: orçamento de tokens excedido … pior caso: 4.684 tok
 #  error[B0207]: orçamento de tempo excedido … pior caso: 35,5 s
 
 ./target/release/athc run demos/01-orcamento/pesquisa.ath --provider scripted \
