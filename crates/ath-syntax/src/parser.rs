@@ -761,8 +761,26 @@ impl Parser {
         let mut latency = 0.0;
         let mut usd = 0.0;
         let mut requires = None;
+        let mut quota = None;
         loop {
-            if self.is_contextual("requires") {
+            if self.is_contextual("quota") {
+                let at = self.bump().span;
+                let whole = |x: f64, what: &str| {
+                    if x >= 1.0 && x.fract() == 0.0 && x <= 1e15 {
+                        Ok(x as u64)
+                    } else {
+                        Err(ParseError { msg: format!("`quota`: {what} é um inteiro ≥ 1"), span: at })
+                    }
+                };
+                let n = whole(self.number()?, "o número de chamadas")?;
+                let per = if self.is_contextual("per") {
+                    self.bump();
+                    Some(whole(self.number()?, "a janela (segundos)")?)
+                } else {
+                    None
+                };
+                quota = Some((n, per));
+            } else if self.is_contextual("requires") {
                 self.bump();
                 requires = Some(self.expr()?);
             } else if self.is_contextual("reversible") {
@@ -803,7 +821,7 @@ impl Parser {
                 break;
             }
         }
-        Ok(ToolDecl { name, params, ret, effects, class, class_span, compensator, provider, latency, usd, requires })
+        Ok(ToolDecl { name, params, ret, effects, class, class_span, compensator, provider, latency, usd, requires, quota })
     }
 
     fn policy_decl(&mut self) -> PResult<PolicyDecl> {

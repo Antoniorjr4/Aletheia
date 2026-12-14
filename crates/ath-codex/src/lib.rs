@@ -653,6 +653,14 @@ impl Canon<'_> {
                     self.locals.clear();
                     self.w(")");
                 }
+                // a cota também é identidade (Sprint 1); ausente, a forma é a de antes
+                if let Some((n, per)) = d.quota {
+                    let _ = write!(self.out, " (quota {n}");
+                    if let Some(w) = per {
+                        let _ = write!(self.out, " {w}");
+                    }
+                    self.w(")");
+                }
                 self.w(")");
             }
             Item::Policy(d) => {

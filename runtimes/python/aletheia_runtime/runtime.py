@@ -217,6 +217,7 @@ class Runtime:
         self.agent = None
         self.sagas: list = []
         self.obligation = False
+        self._quota_log: list = []
         # M-III: o write-ahead log das operações com chave e das sagas
         self.wal = None
         # M-II: as linhas das relações confiáveis que autorizaram o contrato em curso
@@ -751,6 +752,18 @@ class Runtime:
             rows, self._auth = self._auth, []
         else:
             claimed, rows = [], []
+        # a cota (Sprint 1, `arx::quota`): depois do contrato, antes da reserva e do host. Aqui a
+        # contagem é a desta execução; o registro durável (`--quotas`) é só do ARX
+        quota = t.get("quota")
+        if quota is not None and not self.obligation:
+            n, per = quota
+            now = int(max(self.clock, 0.0))
+            used = sum(1 for (tn, ts) in self._quota_log if tn == name and (per is None or ts + per > now))
+            if used >= n:
+                self.journal.push(self.clock, "quota_refused", {"tool": name, "n": n, "per": per})
+                window = f" a cada {per} s" if per is not None else " no total"
+                raise RtErr("R0660", f"`{name}`: cota esgotada ({n} chamada(s){window})")
+            self._quota_log.append((name, now))
         # o que o medidor confere (`need`): o custo da chamada e, dentro de saga, o pior do compensador
         held_c = self._comp_reserve(t) if self.sagas else (0.0, 0.0)
         if not self.obligation:

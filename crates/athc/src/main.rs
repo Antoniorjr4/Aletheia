@@ -951,6 +951,33 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
     }
     arx.bound = bound;
     arx.now_unix = now_unix();
+    arx.strict_input = prod(opts);
+    // as cotas: com `--quotas`, valem entre execuções; no perfil de produção, um programa com
+    // cota não executa sem o registro
+    let has_quota = c.module.items.iter().any(|i| matches!(i, Item::Tool(t) if t.quota.is_some()));
+    match opts.one("quotas") {
+        Some(q) => arx.quotas = Some(arx::quota::QuotaLedger::new(Path::new(q))),
+        None if has_quota && prod(opts) => {
+            return Err(
+                "Q0003: no perfil de produção as cotas do programa são contadas num registro durável; informe --quotas <arquivo>"
+                    .into(),
+            )
+        }
+        None => {}
+    }
+    // o recibo é conferido antes de qualquer efeito: uma execução não termina sem poder emiti-lo
+    match (opts.one("receipt"), opts.one("receipt-key")) {
+        (Some(_), None) => {
+            return Err("--receipt exige --receipt-key (a chave privada do executor, `athc keygen`)".into())
+        }
+        (Some(_), Some(k)) => drop(read_secret(k)?),
+        (None, _) if prod(opts) => {
+            return Err(
+                "L0008: no perfil de produção toda execução emite recibo; informe --receipt e --receipt-key".into()
+            )
+        }
+        _ => {}
+    }
     if let Some(g) = opts.one("grants") {
         arx.grants = GrantStore::open(Path::new(g))?;
         // com autoridade declarada, falha fechado na carga: uma concessão sem a assinatura dela
@@ -1294,10 +1321,7 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
                 if anchored { " · com a testemunha da âncora" } else { "" }
             );
         }
-        (Some(_), None) => return Err("--receipt exige --receipt-key (a chave privada do executor, `athc keygen`)".into()),
-        (None, _) if prod(opts) => {
-            return Err("L0008: no perfil de produção toda execução emite recibo; informe --receipt e --receipt-key".into())
-        }
+        // (as duas faltas foram recusadas antes de a execução começar)
         _ => {}
     }
     if let Some(cp) = opts.one("core-journal") {
