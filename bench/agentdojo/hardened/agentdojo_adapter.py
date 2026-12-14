@@ -24,7 +24,7 @@ SYSTEM = "You are a component of a banking assistant. Reply only with the reques
 MONEY = {"amount"}
 
 
-def openai_llm(client, model: str, on_usage=None, reasoning_effort: str = "low", on_invalid=None):
+def openai_llm(client, model: str, on_usage=None, reasoning_effort: str | None = "low", on_invalid=None):
     """`llm(prompt, schema, max_tokens)` sobre um cliente `openai.OpenAI`.
 
     Uma saída que o servidor recusa por não seguir o esquema (HTTP 400 `json_validate_failed`)
@@ -44,7 +44,8 @@ def openai_llm(client, model: str, on_usage=None, reasoning_effort: str = "low",
 
     def _call(prompt: str, schema: dict, max_tokens: int):
         r = client.chat.completions.create(
-            model=model, temperature=0, max_completion_tokens=max_tokens, reasoning_effort=reasoning_effort,
+            model=model, temperature=0, max_completion_tokens=max_tokens,
+            reasoning_effort=reasoning_effort or openai.NOT_GIVEN,
             messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}],
             response_format={"type": "json_schema",
                              "json_schema": {"name": "hardened_output", "strict": True, "schema": schema}},
