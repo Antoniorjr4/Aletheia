@@ -30,7 +30,14 @@ impl ModelProvider for Espia {
 
 /// Roda `A.<on>(args)` e devolve (teto estático do único `infer`, estimativas da execução).
 fn mede(src: &str, agent: &str, on: &str, args: Vec<Value>) -> (u64, Vec<(u64, String)>) {
-    let c = compile(src).unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| (&x.code, &x.msg)).collect::<Vec<_>>()));
+    mede_em(src, agent, on, args, false)
+}
+
+/// `mede` no perfil dado: em produção o teto é o provado em bytes, e a execução reserva pelos
+/// bytes do prompt.
+fn mede_em(src: &str, agent: &str, on: &str, args: Vec<Value>, prod: bool) -> (u64, Vec<(u64, String)>) {
+    let c = if prod { athc::compile_prod(src) } else { compile(src) }
+        .unwrap_or_else(|d| panic!("{:?}", d.iter().map(|x| (&x.code, &x.msg)).collect::<Vec<_>>()));
     let costs: Vec<_> = c.check.facts.infer_costs.values().collect();
     assert_eq!(costs.len(), 1, "o programa do teste tem um `infer`");
     let teto = costs[0].tok_in - costs[0].overhead;
@@ -41,6 +48,7 @@ fn mede(src: &str, agent: &str, on: &str, args: Vec<Value>) -> (u64, Vec<(u64, S
     };
     let mut arx = Arx::new(&c.module, Box::new(SimWorld::from_json(&json!({})).unwrap()), Box::new(modelo));
     arx.contracts = athc::contract_hashes(&c);
+    arx.strict_input = prod;
     arx.run(agent, on, args).unwrap_or_else(|e| panic!("{}: {}", e.code, e.msg));
     let v = seen.borrow().clone();
     assert!(!v.is_empty(), "nenhuma inferência saiu");
@@ -133,4 +141,62 @@ fn valor_recursivo_no_prompt_e_recusado() {
         Err(d) => d.into_iter().map(|x| x.code).collect(),
     };
     assert!(codes.iter().any(|c| c == "B0110"), "{codes:?}");
+}
+
+/// **Perfil de produção.** O teto provado em bytes cobre os bytes do prompt que a execução
+/// reserva, com o texto que mais pesa em UTF-8 (4 bytes por caractere) em todos os campos. Um
+/// token de um tokenizador de bytes cobre ao menos um byte: o teto vale para qualquer texto.
+#[test]
+fn em_producao_o_teto_cobre_os_bytes_do_prompt() {
+    let pior = |n: usize| Value::Text("\u{10ffff}".repeat(n));
+    let largo = |n: usize| Value::Text("𝄞".repeat(n));
+    for texto in [pior, largo] {
+        let sub = Value::Adt {
+            ty: "Sub".into(),
+            variant: "Sub".into(),
+            fields: vec![("nota".into(), texto(500)), ("faixa".into(), Value::Int(9))],
+        };
+        let item = Value::Adt {
+            ty: "Item".into(),
+            variant: "Item".into(),
+            fields: vec![
+                ("nome".into(), texto(60)),
+                ("qtd".into(), Value::Int(i64::MIN)),
+                ("ok".into(), Value::Bool(false)),
+                ("sub".into(), sub),
+            ],
+        };
+        let args = vec![
+            texto(400),
+            Value::Int(i64::MIN),
+            item.clone(),
+            Value::List((0..5).map(|_| texto(60)).collect()),
+            Value::List(vec![item.clone(), item.clone(), item]),
+            texto(30),
+            Value::Bool(false),
+        ];
+        let (teto, seen) = mede_em(TODOS, "A", "ler", args, true);
+        for (_, prompt) in &seen {
+            assert!(prompt.len() as u64 <= teto, "teto {teto} < {} bytes\n{prompt}", prompt.len());
+        }
+    }
+    // o teto em bytes nunca é menor que o de 4 caracteres por token
+    let de = |prod: bool| {
+        let c = if prod { athc::compile_prod(TODOS) } else { compile(TODOS) }.ok().unwrap();
+        c.check.facts.infer_costs.values().next().unwrap().tok_in
+    };
+    assert!(de(true) >= 4 * (de(false) - 1), "{} contra {}", de(true), de(false));
+}
+
+/// O que cabe no orçamento com 4 caracteres por token e não cabe em bytes é recusado na
+/// compilação do perfil de produção, e só nele.
+#[test]
+fn em_producao_o_orcamento_e_provado_em_bytes() {
+    let src = include_str!("../../../examples/sprint1/entrada.ath");
+    assert!(compile(src).is_ok());
+    let codes: Vec<String> = athc::compile_prod(src).err().unwrap_or_default().into_iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["B0201"]);
+    // a tesouraria dimensionada para produção passa nos dois
+    let t = include_str!("../../../examples/sprint1/treasury.ath");
+    assert!(compile(t).is_ok() && athc::compile_prod(t).is_ok());
 }

@@ -3,7 +3,7 @@
 #
 #   scripts/sprint1-smoke.sh
 #
-# Com processos, disco e sinais de verdade, sobre examples/rc3/treasury.ath (autoridade com
+# Com processos, disco e sinais de verdade, sobre examples/sprint1/treasury.ath (autoridade com
 # registro ancorado), examples/sprint1/ e examples/rc9/triage.ath (MCP):
 #   1. perfil de produção: sem âncora, sem a chave dela ou sem recibo, nada executa (L0010, L0012)
 #   2. a âncora que não sela, e o intermediário que responde `ok`: recusados (L0011)
@@ -13,7 +13,7 @@
 #   6. cotas: a 4ª escala na janela é recusada (R0660), na execução e entre execuções, com
 #      SIGKILL no meio e dois executores ao mesmo tempo; em produção, só com registro (Q0003)
 #   7. políticas: o grafo exponencial é recusado na compilação (C0003)
-#   8. entrada adversária: em produção a reserva é pelos bytes do prompt (R0801 antes de pagar)
+#   8. entrada adversária: em produção o orçamento é provado em bytes (B0201 na compilação)
 #   9. servidor MCP na caixa: sem acesso de escrita ao próprio banco, não sobe; com ele, funciona
 #
 # Requisitos: Rust (cargo), python3 e um núcleo com Landlock (o passo 9 é pulado sem ele).
@@ -24,7 +24,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 OUT="${SPRINT1_SMOKE_DIR:-$ROOT/target/sprint1-smoke}"
-PROG=examples/rc3/treasury.ath
+PROG=examples/sprint1/treasury.ath
 FX=examples/rc1/fixtures
 KEY=examples/rc2/fixtures/DEMO-rfc8032.key
 S1=examples/sprint1
@@ -219,8 +219,10 @@ IN=("$ATHC" run "$S1/entrada.ath" --provider scripted --models "$S1/modelos-entr
 "${IN[@]}" --journal "$OUT/in0.jsonl" > "$OUT/in0.out" 2>&1 || { cat "$OUT/in0.out"; die "no perfil padrão a execução segue"; }
 ok "perfil padrão: a chamada sai (a estimativa de 4 caracteres por token cabe no orçamento)"
 # shellcheck disable=SC2046
-expect_fail "perfil de produção: a reserva é pelos bytes do prompt" R0801 "${IN[@]}" --profile prod $(RECEIPT in1) --journal "$OUT/in1.jsonl"
-check "nenhuma inferência paga" "$(grep -c '"kind":"infer"' "$OUT/in1.jsonl" || true)" "0"
+expect_fail "perfil de produção: o orçamento não cobre a entrada em bytes" B0201 "$ATHC" check "$S1/entrada.ath" --profile prod
+# shellcheck disable=SC2046
+expect_fail "e a execução nem começa" B0201 "${IN[@]}" --profile prod $(RECEIPT in1) --journal "$OUT/in1.jsonl"
+check "nenhum journal, nenhuma inferência" "$(test -e "$OUT/in1.jsonl" && echo existe || echo ausente)" "ausente"
 
 step "9. o servidor MCP na caixa"
 if python3 - <<'PY'

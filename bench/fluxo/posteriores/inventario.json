@@ -154,6 +154,20 @@
     }
    ],
    "desde": "Sprint 1, endurecimento do núcleo (14/12/2026)"
+  },
+  {
+   "programa": "examples/sprint1/treasury.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Treasurer.on settle",
+     "estado": "não certificado",
+     "motivo": "`pay` recebe chave de idempotência (fora de F₁; etapa E2)"
+    }
+   ],
+   "desde": "teto de entrada em bytes no perfil de produção (14/12/2026)"
   }
  ]
 }

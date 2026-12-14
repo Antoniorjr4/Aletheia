@@ -114,6 +114,9 @@ uso:
       âncora selando cada resposta (--anchor, --anchor-key: L0010, L0011); recibo da execução
       (--receipt, --receipt-key: L0012); cotas num registro durável (--quotas: Q0003); servidores
       MCP na caixa (R0654 sem Landlock); entrada de cada inferência reservada pelos bytes do prompt
+  athc check <arquivo.ath> --profile prod
+      o orçamento (E6) provado com a entrada de cada inferência contada em bytes, não em 4
+      caracteres por token: é a prova que `athc run --profile prod` exige antes de executar
   athc run … --receipt recibo.json --receipt-key chave [--anchor … --anchor-key ed25519:…]
       (Sprint 1) grava o recibo da execução, assinado pela chave do executor (`athc keygen`); com
       âncora, leva a marca do registro de consumo que ela atesta para este recibo
@@ -292,7 +295,12 @@ fn load(opts: &Opts) -> Result<(String, String), String> {
 
 /// Compila e imprime os diagnósticos; `None` se o programa foi rejeitado.
 fn compile_or_report(path: &str, src: &str, st: Style) -> Option<Compiled> {
-    match compile(src) {
+    compile_or_report_in(path, src, st, false)
+}
+
+/// `compile_or_report` no perfil dado: em produção, o orçamento é provado com a entrada em bytes.
+fn compile_or_report_in(path: &str, src: &str, st: Style, prod: bool) -> Option<Compiled> {
+    match if prod { athc::compile_prod(src) } else { compile(src) } {
         Ok(c) => {
             // avisos experimentais na saída de erro: não recusam e não mudam a saída do comando
             for d in &c.check.warnings {
@@ -315,7 +323,7 @@ fn compile_or_report(path: &str, src: &str, st: Style) -> Option<Compiled> {
 
 fn cmd_check(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else {
+    let Some(c) = compile_or_report_in(&path, &src, st, prod(opts)) else {
         // E7.2b: uma propriedade de fluxo aprovada não pode ser lida como aprovação do programa
         let fl = athc::flow_lines(&src);
         if !fl.is_empty() {
@@ -811,7 +819,8 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         }
         None => None,
     };
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    // no perfil de produção, o orçamento que autoriza a execução é o provado com a entrada em bytes
+    let Some(c) = compile_or_report_in(&path, &src, st, prod(opts)) else { return Ok(false) };
     // RC5: a execução a retomar. O WAL diz qual é (execução, agente, evento, argumentos).
     let mut resumed: Option<(Wal, serde_json::Value)> = None;
     let mut in_tape: Option<Wal> = None;

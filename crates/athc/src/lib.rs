@@ -20,11 +20,22 @@ pub fn compile(src: &str) -> Result<Compiled, Vec<Diag>> {
 /// `compile` com o modo de decisão do fluxo explícito. O compilador é `FlowMode::Proved`;
 /// `FlowMode::Legacy` existe só para os testes diferenciais de runtime.
 pub fn compile_with(src: &str, mode: ath_check::FlowMode) -> Result<Compiled, Vec<Diag>> {
+    compile_opts(src, mode, false)
+}
+
+/// **Perfil de produção.** `compile` com o teto de entrada de cada `infer` provado em bytes
+/// (`ath_check::check_module_opts`): é o que `athc check --profile prod` e `athc run --profile
+/// prod` usam.
+pub fn compile_prod(src: &str) -> Result<Compiled, Vec<Diag>> {
+    compile_opts(src, ath_check::FlowMode::Proved, true)
+}
+
+fn compile_opts(src: &str, mode: ath_check::FlowMode, input_bytes: bool) -> Result<Compiled, Vec<Diag>> {
     let module = ath_syntax::parse_module_all(src).map_err(|errs| {
         errs.into_iter().map(|e| Diag::new(Stratum::Parse, "P0001", e.msg, e.span, "aqui")).collect::<Vec<_>>()
     })?;
     let mut module = module;
-    let check = ath_check::check_module_with(&module, mode);
+    let check = ath_check::check_module_opts(&module, mode, input_bytes);
     if !check.ok() {
         return Err(check.diags);
     }
@@ -243,11 +254,12 @@ pub fn summary(c: &Compiled, st: Style) -> String {
         };
         let _ = writeln!(
             o,
-            "  {:<18} infer {} -> {}: entrada ≤ {} · saída ≤ {} ({})",
+            "  {:<18} infer {} -> {}: entrada ≤ {}{} · saída ≤ {} ({})",
             "",
             ic.model,
             ic.out_ty,
             entrada,
+            if f.input_bytes { " (em bytes)" } else { "" },
             fmt::tok(ic.tok_out),
             ceiling
         );

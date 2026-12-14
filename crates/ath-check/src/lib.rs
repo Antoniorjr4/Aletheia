@@ -61,7 +61,15 @@ pub fn check_module(m: &Module) -> CheckResult {
 }
 
 pub fn check_module_with(m: &Module, mode: FlowMode) -> CheckResult {
+    check_module_opts(m, mode, false)
+}
+
+/// `check_module_with` com a unidade do teto de entrada explícita. `input_bytes` é o perfil de
+/// produção: o orçamento de cada `infer` é provado com a entrada contada em bytes.
+pub fn check_module_opts(m: &Module, mode: FlowMode, input_bytes: bool) -> CheckResult {
     let mut cx = check::Ctx::new(m);
+    cx.input_bytes = input_bytes;
+    cx.facts.input_bytes = input_bytes;
     cx.check_all();
     let mut diags = std::mem::take(&mut cx.diags);
 
