@@ -45,7 +45,7 @@ mod sys {
 
     extern "C" {
         fn syscall(num: i64, ...) -> i64;
-        fn open(path: *const u8, flags: i32, ...) -> i32;
+        fn open(path: *const std::ffi::c_char, flags: i32, ...) -> i32;
         fn close(fd: i32) -> i32;
         fn prctl(option: i32, ...) -> i32;
     }
@@ -99,7 +99,7 @@ mod sys {
         let mut c = path.as_os_str().as_bytes().to_vec();
         c.push(0);
         // SAFETY: `c` é uma cadeia terminada em zero, viva durante a chamada.
-        let fd = unsafe { open(c.as_ptr(), O_PATH | O_CLOEXEC) };
+        let fd = unsafe { open(c.as_ptr().cast(), O_PATH | O_CLOEXEC) };
         if fd < 0 {
             return Err(os(&format!("`{}`", path.display())));
         }
