@@ -693,3 +693,14 @@ open Aletheia
 
 /-- info: 'Aletheia.Cee.confinamento' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Cee.confinamento
+
+/-! ## Sprint 1: cotas de efeito -/
+
+/-- info: 'Aletheia.Quota.admit_keeps' depends on axioms: [propext] -/
+#guard_msgs in #print axioms Quota.admit_keeps
+
+/-- info: 'Aletheia.Quota.total_bounded' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Quota.total_bounded
+
+/-- info: 'Aletheia.Quota.window_bounded' depends on axioms: [propext, Quot.sound] -/
+#guard_msgs in #print axioms Quota.window_bounded
