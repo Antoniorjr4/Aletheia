@@ -541,15 +541,16 @@ impl BoundHost {
             Some(sb) => {
                 let work = std::env::temp_dir().join(format!("arx-mcp-{}-{i}", std::process::id()));
                 std::fs::create_dir_all(&work)
-                    .map_err(|e| format!("R0653: `bind {}`: diretório de trabalho do servidor: {e}", s.bind))?;
+                    .map_err(|e| format!("R0654: `bind {}`: diretório de trabalho do servidor: {e}", s.bind))?;
                 Some((sb.clone(), work))
             }
             None => None,
         };
-        let conn = Conn::open_in(&s.argv, &s.env, path.as_deref(), timeout, boxed.as_ref().map(|(a, b)| (a, b.as_path())))
-        .map_err(|e| {
-            format!("R0645: `bind {}`: o servidor MCP não pôde ser ligado: {e}; nada foi executado", s.bind)
-        })?;
+        let conn =
+            Conn::open_in(&s.argv, &s.env, path.as_deref(), timeout, boxed.as_ref().map(|(a, b)| (a, b.as_path())))
+                .map_err(|e| {
+                    format!("R0645: `bind {}`: o servidor MCP não pôde ser ligado: {e}; nada foi executado", s.bind)
+                })?;
         let bind = s.bind.clone();
         let mut pins = BTreeMap::new();
         for (tool, t) in self.mcp_tools.iter().filter(|(_, t)| t.server == i) {

@@ -1,0 +1,17 @@
+module sprint1.entrada
+
+-- Sprint 1 · a reserva da entrada. O compilador conta `fit(doc, 40)` como 40 tokens (4
+-- caracteres por token). Um documento adversário de 160 ideogramas tem 160 caracteres e 480
+-- bytes: um tokenizador de bytes pode cobrar bem mais que 40. No perfil de produção a reserva é
+-- pelos bytes do prompt, e a chamada que não cabe no saldo não começa.
+
+type Resumo = | Resumo { ok: Bool }
+
+model leitor { price_in = 0.15  price_out = 0.60  ctx = 8192  max_out = 16  reasoning = 0  ttft = 1.0  per_tok = 0.01 }
+
+agent Leitor() budget [tok <= 160, usd <= 0.01, wall <= 60.0] {
+  on ler(doc: Text[..400] ^ Untrusted) -> Bool ! { Infer } {
+    let r = sample(infer leitor -> Resumo { task = "Resuma.", doc = quote(fit(doc, 40)) })
+    match r { Resumo { ok } => ok }
+  }
+}

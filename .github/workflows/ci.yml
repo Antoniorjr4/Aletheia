@@ -197,6 +197,11 @@ jobs:
       # v1.0-RC10: confidencialidade — o fluxo tóxico barrado por tipo, sem rede
       - name: scripts/rc10-smoke.sh
         run: NO_COLOR=1 scripts/rc10-smoke.sh
+      # Sprint 1: o endurecimento do núcleo. Perfil de produção, âncora que sela as respostas,
+      # recibo da execução, registro de consumo durável, cotas, combustível das políticas,
+      # reserva da entrada pelos bytes e o servidor MCP na caixa (Landlock). Sem rede.
+      - name: scripts/sprint1-smoke.sh
+        run: NO_COLOR=1 scripts/sprint1-smoke.sh
 
   github-sandbox:
     # v1.0-RC6: uma tarefa útil contra uma API independente. examples/rc6/triage.ath lê issues,

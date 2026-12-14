@@ -123,7 +123,7 @@ fn nonce() -> Result<String, String> {
 }
 
 /// Um pedido de uma linha à âncora. Com `key` (a chave pública da âncora), o pedido leva um
-/// nonce e a resposta só é aceita com o selo dela sobre o par (`L0007`).
+/// nonce e a resposta só é aceita com o selo dela sobre o par (`L0011`).
 pub fn sealed_call(
     addr: &SocketAddr,
     timeout: Duration,
@@ -143,11 +143,12 @@ pub fn sealed_call(
     let mut j: Json = serde_json::from_str(&line).map_err(|e| format!("resposta ilegível: {e}"))?;
     if let Some(k) = key {
         let sig = j.as_object_mut().and_then(|o| o.remove("seal"));
-        let ok = sig.as_ref().and_then(|v| v.as_str()).is_some_and(|sig| {
-            crate::sign::verify(k, "anchor-reply", &seal_payload(&req, &j), sig)
-        });
+        let ok = sig
+            .as_ref()
+            .and_then(|v| v.as_str())
+            .is_some_and(|sig| crate::sign::verify(k, "anchor-reply", &seal_payload(&req, &j), sig));
         if !ok {
-            return Err("L0007: a resposta não tem o selo da âncora para este pedido".into());
+            return Err("L0011: a resposta não tem o selo da âncora para este pedido".into());
         }
     }
     Ok(j)
@@ -171,10 +172,10 @@ pub fn witness(addr: &str, timeout: f64, scope: &str, nonce: &str, key: Option<&
         .as_object_mut()
         .and_then(|o| o.remove("seal"))
         .filter(|v| v.is_string())
-        .ok_or("L0007: a âncora não sela as respostas (inicie-a com uma chave)")?;
+        .ok_or("L0011: a âncora não sela as respostas (inicie-a com uma chave)")?;
     if let Some(k) = key {
         if !crate::sign::verify(k, "anchor-reply", &seal_payload(&req, &reply), seal.as_str().unwrap_or_default()) {
-            return Err("L0007: a resposta não tem o selo da âncora para este pedido".into());
+            return Err("L0011: a resposta não tem o selo da âncora para este pedido".into());
         }
     }
     Ok(json!({ "req": req, "reply": reply, "seal": seal }))
@@ -301,7 +302,7 @@ mod tests {
         assert_eq!({ a(honest) }.read("s").unwrap(), Mark::zero());
         for bad in [mitm, forged] {
             match a(bad).read("s") {
-                Err(AnchorError::Unreachable(m)) => assert!(m.starts_with("L0007"), "{m}"),
+                Err(AnchorError::Unreachable(m)) => assert!(m.starts_with("L0011"), "{m}"),
                 x => panic!("aceitou uma resposta sem selo: {x:?}"),
             }
         }
@@ -323,7 +324,7 @@ mod tests {
         let replay = one_line_server(move |_| old.clone());
         let mut a = TcpAnchor { addr: replay, timeout: Duration::from_secs(2), key: Some(pk) };
         match a.read("s") {
-            Err(AnchorError::Unreachable(m)) => assert!(m.starts_with("L0007"), "{m}"),
+            Err(AnchorError::Unreachable(m)) => assert!(m.starts_with("L0011"), "{m}"),
             x => panic!("aceitou uma resposta repetida: {x:?}"),
         }
         // e o selo cobre a resposta: trocar a marca invalida

@@ -130,7 +130,7 @@ impl Conn {
         if let Some((sb, work)) = sandbox {
             let bin = std::fs::canonicalize(&bin).unwrap_or_else(|_| bin.clone());
             crate::sandbox::prepare(&mut cmd, &bin, work, sb)
-                .map_err(|e| format!("R0653: a caixa do servidor não pôde ser montada ({e})"))?;
+                .map_err(|e| format!("R0654: a caixa do servidor não pôde ser montada ({e})"))?;
         }
         let mut child = cmd
             .args(&argv[1..])

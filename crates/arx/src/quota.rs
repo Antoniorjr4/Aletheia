@@ -51,9 +51,12 @@ fn line_hash(body: &Json) -> String {
     blake3::hash(body.to_string().as_bytes()).to_hex().to_string()
 }
 
+/// O registro lido: as chamadas (ferramenta, instante), a cabeça e os bytes das linhas inteiras.
+type Read = (Vec<(String, u64)>, String, usize);
+
 /// Lê e confere o registro: os (ferramenta, instante) e a cabeça. `Q0001` se a cadeia quebra.
 /// Uma última linha sem `\n` é de um escritor que morreu antes do `fsync` (e do envio).
-fn read(bytes: &[u8], name: &str) -> Result<(Vec<(String, u64)>, String, usize), String> {
+fn read(bytes: &[u8], name: &str) -> Result<Read, String> {
     let (mut rows, mut head, mut good, mut n) = (Vec::new(), ZERO.to_string(), 0usize, 0u64);
     let mut rest = bytes;
     while let Some(nl) = rest.iter().position(|&b| b == b'\n') {

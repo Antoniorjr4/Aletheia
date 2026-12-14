@@ -13,6 +13,7 @@ nenhum item gera etapa, auditoria ou revisão nova.
 | D1 a D6 | dívidas da A3 do Λgent-01 (D5 já corrigida; D1, D2, D4 e D6 eram pré-requisitos da A4) | [AGENT-01.md](AGENT-01.md), tabela de dívidas |
 | E8 | segurança computacional: avaliação exponencial de políticas, aninhamento que estoura a pilha, divergências estruturais ARX × Python, fuel determinístico | [E7-1-R.md](E7-1-R.md), seções 7 a 9 |
 | Gateway | só requisitos registrados; nada implementado | registros da E7.2 |
+| Sprint 1, restante | teto estático de entrada, limite estático da E6 abaixo da estimativa do runtime, cotas ancoradas e por soma, rede por destino na caixa MCP, âncora de produção | [SPRINT-1.md](SPRINT-1.md), seção 3 |
 | `athc check` ambíguo | imprime "fluxo certificado" depois de "rejeitado" em C0001/C0002 | [E7-1-R.md](E7-1-R.md) |
 
 Restrições que continuam valendo mesmo com o congelamento: nenhuma inferência paga sem decisão

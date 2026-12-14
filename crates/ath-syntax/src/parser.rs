@@ -821,7 +821,20 @@ impl Parser {
                 break;
             }
         }
-        Ok(ToolDecl { name, params, ret, effects, class, class_span, compensator, provider, latency, usd, requires, quota })
+        Ok(ToolDecl {
+            name,
+            params,
+            ret,
+            effects,
+            class,
+            class_span,
+            compensator,
+            provider,
+            latency,
+            usd,
+            requires,
+            quota,
+        })
     }
 
     fn policy_decl(&mut self) -> PResult<PolicyDecl> {

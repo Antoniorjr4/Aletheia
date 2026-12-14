@@ -121,6 +121,39 @@
     }
    ],
    "desde": "v0.1.0 experimental, demos (07/12/2026)"
+  },
+  {
+   "programa": "examples/sprint1/cota.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Ops.on rajada",
+     "estado": "certificado",
+     "motivo": null
+    },
+    {
+     "handler": "Ops.on uma",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "Sprint 1, endurecimento do núcleo (14/12/2026)"
+  },
+  {
+   "programa": "examples/sprint1/entrada.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Leitor.on ler",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "Sprint 1, endurecimento do núcleo (14/12/2026)"
   }
  ]
 }
