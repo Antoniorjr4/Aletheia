@@ -24,6 +24,7 @@ pub mod quota;
 pub mod receipt;
 pub mod remote;
 pub mod resume;
+pub mod sandbox;
 
 /// O escopo, na âncora, da `slot`-ésima fita de uma execução (`id` = programa e execução).
 fn tape_scope(id: &str, slot: u32) -> String {

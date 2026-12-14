@@ -1848,7 +1848,17 @@ fn bind_host(
         None => 5.0,
     };
     let env = |k: &str| std::env::var(k).ok();
-    let mut h = arx::bind::BoundHost::attach(m, inner, run, timeout, &env)?;
+    // Sprint 1: a caixa dos servidores MCP. No perfil de produção é obrigatória (sem Landlock, o
+    // servidor não é iniciado: `R0653`); fora dele, `--mcp-sandbox` a liga.
+    let sandbox = (prod(opts) || opts.one("mcp-sandbox").is_some()).then(|| {
+        let paths = |k: &str| opts.flags.get(k).map(|v| v.iter().map(PathBuf::from).collect()).unwrap_or_default();
+        arx::sandbox::Sandbox {
+            read: paths("mcp-read"),
+            write: paths("mcp-write"),
+            deny_net: opts.one("mcp-net") == Some("deny"),
+        }
+    });
+    let mut h = arx::bind::BoundHost::attach_in(m, inner, run, timeout, &env, sandbox)?;
     if let Some(g) = gov {
         h.governa(g);
     }
