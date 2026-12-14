@@ -31,7 +31,7 @@ espera() {
 
 titulo "1 · Custo: agente de pesquisa com orçamento" \
 "O compilador calcula o pior caso (3 buscas, 4 chamadas ao modelo) antes de rodar."
-espera aceito "pior caminho 4.548 tok" "$ATHC" check demos/01-orcamento/pesquisa.ath
+espera aceito "pior caminho 4.684 tok" "$ATHC" check demos/01-orcamento/pesquisa.ath
 titulo "1b · O mesmo agente com teto de 3.000 tokens e 20 s" "Recusado antes de gastar um centavo."
 espera recusado "B0201" "$ATHC" check demos/01-orcamento/pesquisa-apertada.ath
 titulo "1c · Execução" "Gasto real contra o teto, e o journal encadeado."
