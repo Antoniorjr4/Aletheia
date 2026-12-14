@@ -239,14 +239,42 @@ fn read_ledger(bytes: &[u8], name: &str) -> Result<Ledger, String> {
 fn lock_ledger(path: &std::path::Path) -> Result<(std::fs::File, Ledger), String> {
     let name = path.display().to_string();
     let err = |e: std::io::Error| format!("consumo `{name}`: {e}");
+    let created = !path.exists();
     let f = std::fs::OpenOptions::new().create(true).read(true).append(true).open(path).map_err(err)?;
+    if created {
+        // a entrada do diretório também precisa chegar ao disco: sem isto, uma queda de energia
+        // depois do primeiro consumo pode levar o registro inteiro (e devolver a concessão)
+        f.sync_all().and_then(|_| sync_dir(path)).map_err(err)?;
+    }
     crate::lock::exclusive(&f, true).map_err(err)?;
     let bytes = std::fs::read(path).map_err(err)?;
     let l = read_ledger(&bytes, &name)?;
     if l.good < bytes.len() {
+        // o rabo rasgado é evidência: vai para `<registro>.torn`, sincronizado, antes do corte
+        let side = PathBuf::from(format!("{name}.torn"));
+        let keep = || -> std::io::Result<()> {
+            let fresh = !side.exists();
+            let mut t = std::fs::OpenOptions::new().create(true).append(true).open(&side)?;
+            t.write_all(&bytes[l.good..])?;
+            t.write_all(b"\n")?;
+            t.sync_all()?;
+            if fresh {
+                sync_dir(&side)?;
+            }
+            Ok(())
+        };
+        keep().map_err(err)?;
         f.set_len(l.good as u64).and_then(|_| f.sync_all()).map_err(err)?;
     }
     Ok((f, l))
+}
+
+/// Sincroniza o diretório que contém `path` (a criação de um arquivo só é durável assim).
+fn sync_dir(path: &std::path::Path) -> std::io::Result<()> {
+    match path.parent().filter(|d| !d.as_os_str().is_empty()) {
+        Some(d) => std::fs::File::open(d)?.sync_all(),
+        None => std::fs::File::open(".")?.sync_all(),
+    }
 }
 
 /// **Confronta o registro com a âncora** (sob a trava do registro).
@@ -615,6 +643,9 @@ mod tests {
         let t = GrantStore::open(&p).unwrap();
         assert_eq!(t.spent.iter().collect::<Vec<_>>(), vec![&s.grants[1].id]);
         assert_eq!(std::fs::read_to_string(&ledger).unwrap(), format!("{rc1}\n"));
+        // o rabo aparado é evidência: fica em `<registro>.torn`, não some
+        let torn = std::fs::read_to_string(format!("{ledger}.torn")).unwrap();
+        assert_eq!(torn, format!("{{\"grants\":[\"{}\n", s.grants[0].id));
     }
 
     #[test]

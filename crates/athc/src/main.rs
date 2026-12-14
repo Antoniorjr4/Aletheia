@@ -593,7 +593,7 @@ fn cmd_resume(opts: &Opts, st: Style) -> Result<bool, String> {
             }
             let run = wal.log.entries.first().and_then(|e| e["detail"]["run"].as_str()).unwrap_or_default().to_string();
             let tape = Wal::open(PathBuf::from(format!("{wp}.tape"))).map_err(|e| e.to_string())?;
-            let mut anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
+            let mut anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?);
             arx::tape_verify(&mut anchor, &c.codex.root, &run, &tape.log.entries, true)?;
         }
     }
@@ -969,9 +969,15 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         // (RC4: com autoridade temporal, a âncora é o registro unificado, ligado abaixo)
         match opts.one("anchor").filter(|_| !arx.temporal) {
             Some(a) => {
-                let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
+                let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?);
                 let program = arx.program.clone();
                 arx.grants.attach_anchor(Box::new(anchor), &program, &run_id)?;
+            }
+            None if prod(opts) && !arx.temporal => {
+                return Err(
+                    "L0006: no perfil de produção o registro de consumo é ancorado (sem âncora, apagar o fim do registro devolve a concessão); informe --anchor tcp://… e --anchor-key"
+                        .into(),
+                )
             }
             None if !arx.temporal && arx.authorities.iter().any(|a| a.anchored) => {
                 return Err(
@@ -989,7 +995,7 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         // assinatura é válida (falha fechado)
         arx.now_unix = 0;
         if let (Some(a), Some(t)) = (opts.one("anchor"), opts.one("clock")) {
-            let reg = arx::lifecycle::TcpRegistry::new(a, 5.0)?;
+            let reg = arx::lifecycle::TcpRegistry::new(a, 5.0)?.with_key(anchor_key(opts)?);
             let time = arx::lifecycle::TcpTime::new(t, 5.0)?;
             arx.attach_lifecycle(Box::new(reg), Box::new(time))?;
             arx.lc_start().map_err(|e| format!("{}: {}; nenhum efeito", e.code, e.msg))?;
@@ -1169,7 +1175,7 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
     // RC5.1: numa execução com autoridade temporal (a âncora é parte do protocolo), a âncora
     // guarda também a marca da fita das entradas
     if let (Some(a), true) = (opts.one("anchor"), arx.tape.is_some() && arx.temporal) {
-        let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
+        let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?);
         arx.tape_attach(Box::new(anchor), &c.codex.root, &run_id)?;
     }
     let result = arx.run(&agent, &event, args);
@@ -1858,6 +1864,26 @@ fn stamp_opts(opts: &Opts) -> Result<Option<(String, u64, u64)>, String> {
     Ok(Some((c.codex.root, issued, issued + ttl)))
 }
 
+/// O perfil de produção (`--profile prod`, Sprint 1): as defesas que no perfil padrão são
+/// opcionais passam a ser exigidas, e a falta de uma recusa a execução antes de qualquer efeito.
+fn prod(opts: &Opts) -> bool {
+    opts.one("profile") == Some("prod")
+}
+
+/// A chave pública da âncora (`--anchor-key ed25519:…`): com ela, toda resposta da âncora só é
+/// aceita com o selo dela sobre o pedido e um nonce novo (`L0007`). No perfil de produção, uma
+/// âncora sem chave é recusada (`L0006`).
+fn anchor_key(opts: &Opts) -> Result<Option<[u8; 32]>, String> {
+    match opts.one("anchor-key") {
+        Some(k) => arx::sign::parse_public(k).map(Some).map_err(|e| format!("--anchor-key: {e}")),
+        None if prod(opts) && opts.one("anchor").is_some() => Err(
+            "L0006: no perfil de produção a âncora responde selada; informe --anchor-key ed25519:… (a chave pública dela)"
+                .into(),
+        ),
+        None => Ok(None),
+    }
+}
+
 /// `athc keygen`: o par da autoridade. A privada fica com o principal; a pública vai no programa.
 fn cmd_keygen(opts: &Opts) -> Result<bool, String> {
     use std::io::{Read, Write};
@@ -2144,7 +2170,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             let (Some(a), Some(t)) = (a, t) else {
                 return Err(format!("R0639: {}; informe --anchor e --clock (nada foi enviado)", arx::lifecycle::R0639));
             };
-            let reg = arx::lifecycle::TcpRegistry::new(&a, 5.0)?;
+            let reg = arx::lifecycle::TcpRegistry::new(&a, 5.0)?.with_key(anchor_key(opts)?);
             let time = arx::lifecycle::TcpTime::new(&t, 5.0)?;
             arx.attach_lifecycle(Box::new(reg), Box::new(time))?;
         }
@@ -2156,7 +2182,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             // bifurcado interrompe a recuperação (L0002, L0003), tenha ou não intenção em aberto
             let anchor_url = opts.one("anchor").map(String::from).or(head["anchor"].as_str().map(String::from));
             let mut anchor = match &anchor_url {
-                Some(a) => Some(arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?),
+                Some(a) => Some(arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?)),
                 None => None,
             };
             let program = arx.program.clone();
