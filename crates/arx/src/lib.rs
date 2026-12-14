@@ -20,8 +20,11 @@ pub mod lifecycle;
 pub mod lock;
 pub mod mcp;
 pub mod model;
+pub mod quota;
+pub mod receipt;
 pub mod remote;
 pub mod resume;
+pub mod sandbox;
 
 /// O escopo, na âncora, da `slot`-ésima fita de uma execução (`id` = programa e execução).
 fn tape_scope(id: &str, slot: u32) -> String {
@@ -301,6 +304,8 @@ pub struct Arx<'m> {
     /// **E7.1-R.** As políticas em avaliação, da mais externa à mais interna. Reentrar numa delas é
     /// recursão (`R0111`); passar de `POLICY_DEPTH_MAX` é cadeia funda demais (`R0112`).
     policy_stack: Vec<&'m str>,
+    /// Sprint 1: as avaliações de política da decisão em curso (`R0113`)
+    policy_calls: u64,
     /// o módulo declara `bind`, e o host desta execução é a ligação (`bind::BoundHost`)
     pub binds: bool,
     pub bound: bool,
@@ -362,6 +367,13 @@ pub struct Arx<'m> {
     pub program: String,
     /// O instante (segundos Unix) contra o qual a validade das fontes assinadas é conferida.
     pub now_unix: u64,
+    /// Sprint 1 (`--profile prod`): a entrada de cada inferência é reservada pelos **bytes** do
+    /// prompt (teto de tokens), e passar da estimativa do contrato é sempre quebra (`R0705`)
+    pub strict_input: bool,
+    /// Sprint 1 (`--quotas`): o registro durável das chamadas com cota; sem ele, a contagem é a
+    /// desta execução (`quota_log`: ferramenta e instante do relógio da execução)
+    pub quotas: Option<quota::QuotaLedger>,
+    pub quota_log: Vec<(String, u64)>,
     /// chave da operação → o hash da linha do consumo que a pagou (o `close` do WAL o cita)
     spend_of: std::collections::BTreeMap<String, String>,
     /// O protocolo do ciclo de vida (RC4): registro unificado ancorado e tempo autenticado.
@@ -474,6 +486,7 @@ impl<'m> Arx<'m> {
             sent_at: Default::default(),
             last_dropped: None,
             policy_stack: Vec::new(),
+            policy_calls: 0,
             binds: false,
             bound: false,
             tape: None,
@@ -504,6 +517,9 @@ impl<'m> Arx<'m> {
             grants_logged: false,
             program: ath_codex::address(m).map(|c| c.root).unwrap_or_default(),
             now_unix: 0,
+            strict_input: false,
+            quotas: None,
+            quota_log: Vec::new(),
             spend_of: Default::default(),
             lc: None,
             lc_handled: BTreeSet::new(),
@@ -2401,6 +2417,19 @@ impl<'m> Arx<'m> {
             )
             .into());
         }
+        // **Sprint 1: o combustível.** Cada decisão (a política mais externa) começa do zero; o
+        // verificador recusa o grafo que passaria do limite (`C0003`), e aqui a contagem é a real.
+        if self.policy_stack.is_empty() {
+            self.policy_calls = 0;
+        }
+        self.policy_calls += 1;
+        if self.policy_calls > ath_codex::POLICY_CALLS_MAX {
+            return Err(rt(
+                "R0113",
+                format!("avaliação de políticas passou de {} chamadas em `{name}`", ath_codex::POLICY_CALLS_MAX),
+            )
+            .into());
+        }
         let saved = std::mem::take(&mut self.scopes);
         self.scopes = vec![p.params.iter().map(|prm| prm.name.name.clone()).zip(args).collect()];
         self.policy_stack.push(name);
@@ -2879,6 +2908,31 @@ impl<'m> Arx<'m> {
                 _ => return Err(rt("R0109", "contrato não devolveu Bool").into()),
             }
         }
+        // **A cota (Sprint 1, `arx::quota`).** Depois do contrato, antes da reserva e do host: a
+        // chamada que passaria de `n` na janela não acontece. Uma obrigação (compensação,
+        // reconciliação) nunca é barrada por cota: desfazer não é raio de explosão.
+        if let (Some((n, per)), false) = (t.quota, self.obligation) {
+            let q = quota::Quota { n, per };
+            let admitted = match &self.quotas {
+                Some(l) => {
+                    let now = self.now_unix + self.clock.max(0.0) as u64;
+                    l.admit(name, q, now, &self.run_id).map_err(|e| rt("R0661", e))?
+                }
+                None => {
+                    let now = self.clock.max(0.0) as u64;
+                    let ok = q.used(self.quota_log.iter().filter(|(t, _)| t == name).map(|(_, t)| *t), now) < n;
+                    if ok {
+                        self.quota_log.push((name.to_string(), now));
+                    }
+                    ok
+                }
+            };
+            if !admitted {
+                self.journal.push(self.clock, "quota_refused", json!({ "tool": name, "n": n, "per": per }));
+                let window = per.map(|w| format!(" a cada {w} s")).unwrap_or_else(|| " no total".into());
+                return Err(rt("R0660", format!("`{name}`: cota esgotada ({n} chamada(s){window})")).into());
+            }
+        }
         // O que o medidor confere (`need` do modelo): o custo da chamada e, se ela vai entrar
         // num quadro de saga, o pior custo do seu compensador. Fora de saga não há o que compensar.
         let held = if self.sagas.is_empty() { (0.0, 0.0) } else { self.comp_reserve(t) };
@@ -3175,7 +3229,13 @@ impl<'m> Arx<'m> {
             "hash": self.contracts.get(&d.model),
             "overhead": overhead,
         });
-        self.meter.reserve(est_in + cap, cost(est_in, cap), time(cap), &format!("infer {}", d.model))?;
+        // **Sprint 1, a reserva sólida da entrada.** A estimativa de 4 caracteres por token não é
+        // teto: texto adversário (Unicode raro, CJK) passa de um token por caractere. Um token
+        // de um tokenizador de bytes cobre ao menos um byte, então os bytes do prompt são teto.
+        // Com `strict_input`, a reserva é feita por eles: se o pior caso real não cabe no
+        // saldo, a chamada não começa (`R0801`), em vez de o estouro ser descoberto na fatura.
+        let res_in = if self.strict_input { (d.prompt.len() as u64 + overhead).max(est_in) } else { est_in };
+        self.meter.reserve(res_in + cap, cost(res_in, cap), time(cap), &format!("infer {}", d.model))?;
         let req = Request { model: &d.model, prompt: &d.prompt, shape: &shape, max_tokens: out_cap, reasoning };
         let provider = self.provider.name();
         // RC5: a amostra é uma entrada do programa. Com WAL, é gravada quando chega; na
@@ -3275,7 +3335,7 @@ impl<'m> Arx<'m> {
                     d.model
                 ),
             ))
-        } else if md.prop("overhead").is_some() && c.tok_in.is_some_and(|n| n > est_in) {
+        } else if (md.prop("overhead").is_some() || self.strict_input) && c.tok_in.is_some_and(|n| n > est_in) {
             Some((
                 "R0705",
                 format!(

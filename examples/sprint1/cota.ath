@@ -1,0 +1,23 @@
+module sprint1.cota
+
+-- Sprint 1 · o raio de explosão dentro da política. Cada `escalar(api, 64)` é aceitável sozinho
+-- (o tipo admite 64 réplicas); quatro em seguida não são. A cota é parte do contrato da
+-- ferramenta: no máximo 3 chamadas por hora, contadas pelo runtime na fronteira do efeito.
+
+tool escalar(c: Cap[Cluster.Write], deploy: Text[..16], to: Int[2..64]) -> Unit
+  ! { Cluster.Write } reversible latency 1.0 quota 3 per 3600
+
+agent Ops(cluster: Cap[Cluster.Write]) budget [tok <= 100, usd <= 0.01, wall <= 100.0] {
+  on rajada(deploy: Text[..16] ^ Trusted) -> Text ! { Cluster.Write } {
+    escalar(cluster, deploy, 64)
+    escalar(cluster, deploy, 64)
+    escalar(cluster, deploy, 64)
+    escalar(cluster, deploy, 64)
+    "quatro escalas"
+  }
+
+  on uma(deploy: Text[..16] ^ Trusted) -> Text ! { Cluster.Write } {
+    escalar(cluster, deploy, 64)
+    "uma escala"
+  }
+}

@@ -22,6 +22,8 @@ RECONCILE_BACKOFF = 2.0
 AWAIT_POLL = 5.0
 # E7.1-R: o mesmo limite de `ath_codex::POLICY_DEPTH_MAX` (o verificador recusa acima dele, C0002)
 POLICY_DEPTH_MAX = 64
+# Sprint 1: o mesmo limite de `ath_codex::POLICY_CALLS_MAX` (C0003 no verificador, R0113 aqui)
+POLICY_CALLS_MAX = 1_000_000
 
 
 def _us(x: float) -> int:
@@ -213,10 +215,12 @@ class Runtime:
         self.next_key = 1
         # E7.1-R: as políticas em avaliação, da mais externa à mais interna (`_apply_policy`)
         self._policy_stack = []
+        self._policy_calls = 0
         self.committing = False
         self.agent = None
         self.sagas: list = []
         self.obligation = False
+        self._quota_log: list = []
         # M-III: o write-ahead log das operações com chave e das sagas
         self.wal = None
         # M-II: as linhas das relações confiáveis que autorizaram o contrato em curso
@@ -706,6 +710,13 @@ class Runtime:
         if len(stack) >= POLICY_DEPTH_MAX:
             name = fn.__name__.removeprefix("policy_")
             raise RtErr("R0112", f"cadeia de políticas mais funda que {POLICY_DEPTH_MAX} níveis em `{name}`")
+        # Sprint 1, o combustível: cada decisão (a política mais externa) começa do zero
+        if not stack:
+            self._policy_calls = 0
+        self._policy_calls += 1
+        if self._policy_calls > POLICY_CALLS_MAX:
+            name = fn.__name__.removeprefix("policy_")
+            raise RtErr("R0113", f"avaliação de políticas passou de {POLICY_CALLS_MAX} chamadas em `{name}`")
         stack.append(fn)
         try:
             v = fn(self, *args)
@@ -751,6 +762,18 @@ class Runtime:
             rows, self._auth = self._auth, []
         else:
             claimed, rows = [], []
+        # a cota (Sprint 1, `arx::quota`): depois do contrato, antes da reserva e do host. Aqui a
+        # contagem é a desta execução; o registro durável (`--quotas`) é só do ARX
+        quota = t.get("quota")
+        if quota is not None and not self.obligation:
+            n, per = quota
+            now = int(max(self.clock, 0.0))
+            used = sum(1 for (tn, ts) in self._quota_log if tn == name and (per is None or ts + per > now))
+            if used >= n:
+                self.journal.push(self.clock, "quota_refused", {"tool": name, "n": n, "per": per})
+                window = f" a cada {per} s" if per is not None else " no total"
+                raise RtErr("R0660", f"`{name}`: cota esgotada ({n} chamada(s){window})")
+            self._quota_log.append((name, now))
         # o que o medidor confere (`need`): o custo da chamada e, dentro de saga, o pior do compensador
         held_c = self._comp_reserve(t) if self.sagas else (0.0, 0.0)
         if not self.obligation:

@@ -690,6 +690,9 @@ pub struct ToolDecl {
     /// (monitor de referência na fronteira do efeito), qualquer que seja a política que
     /// endossou os argumentos.
     pub requires: Option<Expr>,
+    /// `quota n [per s]` (Sprint 1): no máximo `n` chamadas por janela de `s` segundos (sem
+    /// `per`: no total), conferido pelo runtime na fronteira do efeito (`arx::quota`).
+    pub quota: Option<(u64, Option<u64>)>,
 }
 
 impl ToolDecl {

@@ -63,9 +63,18 @@ fn address_with(m: &Module, enforce: bool) -> Result<Codex, String> {
     }
     let mut deps: HashMap<String, Vec<String>> = HashMap::new();
     let mut selfcalls: HashSet<String> = HashSet::new();
+    let mut calls: HashMap<String, HashMap<String, u64>> = HashMap::new();
     for item in &m.items {
         let mut d = Vec::new();
         Deps { items: &items, owner: &owner, out: &mut d }.item(item);
+        // (Sprint 1) antes de tirar as repetições: quantas vezes cada definição é citada
+        if matches!(item, Item::Policy(_)) {
+            let mut c: HashMap<String, u64> = HashMap::new();
+            for n in &d {
+                *c.entry(n.clone()).or_default() += 1;
+            }
+            calls.insert(item.name().to_string(), c);
+        }
         d.sort();
         d.dedup();
         // **E7.1-R.** A referência a si mesmo sai do grafo: um tipo pode citar a si mesmo, e a forma
@@ -78,7 +87,7 @@ fn address_with(m: &Module, enforce: bool) -> Result<Codex, String> {
         deps.insert(item.name().to_string(), d);
     }
     if enforce {
-        policy_graph(m, &deps, &selfcalls)?;
+        policy_graph(m, &deps, &selfcalls, &calls)?;
     }
 
     let mut hashes: HashMap<String, String> = HashMap::new();
@@ -108,9 +117,19 @@ fn address_with(m: &Module, enforce: bool) -> Result<Codex, String> {
 /// aqui (dívida declarada em `docs/E7-1-R.md`).
 pub const POLICY_DEPTH_MAX: usize = 64;
 
+/// **Sprint 1: o combustível das políticas.** O número de avaliações de política que **uma**
+/// decisão (um `refine`, um `requires`, uma chamada no programa) pode disparar. O limite de
+/// profundidade trata a pilha, não o tempo: `L_n = L_{n-2} && L_{n-1}` com 64 níveis é raso e
+/// dispara ~10^13 avaliações. O verificador soma o pior caso pelas citações de cada corpo
+/// (`C0003`); os runtimes contam as avaliações de fato e param no mesmo número (`R0113`), com o
+/// que cobrem também o que a soma estática não vê (um quantificador repete o corpo).
+pub const POLICY_CALLS_MAX: u64 = 1_000_000;
+
 /// O código do diagnóstico de um erro de `address`.
 pub fn error_code(msg: &str) -> &'static str {
-    if msg.starts_with("cadeia de políticas") {
+    if msg.starts_with("avaliação de políticas grande demais") {
+        "C0003"
+    } else if msg.starts_with("cadeia de políticas") {
         "C0002"
     } else {
         "C0001"
@@ -122,7 +141,12 @@ pub fn error_code(msg: &str) -> &'static str {
 /// `visit`, com pilha explícita: o `visit` é recursivo, e uma cadeia de milhares de políticas
 /// estouraria a pilha do próprio compilador antes de ser medida. Depois daqui, o `visit` desce no
 /// máximo `POLICY_DEPTH_MAX` níveis por políticas.
-fn policy_graph(m: &Module, deps: &HashMap<String, Vec<String>>, selfcalls: &HashSet<String>) -> Result<(), String> {
+fn policy_graph(
+    m: &Module,
+    deps: &HashMap<String, Vec<String>>,
+    selfcalls: &HashSet<String>,
+    calls: &HashMap<String, HashMap<String, u64>>,
+) -> Result<(), String> {
     const UNSUPPORTED: &str = "(recursão entre definições não é suportada no Marco Zero)";
     // na ordem do módulo: o diagnóstico é determinístico
     let order: Vec<&str> = m
@@ -141,6 +165,9 @@ fn policy_graph(m: &Module, deps: &HashMap<String, Vec<String>>, selfcalls: &Has
     let mut state: HashMap<&str, u8> = HashMap::new();
     let mut depth: HashMap<&str, usize> = HashMap::new();
     let mut worst: Option<(&str, usize)> = None;
+    // (Sprint 1) o pior número de avaliações de política que uma chamada a cada uma dispara
+    let mut cost: HashMap<&str, u64> = HashMap::new();
+    let mut heavy: Option<(&str, u64)> = None;
     for &start in &order {
         if state.contains_key(start) {
             continue;
@@ -162,6 +189,12 @@ fn policy_graph(m: &Module, deps: &HashMap<String, Vec<String>>, selfcalls: &Has
                 let d = 1 + kids.iter().map(|k| depth[k]).max().unwrap_or(0);
                 let node = *node;
                 depth.insert(node, d);
+                let mult = |k: &str| calls.get(node).and_then(|c| c.get(k)).copied().unwrap_or(1);
+                let c = kids.iter().fold(1u64, |a, k| a.saturating_add(mult(k).saturating_mul(cost[k])));
+                cost.insert(node, c);
+                if c > POLICY_CALLS_MAX && heavy.is_none() {
+                    heavy = Some((node, c));
+                }
                 state.insert(node, 2);
                 if d > POLICY_DEPTH_MAX && worst.is_none_or(|(_, w)| d > w) {
                     worst = Some((node, d));
@@ -170,9 +203,15 @@ fn policy_graph(m: &Module, deps: &HashMap<String, Vec<String>>, selfcalls: &Has
             }
         }
     }
-    match worst {
-        Some((p, d)) => Err(format!(
+    if let Some((p, d)) = worst {
+        return Err(format!(
             "cadeia de políticas com {d} níveis a partir de `{p}` (o limite é {POLICY_DEPTH_MAX}: os runtimes avaliam cada chamada na própria pilha)"
+        ));
+    }
+    match heavy {
+        Some((p, c)) => Err(format!(
+            "avaliação de políticas grande demais a partir de `{p}`: {} chamadas no pior caso (o limite é {POLICY_CALLS_MAX}: um grafo acíclico em que cada política chama várias outras cresce exponencialmente)",
+            if c == u64::MAX { "mais de 2^64".to_string() } else { c.to_string() }
         )),
         None => Ok(()),
     }
@@ -651,6 +690,14 @@ impl Canon<'_> {
                     }
                     self.expr(req);
                     self.locals.clear();
+                    self.w(")");
+                }
+                // a cota também é identidade (Sprint 1); ausente, a forma é a de antes
+                if let Some((n, per)) = d.quota {
+                    let _ = write!(self.out, " (quota {n}");
+                    if let Some(w) = per {
+                        let _ = write!(self.out, " {w}");
+                    }
                     self.w(")");
                 }
                 self.w(")");

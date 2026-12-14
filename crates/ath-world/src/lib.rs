@@ -493,7 +493,19 @@ fn serve_one(svc: &Svc, stream: TcpStream) {
     }
     let Ok(req) = serde_json::from_str::<Json>(&line) else { return };
     let mut stream = stream;
-    match dispatch(svc, &req) {
+    // a âncora sela as próprias respostas para quem manda um nonce (`arx::anchor::seal`)
+    let sealed = |mut j: Json| {
+        if let (Some(k), Some("anchor" | "lifecycle")) = (svc.key.as_ref(), req["op"].as_str()) {
+            arx::anchor::seal(k, &req, &mut j);
+        }
+        j
+    };
+    let reply = match dispatch(svc, &req) {
+        Reply::Line(j) => Reply::Line(sealed(j)),
+        Reply::Late(j, ms) => Reply::Late(sealed(j), ms),
+        r => r,
+    };
+    match reply {
         Reply::Silence => {}
         Reply::Line(j) => {
             let _ = stream.write_all(format!("{j}\n").as_bytes());

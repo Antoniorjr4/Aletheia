@@ -75,6 +75,7 @@ uso:
   athc hash <arquivo.ath> [--codex dir]
       grava as formas canônicas no Codex (padrão: .codex) e lista os hashes
   athc verify-journal <journal.jsonl>
+  athc verify-receipt <recibo.json> --journal <journal.jsonl> --key ed25519:… [--anchor-key ed25519:…]
       recalcula a cadeia de hashes do journal
   athc contract-report <journal.jsonl> [--journal outro.jsonl]...
       aderência ao contrato Δ medida nos journals: latência contra o contrato, overhead de entrada
@@ -107,6 +108,22 @@ uso:
       (v1.0-RC3) ancora o registro de consumo num estado monotônico fora do disco do executor
       (`ath-world serve`): um registro retrocedido (L0002) ou bifurcado (L0003) é recusado antes
       de qualquer efeito. Obrigatório se a autoridade declara ledger = \"anchored\"
+  athc run … --profile prod
+      (Sprint 1) o perfil de produção: o que no perfil padrão é opcional passa a ser exigido, e a
+      falta recusa a execução antes de qualquer efeito. Registro de consumo ancorado, com a
+      âncora selando cada resposta (--anchor, --anchor-key: L0010, L0011); recibo da execução
+      (--receipt, --receipt-key: L0012); cotas num registro durável (--quotas: Q0003); servidores
+      MCP na caixa (R0654 sem Landlock); entrada de cada inferência reservada pelos bytes do prompt
+  athc run … --receipt recibo.json --receipt-key chave [--anchor … --anchor-key ed25519:…]
+      (Sprint 1) grava o recibo da execução, assinado pela chave do executor (`athc keygen`); com
+      âncora, leva a marca do registro de consumo que ela atesta para este recibo
+  athc run … --quotas registro.jsonl
+      (Sprint 1) conta as chamadas das ferramentas com `quota n per s` num registro durável,
+      entre execuções e processos; sem ele, a contagem é a da execução
+  athc run … --mcp-sandbox [--mcp-read caminho] [--mcp-write caminho] [--mcp-net deny]
+      (Sprint 1) inicia cada servidor MCP numa caixa Landlock: lê o sistema e o que --mcp-read
+      liberar, escreve só no diretório de trabalho dele e no que --mcp-write liberar; com
+      --mcp-net deny, sem TCP
   athc recover <arquivo.ath> --wal execução.wal --host tcp://… [--trusted confiável.json]
                [--fuel 3] [--timeout s] [--report relatório.json] [--inspect] [--retry-escalated]
       recupera uma execução interrompida: confere a integridade do WAL, lista as obrigações em
@@ -151,7 +168,12 @@ fn parse_opts(args: &[String]) -> Result<Opts, String> {
     let mut i = 0;
     while i < args.len() {
         let a = &args[i];
-        if a == "--inspect" || a == "--retry-escalated" || a == "--strict-authority" || a == "--no-bind" {
+        if a == "--inspect"
+            || a == "--retry-escalated"
+            || a == "--strict-authority"
+            || a == "--no-bind"
+            || a == "--mcp-sandbox"
+        {
             flags.entry(a[2..].to_string()).or_default().push("true".into());
             i += 1;
         } else if let Some(name) = a.strip_prefix("--") {
@@ -211,6 +233,7 @@ fn main() -> ExitCode {
         "hash" => cmd_hash(&opts, st),
         "grammar" => cmd_grammar(&opts, st),
         "verify-journal" => cmd_verify(&opts, st),
+        "verify-receipt" => cmd_verify_receipt(&opts, st),
         "contract-report" => cmd_contract_report(&opts, st),
         "obligations" => cmd_obligations(&opts, st),
         "operacoes" => cmd_operacoes(&opts, st),
@@ -593,7 +616,8 @@ fn cmd_resume(opts: &Opts, st: Style) -> Result<bool, String> {
             }
             let run = wal.log.entries.first().and_then(|e| e["detail"]["run"].as_str()).unwrap_or_default().to_string();
             let tape = Wal::open(PathBuf::from(format!("{wp}.tape"))).map_err(|e| e.to_string())?;
-            let mut anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
+            let mut anchor =
+                arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?);
             arx::tape_verify(&mut anchor, &c.codex.root, &run, &tape.log.entries, true)?;
         }
     }
@@ -949,6 +973,33 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
     }
     arx.bound = bound;
     arx.now_unix = now_unix();
+    arx.strict_input = prod(opts);
+    // as cotas: com `--quotas`, valem entre execuções; no perfil de produção, um programa com
+    // cota não executa sem o registro
+    let has_quota = c.module.items.iter().any(|i| matches!(i, Item::Tool(t) if t.quota.is_some()));
+    match opts.one("quotas") {
+        Some(q) => arx.quotas = Some(arx::quota::QuotaLedger::new(Path::new(q))),
+        None if has_quota && prod(opts) => {
+            return Err(
+                "Q0003: no perfil de produção as cotas do programa são contadas num registro durável; informe --quotas <arquivo>"
+                    .into(),
+            )
+        }
+        None => {}
+    }
+    // o recibo é conferido antes de qualquer efeito: uma execução não termina sem poder emiti-lo
+    match (opts.one("receipt"), opts.one("receipt-key")) {
+        (Some(_), None) => {
+            return Err("--receipt exige --receipt-key (a chave privada do executor, `athc keygen`)".into())
+        }
+        (Some(_), Some(k)) => drop(read_secret(k)?),
+        (None, _) if prod(opts) => {
+            return Err(
+                "L0012: no perfil de produção toda execução emite recibo; informe --receipt e --receipt-key".into()
+            )
+        }
+        _ => {}
+    }
     if let Some(g) = opts.one("grants") {
         arx.grants = GrantStore::open(Path::new(g))?;
         // com autoridade declarada, falha fechado na carga: uma concessão sem a assinatura dela
@@ -969,9 +1020,15 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         // (RC4: com autoridade temporal, a âncora é o registro unificado, ligado abaixo)
         match opts.one("anchor").filter(|_| !arx.temporal) {
             Some(a) => {
-                let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
+                let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?);
                 let program = arx.program.clone();
                 arx.grants.attach_anchor(Box::new(anchor), &program, &run_id)?;
+            }
+            None if prod(opts) && !arx.temporal => {
+                return Err(
+                    "L0010: no perfil de produção o registro de consumo é ancorado (sem âncora, apagar o fim do registro devolve a concessão); informe --anchor tcp://… e --anchor-key"
+                        .into(),
+                )
             }
             None if !arx.temporal && arx.authorities.iter().any(|a| a.anchored) => {
                 return Err(
@@ -989,7 +1046,7 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         // assinatura é válida (falha fechado)
         arx.now_unix = 0;
         if let (Some(a), Some(t)) = (opts.one("anchor"), opts.one("clock")) {
-            let reg = arx::lifecycle::TcpRegistry::new(a, 5.0)?;
+            let reg = arx::lifecycle::TcpRegistry::new(a, 5.0)?.with_key(anchor_key(opts)?);
             let time = arx::lifecycle::TcpTime::new(t, 5.0)?;
             arx.attach_lifecycle(Box::new(reg), Box::new(time))?;
             arx.lc_start().map_err(|e| format!("{}: {}; nenhum efeito", e.code, e.msg))?;
@@ -1169,7 +1226,8 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
     // RC5.1: numa execução com autoridade temporal (a âncora é parte do protocolo), a âncora
     // guarda também a marca da fita das entradas
     if let (Some(a), true) = (opts.one("anchor"), arx.tape.is_some() && arx.temporal) {
-        let anchor = arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?;
+        let anchor =
+            arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?.with_key(anchor_key(opts)?);
         arx.tape_attach(Box::new(anchor), &c.codex.root, &run_id)?;
     }
     let result = arx.run(&agent, &event, args);
@@ -1258,6 +1316,34 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         &arx.journal.head[..12],
         chain
     );
+    // **O recibo da execução** (Sprint 1): o journal ligado à chave do executor e, com âncora,
+    // à marca que ela atesta para um nonce que é o resumo do recibo.
+    // (as duas faltas foram recusadas antes de a execução começar)
+    if let (Some(out), Some(k)) = (opts.one("receipt"), opts.one("receipt-key")) {
+        let key = read_secret(k)?;
+        let wal_head = arx.wal.as_ref().map(|w| w.log.head.clone());
+        let body =
+            arx::receipt::body(&c.codex.root, &run_id, &arx.journal, wal_head.as_deref(), env!("CARGO_PKG_VERSION"));
+        let witness = match opts.one("anchor") {
+            Some(a) => Some(arx::anchor::witness(
+                a.strip_prefix("tcp://").unwrap_or(a),
+                5.0,
+                &arx::anchor::scope(&c.codex.root, &run_id),
+                &arx::receipt::witness_nonce(&body),
+                anchor_key(opts)?.as_ref(),
+            )?),
+            None => None,
+        };
+        let anchored = witness.is_some();
+        let r = arx::receipt::sign(&key, body, witness);
+        std::fs::write(out, format!("{r}\n")).map_err(|e| format!("falha ao gravar o recibo: {e}"))?;
+        println!(
+            "  {:<9} {out} · assinado por {}…{}",
+            "recibo",
+            &r["by"].as_str().unwrap_or_default()[..16],
+            if anchored { " · com a testemunha da âncora" } else { "" }
+        );
+    }
     if let Some(cp) = opts.one("core-journal") {
         let core = Journal::core_view_with(&arx.journal.entries, &athc::compensable_tools(&c.module));
         std::fs::write(cp, core.to_jsonl()).map_err(|e| format!("falha ao gravar o journal do núcleo: {e}"))?;
@@ -1424,6 +1510,44 @@ fn cmd_grammar(opts: &Opts, st: Style) -> Result<bool, String> {
         }
     }
     Ok(true)
+}
+
+/// `athc verify-receipt`: confere, sem rede, que o journal é o da execução que o recibo assina.
+fn cmd_verify_receipt(opts: &Opts, st: Style) -> Result<bool, String> {
+    let path = opts.file.clone().ok_or("informe o recibo")?;
+    let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("não foi possível ler `{p}`: {e}"));
+    let receipt: serde_json::Value = serde_json::from_str(&read(&path)?).map_err(|e| format!("`{path}`: {e}"))?;
+    let jp = opts.one("journal").ok_or("informe --journal (o journal da execução)")?;
+    let mut entries = Vec::new();
+    for (i, line) in read(jp)?.lines().enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+        entries.push(serde_json::from_str(line).map_err(|e| format!("`{jp}`, linha {}: {e}", i + 1))?);
+    }
+    let key = arx::sign::parse_public(opts.one("key").ok_or("informe --key ed25519:… (a chave pública do executor)")?)?;
+    let anchor = match opts.one("anchor-key") {
+        Some(k) => Some(arx::sign::parse_public(k).map_err(|e| format!("--anchor-key: {e}"))?),
+        None => None,
+    };
+    match arx::receipt::verify(&receipt, &entries, &key, anchor.as_ref()) {
+        Ok(v) => {
+            println!(
+                "{} o journal é o da execução `{}` do programa #{}",
+                st.green("✓"),
+                v.run,
+                &v.program[..12.min(v.program.len())]
+            );
+            println!("  {} entradas, {} efeito(s), assinatura do executor confere", v.entries, v.effects);
+            match v.anchored {
+                Some(Some(n)) => println!("  a âncora atestou a marca {n} do registro de consumo para este recibo"),
+                Some(None) => println!("  o recibo tem a testemunha da âncora; não conferida (informe --anchor-key)"),
+                None => println!("  sem testemunha da âncora"),
+            }
+            Ok(true)
+        }
+        Err(why) => {
+            println!("{} recibo recusado: {why}", st.red("✗"));
+            Ok(false)
+        }
+    }
 }
 
 fn cmd_verify(opts: &Opts, st: Style) -> Result<bool, String> {
@@ -1749,7 +1873,17 @@ fn bind_host(
         None => 5.0,
     };
     let env = |k: &str| std::env::var(k).ok();
-    let mut h = arx::bind::BoundHost::attach(m, inner, run, timeout, &env)?;
+    // Sprint 1: a caixa dos servidores MCP. No perfil de produção é obrigatória (sem Landlock, o
+    // servidor não é iniciado: `R0654`); fora dele, `--mcp-sandbox` a liga.
+    let sandbox = (prod(opts) || opts.one("mcp-sandbox").is_some()).then(|| {
+        let paths = |k: &str| opts.flags.get(k).map(|v| v.iter().map(PathBuf::from).collect()).unwrap_or_default();
+        arx::sandbox::Sandbox {
+            read: paths("mcp-read"),
+            write: paths("mcp-write"),
+            deny_net: opts.one("mcp-net") == Some("deny"),
+        }
+    });
+    let mut h = arx::bind::BoundHost::attach_in(m, inner, run, timeout, &env, sandbox)?;
     if let Some(g) = gov {
         h.governa(g);
     }
@@ -1856,6 +1990,26 @@ fn stamp_opts(opts: &Opts) -> Result<Option<(String, u64, u64)>, String> {
     let issued = num("issued")?.unwrap_or_else(now_unix);
     let ttl = num("ttl")?.unwrap_or(600);
     Ok(Some((c.codex.root, issued, issued + ttl)))
+}
+
+/// O perfil de produção (`--profile prod`, Sprint 1): as defesas que no perfil padrão são
+/// opcionais passam a ser exigidas, e a falta de uma recusa a execução antes de qualquer efeito.
+fn prod(opts: &Opts) -> bool {
+    opts.one("profile") == Some("prod")
+}
+
+/// A chave pública da âncora (`--anchor-key ed25519:…`): com ela, toda resposta da âncora só é
+/// aceita com o selo dela sobre o pedido e um nonce novo (`L0011`). No perfil de produção, uma
+/// âncora sem chave é recusada (`L0010`).
+fn anchor_key(opts: &Opts) -> Result<Option<[u8; 32]>, String> {
+    match opts.one("anchor-key") {
+        Some(k) => arx::sign::parse_public(k).map(Some).map_err(|e| format!("--anchor-key: {e}")),
+        None if prod(opts) && opts.one("anchor").is_some() => Err(
+            "L0010: no perfil de produção a âncora responde selada; informe --anchor-key ed25519:… (a chave pública dela)"
+                .into(),
+        ),
+        None => Ok(None),
+    }
 }
 
 /// `athc keygen`: o par da autoridade. A privada fica com o principal; a pública vai no programa.
@@ -2144,7 +2298,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             let (Some(a), Some(t)) = (a, t) else {
                 return Err(format!("R0639: {}; informe --anchor e --clock (nada foi enviado)", arx::lifecycle::R0639));
             };
-            let reg = arx::lifecycle::TcpRegistry::new(&a, 5.0)?;
+            let reg = arx::lifecycle::TcpRegistry::new(&a, 5.0)?.with_key(anchor_key(opts)?);
             let time = arx::lifecycle::TcpTime::new(&t, 5.0)?;
             arx.attach_lifecycle(Box::new(reg), Box::new(time))?;
         }
@@ -2156,7 +2310,10 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
             // bifurcado interrompe a recuperação (L0002, L0003), tenha ou não intenção em aberto
             let anchor_url = opts.one("anchor").map(String::from).or(head["anchor"].as_str().map(String::from));
             let mut anchor = match &anchor_url {
-                Some(a) => Some(arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?),
+                Some(a) => Some(
+                    arx::anchor::TcpAnchor::new(a.strip_prefix("tcp://").unwrap_or(a), 5.0)?
+                        .with_key(anchor_key(opts)?),
+                ),
                 None => None,
             };
             let program = arx.program.clone();

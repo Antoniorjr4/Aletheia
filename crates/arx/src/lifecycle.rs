@@ -750,15 +750,22 @@ impl Registry for MemRegistry {
 pub struct TcpRegistry {
     addr: SocketAddr,
     timeout: Duration,
+    key: Option<[u8; 32]>,
 }
 
 impl TcpRegistry {
     pub fn new(addr: &str, timeout: f64) -> Result<TcpRegistry, String> {
-        Ok(TcpRegistry { addr: resolve(addr)?, timeout: Duration::from_secs_f64(timeout.max(0.05)) })
+        Ok(TcpRegistry { addr: resolve(addr)?, timeout: Duration::from_secs_f64(timeout.max(0.05)), key: None })
+    }
+
+    /// Exige o selo da âncora (a chave pública dela) em toda resposta (`arx::anchor::sealed_call`).
+    pub fn with_key(mut self, key: Option<[u8; 32]>) -> TcpRegistry {
+        self.key = key;
+        self
     }
 
     fn call(&self, req: Json) -> Result<Json, String> {
-        line_call(&self.addr, self.timeout, &req)
+        crate::anchor::sealed_call(&self.addr, self.timeout, req, self.key.as_ref())
     }
 }
 

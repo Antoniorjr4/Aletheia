@@ -111,9 +111,28 @@ impl Conn {
         exec_path: Option<&str>,
         timeout: f64,
     ) -> Result<Conn, String> {
+        Conn::open_in(argv, env, exec_path, timeout, None)
+    }
+
+    /// Como `open`; com `sandbox`, o servidor nasce na caixa (`arx::sandbox`), com o diretório
+    /// de trabalho dado como único lugar de escrita padrão. Se a caixa não pode ser montada, o
+    /// servidor não é iniciado.
+    pub fn open_in(
+        argv: &[String],
+        env: &[(String, String)],
+        exec_path: Option<&str>,
+        timeout: f64,
+        sandbox: Option<(&crate::sandbox::Sandbox, &std::path::Path)>,
+    ) -> Result<Conn, String> {
         let prog = argv.first().ok_or("o comando do servidor está vazio")?;
         let bin = resolve(prog, exec_path).ok_or_else(|| format!("`{prog}` não foi achado"))?;
-        let mut child = Command::new(&bin)
+        let mut cmd = Command::new(&bin);
+        if let Some((sb, work)) = sandbox {
+            let bin = std::fs::canonicalize(&bin).unwrap_or_else(|_| bin.clone());
+            crate::sandbox::prepare(&mut cmd, &bin, work, sb)
+                .map_err(|e| format!("R0654: a caixa do servidor não pôde ser montada ({e})"))?;
+        }
+        let mut child = cmd
             .args(&argv[1..])
             .env_clear()
             .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))

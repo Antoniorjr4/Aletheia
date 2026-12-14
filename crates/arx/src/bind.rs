@@ -221,6 +221,8 @@ pub struct BoundHost {
     mcp_tools: BTreeMap<String, McpTool>,
     servers: Vec<McpServer>,
     exec_path: Option<String>,
+    /// Sprint 1: a caixa em que os servidores MCP nascem (`arx::sandbox`); `None`: sem caixa
+    sandbox: Option<crate::sandbox::Sandbox>,
     timeout: f64,
     blame: Option<String>,
     /// (nome, valor): o valor nunca sai deste módulo, a não ser no cabeçalho da requisição
@@ -277,6 +279,18 @@ impl BoundHost {
         run: &str,
         timeout: f64,
         env: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<BoundHost, String> {
+        BoundHost::attach_in(m, inner, run, timeout, env, None)
+    }
+
+    /// Como `attach`; com `sandbox`, cada servidor MCP nasce na caixa (`arx::sandbox`).
+    pub fn attach_in(
+        m: &Module,
+        inner: Box<dyn Host>,
+        run: &str,
+        timeout: f64,
+        env: &dyn Fn(&str) -> Option<String>,
+        sandbox: Option<crate::sandbox::Sandbox>,
     ) -> Result<BoundHost, String> {
         let mut tools = BTreeMap::new();
         let mut secrets: Vec<(String, String)> = Vec::new();
@@ -394,6 +408,7 @@ impl BoundHost {
             mcp_tools,
             servers,
             exec_path: env("PATH"),
+            sandbox,
             timeout,
             blame: None,
             secrets,
@@ -521,9 +536,21 @@ impl BoundHost {
         let s = &mut self.servers[i];
         s.conn = None;
         s.starts += 1;
-        let conn = Conn::open(&s.argv, &s.env, path.as_deref(), timeout).map_err(|e| {
-            format!("R0645: `bind {}`: o servidor MCP não pôde ser ligado: {e}; nada foi executado", s.bind)
-        })?;
+        // Sprint 1: com a caixa, cada servidor tem um diretório de trabalho só dele
+        let boxed = match &self.sandbox {
+            Some(sb) => {
+                let work = std::env::temp_dir().join(format!("arx-mcp-{}-{i}", std::process::id()));
+                std::fs::create_dir_all(&work)
+                    .map_err(|e| format!("R0654: `bind {}`: diretório de trabalho do servidor: {e}", s.bind))?;
+                Some((sb.clone(), work))
+            }
+            None => None,
+        };
+        let conn =
+            Conn::open_in(&s.argv, &s.env, path.as_deref(), timeout, boxed.as_ref().map(|(a, b)| (a, b.as_path())))
+                .map_err(|e| {
+                    format!("R0645: `bind {}`: o servidor MCP não pôde ser ligado: {e}; nada foi executado", s.bind)
+                })?;
         let bind = s.bind.clone();
         let mut pins = BTreeMap::new();
         for (tool, t) in self.mcp_tools.iter().filter(|(_, t)| t.server == i) {
