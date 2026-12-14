@@ -22,6 +22,8 @@ RECONCILE_BACKOFF = 2.0
 AWAIT_POLL = 5.0
 # E7.1-R: o mesmo limite de `ath_codex::POLICY_DEPTH_MAX` (o verificador recusa acima dele, C0002)
 POLICY_DEPTH_MAX = 64
+# Sprint 1: o mesmo limite de `ath_codex::POLICY_CALLS_MAX` (C0003 no verificador, R0113 aqui)
+POLICY_CALLS_MAX = 1_000_000
 
 
 def _us(x: float) -> int:
@@ -213,6 +215,7 @@ class Runtime:
         self.next_key = 1
         # E7.1-R: as políticas em avaliação, da mais externa à mais interna (`_apply_policy`)
         self._policy_stack = []
+        self._policy_calls = 0
         self.committing = False
         self.agent = None
         self.sagas: list = []
@@ -707,6 +710,13 @@ class Runtime:
         if len(stack) >= POLICY_DEPTH_MAX:
             name = fn.__name__.removeprefix("policy_")
             raise RtErr("R0112", f"cadeia de políticas mais funda que {POLICY_DEPTH_MAX} níveis em `{name}`")
+        # Sprint 1, o combustível: cada decisão (a política mais externa) começa do zero
+        if not stack:
+            self._policy_calls = 0
+        self._policy_calls += 1
+        if self._policy_calls > POLICY_CALLS_MAX:
+            name = fn.__name__.removeprefix("policy_")
+            raise RtErr("R0113", f"avaliação de políticas passou de {POLICY_CALLS_MAX} chamadas em `{name}`")
         stack.append(fn)
         try:
             v = fn(self, *args)

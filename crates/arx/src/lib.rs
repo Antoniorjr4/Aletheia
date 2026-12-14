@@ -303,6 +303,8 @@ pub struct Arx<'m> {
     /// **E7.1-R.** As políticas em avaliação, da mais externa à mais interna. Reentrar numa delas é
     /// recursão (`R0111`); passar de `POLICY_DEPTH_MAX` é cadeia funda demais (`R0112`).
     policy_stack: Vec<&'m str>,
+    /// Sprint 1: as avaliações de política da decisão em curso (`R0113`)
+    policy_calls: u64,
     /// o módulo declara `bind`, e o host desta execução é a ligação (`bind::BoundHost`)
     pub binds: bool,
     pub bound: bool,
@@ -483,6 +485,7 @@ impl<'m> Arx<'m> {
             sent_at: Default::default(),
             last_dropped: None,
             policy_stack: Vec::new(),
+            policy_calls: 0,
             binds: false,
             bound: false,
             tape: None,
@@ -2410,6 +2413,19 @@ impl<'m> Arx<'m> {
             return Err(rt(
                 "R0112",
                 format!("cadeia de políticas mais funda que {} níveis em `{name}`", ath_codex::POLICY_DEPTH_MAX),
+            )
+            .into());
+        }
+        // **Sprint 1: o combustível.** Cada decisão (a política mais externa) começa do zero; o
+        // verificador recusa o grafo que passaria do limite (`C0003`), e aqui a contagem é a real.
+        if self.policy_stack.is_empty() {
+            self.policy_calls = 0;
+        }
+        self.policy_calls += 1;
+        if self.policy_calls > ath_codex::POLICY_CALLS_MAX {
+            return Err(rt(
+                "R0113",
+                format!("avaliação de políticas passou de {} chamadas em `{name}`", ath_codex::POLICY_CALLS_MAX),
             )
             .into());
         }
