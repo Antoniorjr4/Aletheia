@@ -42,9 +42,8 @@ de `--profile prod` ou de uma declaração nova no programa. Gasto de inferênci
 
 Em relação ao que o plano do Sprint 1 descrevia:
 
-1. **Teto estático de entrada em bytes: não feito.** O que existe é a reserva em tempo de execução
-   sob `prod`. O pior caso estático da E6 continua podendo ser otimista; a execução é recusada antes
-   de pagar, mas o certificado de custo não ficou mais forte.
+1. **Teto estático de entrada em bytes: feito depois deste sprint**, no perfil de produção
+   ([E6-ENTRADA.md](E6-ENTRADA.md)). A matriz passou a usar `examples/sprint1/treasury.ath`.
 2. **Achado novo, corrigido depois deste sprint.** Em `examples/sprint1/entrada.ath`, o pior caso
    estático da E6 (74 tokens) ficava abaixo da estimativa do próprio runtime (87): a moldura do
    prompt não era coberta pela regra de "8 de cabeçalho e 4 por campo". Corrigido em

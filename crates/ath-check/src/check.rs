@@ -164,6 +164,9 @@ pub struct InferCost {
 
 #[derive(Default, Debug, Clone)]
 pub struct Facts {
+    /// O teto de entrada de cada `infer` foi provado em bytes (perfil de produção), não em
+    /// "4 caracteres por token".
+    pub input_bytes: bool,
     /// `let` que vinculam valores lineares (`IdemKey`).
     pub linear_lets: HashSet<Span>,
     /// Custo por amostra de cada nó `infer`, indexado pelo span do nó.
@@ -230,6 +233,10 @@ const BUILTINS: [&str; 9] =
 
 pub struct Ctx<'m> {
     pub m: &'m Module,
+    /// **Perfil de produção.** O teto de entrada de cada `infer` é contado em bytes: um token de
+    /// um tokenizador de bytes cobre ao menos um byte, então os bytes do prompt são teto dos
+    /// tokens, qualquer que seja o texto. Fora dele vale a estimativa de 4 caracteres por token.
+    pub input_bytes: bool,
     pub types: HashMap<String, &'m TypeDecl>,
     pub variants: HashMap<String, (&'m TypeDecl, &'m Variant)>,
     /// v1.0-RC8: o `refine` que inicializa o `let` em curso (só ele pode ter `keeping … as`)
@@ -289,6 +296,7 @@ impl<'m> Ctx<'m> {
     pub fn new(m: &'m Module) -> Self {
         Ctx {
             m,
+            input_bytes: false,
             types: HashMap::new(),
             variants: HashMap::new(),
             let_init: None,
@@ -3732,6 +3740,8 @@ impl<'m> Ctx<'m> {
         // monta (a moldura sai de `ath_syntax::prompt`, a mesma que ele usa) e só então se
         // converte em tokens: o teto nunca fica abaixo da estimativa da execução.
         let mut chars_in: u64 = ath_syntax::prompt::head(&out.display()).chars().count() as u64;
+        // em bytes: a moldura exata e, por caractere de valor, os 4 bytes do pior UTF-8
+        let mut bytes_in: u64 = ath_syntax::prompt::head(&out.display()).len() as u64;
         let mut bounded = true;
         let mut fconf = self.pc_conf;
         for (k, v) in fields {
@@ -3798,6 +3808,7 @@ impl<'m> Ctx<'m> {
                 ath_syntax::prompt::Field::Plain
             };
             chars_in += ath_syntax::prompt::field_frame_chars(&k.name, kind) + fc;
+            bytes_in += ath_syntax::prompt::field(&k.name, kind, "").len() as u64 + 4 * fc;
             acc.meet_from(&t);
             // 28/11 (R4): o rascunho é tão secreto quanto o campo mais secreto do prompt
             acc.join_conf_from(&t);
@@ -3821,7 +3832,7 @@ impl<'m> Ctx<'m> {
         // Contrato Δ estendido: o provedor acrescenta template de chat e esquema de decodificação
         // ao prompt. O overhead declarado entra na janela, no orçamento e na reserva do ARX.
         let overhead = p("overhead") as u64;
-        let mut tok_in = chars_in.div_ceil(4);
+        let mut tok_in = if self.input_bytes { bytes_in } else { chars_in.div_ceil(4) };
         let prompt = tok_in;
         tok_in += overhead;
         if md.prop("overhead").is_some() {

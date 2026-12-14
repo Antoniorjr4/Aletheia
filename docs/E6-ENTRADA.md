@@ -1,5 +1,8 @@
 # E6: o teto estático de entrada passa a ser teto (14/12/2026)
 
+Duas correções: o teto passa a cobrir o prompt que o runtime monta (PR #32) e, no perfil de
+produção, passa a ser contado em bytes.
+
 ## O defeito
 
 Para cada `infer`, o verificador prometia um teto de tokens de entrada calculado assim: 8 tokens
@@ -47,13 +50,38 @@ execução e a folga é de no máximo 4 tokens (arredondamento e a reticência d
   caminho; `examples/sprint1/entrada.ath`, de 74 para 94.
 - As raízes do Codex não mudam (o teto não faz parte do programa).
 
+## O teto em bytes no perfil de produção
+
+"4 caracteres por token" é estimativa, não teto: ideogramas e Unicode raro custam mais de um token
+por caractere. O que vale para qualquer texto é que um token de um tokenizador de bytes cobre ao
+menos um byte, então os bytes do prompt limitam os tokens.
+
+- `athc check <arquivo> --profile prod` prova o orçamento com a entrada de cada `infer` contada em
+  bytes: os bytes exatos da moldura mais 4 bytes (o pior UTF-8) por caractere do teto de cada valor.
+  A saída marca a linha do `infer` com "(em bytes)".
+- `athc run --profile prod` compila com essa mesma prova. Um programa cujo orçamento só fecha com 4
+  caracteres por token não executa em produção (`B0201` ou `B0301` na compilação, antes de qualquer
+  efeito). A reserva em execução pelos bytes do prompt (Sprint 1) continua, agora coberta pelo teto
+  estático.
+- O perfil padrão não muda: nenhum veredito, nenhum número.
+
+Medida que levou a essa escolha (decisão de 14/12/2026): com o teto em bytes valendo sempre, 94 dos
+238 programas aceitos seriam recusados (orçamento ou janela de contexto), inclusive as três
+demonstrações; os tetos crescem cerca de 8 vezes (`demos/01-orcamento/pesquisa.ath`: de 4.684 para
+36.450 tokens). Por isso o teto em bytes vale onde a garantia é exigida, e não em todo lugar.
+
+`examples/sprint1/treasury.ath` é a tesouraria do RC3 com orçamento e janela dimensionados para
+produção (120.000 tokens, janela de 65.536); é o programa da matriz `scripts/sprint1-smoke.sh`.
+`crates/athc/tests/e6_entrada.rs` confere que o teto em bytes cobre os bytes do prompt montado com
+o texto mais pesado em UTF-8 em todos os campos.
+
 ## O que continua aberto
 
-- **A unidade ainda é "4 caracteres por token".** O teto estático e a estimativa do runtime agora
-  concordam, mas os dois continuam otimistas para texto que um tokenizador real cobra acima disso
-  (ideogramas, Unicode raro). A reserva em bytes existe só em execução, sob `--profile prod`. O
-  teto estático em bytes é o próximo passo e muda vereditos, porque multiplica os orçamentos.
-- **O overhead do provedor** (template de chat e esquema) continua declarado no contrato do modelo,
-  não medido.
+- **O teto em bytes é folgado para texto comum** (4 bytes por caractere). Um tipo de texto restrito
+  a ASCII reduziria o teto em 4 vezes para quem precisa de orçamento justo. Proposta a escrever;
+  nada implementado.
+- **A premissa "um token cobre ao menos um byte"** vale para tokenizadores de bytes (BPE sobre
+  UTF-8). Tokens especiais que o provedor acrescenta fora do texto entram pelo `overhead` do
+  contrato do modelo, que continua declarado e não medido.
 - **O runtime Python** monta o mesmo prompt com cópia própria da moldura; a igualdade com o ARX é
-  conferida pelos testes diferenciais, não por construção.
+  conferida pelos testes diferenciais, não por construção. Ele não tem perfil de produção.

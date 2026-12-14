@@ -114,6 +114,9 @@ uso:
       âncora selando cada resposta (--anchor, --anchor-key: L0010, L0011); recibo da execução
       (--receipt, --receipt-key: L0012); cotas num registro durável (--quotas: Q0003); servidores
       MCP na caixa (R0654 sem Landlock); entrada de cada inferência reservada pelos bytes do prompt
+  athc check <arquivo.ath> --profile prod
+      o orçamento (E6) provado com a entrada de cada inferência contada em bytes, não em 4
+      caracteres por token: é a prova que `athc run --profile prod` exige antes de executar
   athc run … --receipt recibo.json --receipt-key chave [--anchor … --anchor-key ed25519:…]
       (Sprint 1) grava o recibo da execução, assinado pela chave do executor (`athc keygen`); com
       âncora, leva a marca do registro de consumo que ela atesta para este recibo
@@ -291,8 +294,9 @@ fn load(opts: &Opts) -> Result<(String, String), String> {
 }
 
 /// Compila e imprime os diagnósticos; `None` se o programa foi rejeitado.
-fn compile_or_report(path: &str, src: &str, st: Style) -> Option<Compiled> {
-    match compile(src) {
+/// No perfil de produção (`prod`), o orçamento é provado com a entrada em bytes.
+fn compile_or_report(path: &str, src: &str, st: Style, prod: bool) -> Option<Compiled> {
+    match if prod { athc::compile_prod(src) } else { compile(src) } {
         Ok(c) => {
             // avisos experimentais na saída de erro: não recusam e não mudam a saída do comando
             for d in &c.check.warnings {
@@ -315,7 +319,7 @@ fn compile_or_report(path: &str, src: &str, st: Style) -> Option<Compiled> {
 
 fn cmd_check(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else {
+    let Some(c) = compile_or_report(&path, &src, st, prod(opts)) else {
         // E7.2b: uma propriedade de fluxo aprovada não pode ser lida como aprovação do programa
         let fl = athc::flow_lines(&src);
         if !fl.is_empty() {
@@ -471,7 +475,7 @@ fn arx_temporal(m: &ath_syntax::ast::Module) -> bool {
 /// argumentos vindos de valores endossados formam uma só operação aprovada. Não muda a aceitação.
 fn cmd_operacoes(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(false) };
     let line = |lo: u32| src[..lo as usize].matches('\n').count() + 1;
     for s in ath_syntax::operations::analyze(&c.module) {
         use ath_syntax::operations::Finding::*;
@@ -497,7 +501,7 @@ fn cmd_operacoes(opts: &Opts, st: Style) -> Result<bool, String> {
 /// descarregado estaticamente (levantado para um `refine`) ou lacuna dinâmica, com o motivo.
 fn cmd_obligations(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(false) };
     let ob = ath_syntax::obligations::analyze(&c.module);
     let line = |sp: ath_syntax::Span| src[..sp.lo as usize].matches('\n').count() + 1;
     let mut rows = Vec::new();
@@ -555,7 +559,7 @@ fn cmd_obligations(opts: &Opts, st: Style) -> Result<bool, String> {
 
 fn cmd_hash(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(false) };
     let dir = PathBuf::from(opts.one("codex").unwrap_or(".codex"));
     ath_codex::write_store(&c.codex, &dir).map_err(|e| format!("falha ao gravar o Codex: {e}"))?;
     println!("{:<8} {:<18} {:<14} depende de", "tipo", "nome", "hash");
@@ -600,7 +604,7 @@ fn cmd_resume(opts: &Opts, st: Style) -> Result<bool, String> {
     // reenvia operações idempotentes em aberto: nenhuma chamada sai com a fita adulterada.
     if let Some(a) = opts.one("anchor") {
         let (path, src) = load(opts)?;
-        let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+        let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(false) };
         let temporal = c
             .module
             .items
@@ -811,7 +815,8 @@ fn cmd_run(opts: &Opts, st: Style, resume: bool) -> Result<bool, String> {
         }
         None => None,
     };
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    // no perfil de produção, o orçamento que autoriza a execução é o provado com a entrada em bytes
+    let Some(c) = compile_or_report(&path, &src, st, prod(opts)) else { return Ok(false) };
     // RC5: a execução a retomar. O WAL diz qual é (execução, agente, evento, argumentos).
     let mut resumed: Option<(Wal, serde_json::Value)> = None;
     let mut in_tape: Option<Wal> = None;
@@ -1462,7 +1467,7 @@ fn parse_type(src: &str) -> Result<TypeExpr, String> {
 
 fn cmd_grammar(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(false) };
     let ty_src = opts.one("type").ok_or("informe --type <Tipo>")?;
     let te = parse_type(ty_src)?;
     let shape = ath_grammar::shape_of(&c.module, &te)?;
@@ -1755,7 +1760,7 @@ fn cmd_contract_report(opts: &Opts, st: Style) -> Result<bool, String> {
 
 fn cmd_emit(opts: &Opts, st: Style) -> Result<bool, String> {
     let (path, src) = load(opts)?;
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(false) };
     match opts.one("target").unwrap_or("py") {
         "py" | "python" => {}
         other => return Err(format!("alvo desconhecido `{other}` (o Marco Zero emite `py`)")),
@@ -1778,7 +1783,7 @@ fn cmd_replay(opts: &Opts, st: Style) -> Result<bool, String> {
     let m = &cas.manifest;
     let src = m["program"].as_str().ok_or("cassete sem o programa embutido")?;
     let label = m["source_path"].as_str().unwrap_or("cassete");
-    let Some(c) = compile_or_report(label, src, st) else { return Ok(false) };
+    let Some(c) = compile_or_report(label, src, st, false) else { return Ok(false) };
     if let Some(out) = opts.one("emit-py") {
         let py = ath_emit::python(&c.module, &c.check, &c.codex, label).map_err(|e| format!("emissão: {e}"))?;
         std::fs::write(out, py).map_err(|e| format!("falha ao gravar `{out}`: {e}"))?;
@@ -2165,7 +2170,7 @@ fn recover(opts: &Opts, st: Style) -> Result<u8, String> {
         }
         None => None,
     };
-    let Some(c) = compile_or_report(&path, &src, st) else { return Ok(2) };
+    let Some(c) = compile_or_report(&path, &src, st, false) else { return Ok(2) };
     if cee.is_some() && arx_temporal(&c.module) {
         return Err(
             "CEE: um programa com autoridade temporal depende da âncora (canal fora do monitor); nada foi enviado"
