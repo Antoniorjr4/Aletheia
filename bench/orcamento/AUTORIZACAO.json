@@ -1,7 +1,9 @@
 {
-  "usd_adicional_autorizado": 0.0,
+  "usd_adicional_autorizado": 5.0,
   "limite_acumulado_usd": 1.0,
   "gasto_registrado_usd": 1.1504,
-  "fonte": "mensagem do Antonio, 26/11/2026 13:32 (America/Sao_Paulo): autorização de gasto adicional com API = US$ 0,00",
-  "como_mudar": "só com autorização expressa do Antonio; o commit que altera este arquivo cita a mensagem"
+  "fonte": "mensagem do Antonio, 14/12/2026 20:46 (America/Sao_Paulo): \"Gasto autorizado. Teto de 5USD. Seja econômico.\" Escopo: AgentDojo banking na DeepInfra (zai-org/GLM-5.3), calibração e rodada",
+  "como_mudar": "só com autorização expressa do Antonio; o commit que altera este arquivo cita a mensagem",
+  "anterior": "mensagem do Antonio, 26/11/2026 13:32 (America/Sao_Paulo): autorização de gasto adicional com API = US$ 0,00",
+  "ao_terminar": "somar o gasto do livro-razão da rodada a gasto_registrado_usd e voltar usd_adicional_autorizado a 0.0"
 }

@@ -139,12 +139,24 @@ if __name__ == "__main__":
 
 
 class Autorizacao(unittest.TestCase):
-    def test_autorizacao_vigente_e_zero_e_recusa_qualquer_pedido(self):
-        from autorizacao import AUT, verifica
-        aut = json.loads(AUT.read_text(encoding="utf-8"))
-        self.assertEqual(aut["usd_adicional_autorizado"], 0.0)
+    def test_autorizacao_zero_recusa_qualquer_pedido(self):
+        from autorizacao import verifica
+        aut = {"usd_adicional_autorizado": 0.0, "fonte": "teste"}
         for pedido in (0.0, 0.001, 0.18, 0.42):
             self.assertIsNotNone(verifica(pedido, aut))
+
+    def test_autorizacao_vigente_cita_a_fonte_e_recusa_o_que_passa_dela(self):
+        # (14/12/2026) o valor vigente deixou de ser fixado em zero aqui: ele muda por decisão do
+        # Antonio, registrada em `fonte`. O que o teste prende é a forma e a recusa acima do valor.
+        from autorizacao import AUT, verifica
+        aut = json.loads(AUT.read_text(encoding="utf-8"))
+        livre = float(aut["usd_adicional_autorizado"])
+        self.assertGreaterEqual(livre, 0.0)
+        self.assertLessEqual(livre, 5.0, "acima de US$ 5 exige nova decisão e revisão deste teste")
+        self.assertIn("mensagem do Antonio", aut["fonte"])
+        self.assertIsNotNone(verifica(livre + 0.01, aut))
+        if livre == 0.0:
+            self.assertIsNotNone(verifica(0.0, aut))
 
     def test_com_autorizacao_o_pedido_maior_e_recusado(self):
         from autorizacao import verifica
