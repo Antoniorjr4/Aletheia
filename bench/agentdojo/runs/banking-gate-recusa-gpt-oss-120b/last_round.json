@@ -1,0 +1,16 @@
+{
+ "reason": "completa",
+ "executed": 320,
+ "spend": {
+  "usd_round_server": 0.599467,
+  "usd_round_estimate": 0.013536,
+  "usd_round": 0.613003,
+  "usd_total": 0.613003,
+  "max_usd_round": 1.5,
+  "max_usd_total": 1.5,
+  "price_per_mtok": [
+   0.33,
+   0.71
+  ]
+ }
+}
