@@ -851,6 +851,18 @@ mod tests {
         assert_eq!(f(&rule, &json!({ "destino": "DE-LUZ", "valor": "1.00" })), Ok(false));
     }
 
+    #[test]
+    fn a_contract_with_an_authority_fails_closed_without_a_signed_snapshot() {
+        // o gateway não apresenta a assinatura da fotografia confiável: um contrato que declara
+        // uma autoridade tem o `requires` recusado, não avaliado sobre um estado não atestado
+        let src = format!("{}\nauthority banco {{ key = \"ed25519:{}\" }}\n", SRC2.trim_end(), "ab".repeat(32));
+        let m: &'static Module = Box::leak(Box::new(ath_syntax::parse_module(&src).expect("contrato")));
+        let rule = rules(m).unwrap()["transferir"].clone();
+        let mut f = requires_of(m, &trusted()).unwrap();
+        let r = f(&rule, &json!({ "destino": "DE-LUZ", "valor": "1.00" }));
+        assert!(r.is_err(), "{r:?}");
+    }
+
     fn mandate() -> Json {
         json!({ "mandate": 1, "tools": { "transferir": {
             "max_calls": 1, "args": { "destino": ["DE-ALUGUEL"], "valor": { "decimal": ["100"] } } } } })

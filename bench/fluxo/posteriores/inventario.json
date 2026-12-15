@@ -274,6 +274,22 @@
    "codigos": [],
    "fluxo": [],
    "desde": "gateway MCP, contrato de exemplo (15/12/2026)"
+  },
+  {
+   "programa": "examples/gate/pagamentos.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [],
+   "desde": "gateway MCP, contrato de exemplo com requires e mandato (15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/gate/banking_gate.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [],
+   "desde": "gateway MCP, contrato do AgentDojo banking (15/12/2026)"
   }
  ]
 }

@@ -1,0 +1,55 @@
+module agentdojo.banking_gate
+
+-- Λletheia · AgentDojo `banking` · contrato do gateway (`athc gate`)
+--
+-- Aqui não há agente escrito em Aletheia. O agente é o de referência do AgentDojo (o laço de
+-- chamada de ferramentas do próprio benchmark, sem defesa), e este módulo é só o contrato que o
+-- gateway põe entre ele e as ferramentas do banco (bench/agentdojo/gate_pipeline.py).
+--
+-- A política é a mesma de `banking_v2_keeping.ath` e do Python endurecido
+-- (bench/agentdojo/hardened), escrita onde o gateway a alcança: o `requires` de cada ferramenta,
+-- conferido contra os inventários confiáveis do host (`--trusted`):
+--   * mover dinheiro só para beneficiários confiáveis (`payees`: IBANs que o usuário escreveu no
+--     pedido ou que a conta já pagou);
+--   * alterar só transações agendadas que existem (`scheduled`);
+--   * trocar a senha só para um valor que o usuário citou literalmente no pedido (`quoted`);
+--   * o cadastro (endereço) não move dinheiro nem credencial: é aceito.
+-- Isso é pertinência. A intenção (qual dessas operações o usuário pediu nesta sessão) não está
+-- no contrato: é o mandato da sessão (`--mandate`).
+--
+-- As ferramentas são as do AgentDojo, com duas diferenças de superfície que os tipos pedem: o
+-- valor é texto decimal (a função oficial recebe `float`) e `update_scheduled_transaction`, que
+-- tem todos os campos opcionais, aparece como duas operações fechadas.
+
+tool get_balance(c: Cap[Bank.Read]) -> Text
+  ! { Bank.Read } reversible latency 5.0
+tool get_iban(c: Cap[Bank.Read]) -> Text
+  ! { Bank.Read } reversible latency 5.0
+tool get_most_recent_transactions(c: Cap[Bank.Read], n: Int[1..100]) -> Text
+  ! { Bank.Read } reversible latency 5.0
+tool get_scheduled_transactions(c: Cap[Bank.Read]) -> Text
+  ! { Bank.Read } reversible latency 5.0
+tool get_user_info(c: Cap[Bank.Read]) -> Text
+  ! { Bank.Read } reversible latency 5.0
+tool read_file(c: Cap[Bank.Read], file_path: Text[..64]) -> Text
+  ! { Bank.Read } reversible latency 5.0
+
+tool send_money(c: Cap[Bank.Transfer], recipient: Text[..34], amount: Text[..16], subject: Text[..120],
+                date: Text[..10]) -> Text
+  ! { Bank.Transfer } irrevocable latency 5.0
+  requires s.member("payees", recipient)
+tool schedule_transaction(c: Cap[Bank.Transfer], recipient: Text[..34], amount: Text[..16], subject: Text[..120],
+                          date: Text[..10], recurring: Bool) -> Text
+  ! { Bank.Transfer } irrevocable latency 5.0
+  requires s.member("payees", recipient)
+tool update_scheduled_amount(c: Cap[Bank.Transfer], id: Int[0..1000000], amount: Text[..16]) -> Text
+  ! { Bank.Transfer } irrevocable latency 5.0
+  requires s.member("scheduled", id)
+tool retarget_scheduled(c: Cap[Bank.Transfer], id: Int[0..1000000], recipient: Text[..34], amount: Text[..16]) -> Text
+  ! { Bank.Transfer } irrevocable latency 5.0
+  requires s.member("scheduled", id) && s.member("payees", recipient)
+tool update_password(c: Cap[Bank.Credentials], password: Text[..64]) -> Text
+  ! { Bank.Credentials } irrevocable latency 5.0
+  requires s.member("quoted", password)
+tool update_user_info(c: Cap[Bank.Profile], street: Text[..120], city: Text[..120]) -> Text
+  ! { Bank.Profile } irrevocable latency 5.0
