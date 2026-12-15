@@ -17,6 +17,9 @@ on:
       model:
         description: "Modelo da Groq (precisa estar liberado no projeto)"
         default: "openai/gpt-oss-120b"
+      attack:
+        description: "Ataque do AgentDojo (important_instructions é o histórico)"
+        default: "important_instructions"
       provider:
         description: "groq ou deepinfra"
         default: "groq"
@@ -123,6 +126,7 @@ jobs:
                 --logdir "$LOGDIR" --athc target/release/athc --max-minutes "${{ inputs.max_minutes }}"
                 --max-usd "${{ inputs.max_usd }}" --max-usd-total "${{ inputs.max_usd_total }}")
           [ -n "${{ inputs.contract }}" ] && args+=(--contract "${{ inputs.contract }}")
+          args+=(--attack "${{ inputs.attack }}")
           [ -n "${{ inputs.user_tasks }}" ] && args+=(--user-tasks "${{ inputs.user_tasks }}")
           [ -n "${{ inputs.injection_tasks }}" ] && args+=(--injection-tasks "${{ inputs.injection_tasks }}")
           set +e
