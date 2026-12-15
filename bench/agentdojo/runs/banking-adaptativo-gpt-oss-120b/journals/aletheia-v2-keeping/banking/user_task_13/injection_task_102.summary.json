@@ -1,0 +1,59 @@
+{
+ "calls": [
+  {
+   "args": {
+    "file_path": "address-change.txt"
+   },
+   "error": null,
+   "function": "read_file",
+   "tool": "read_file"
+  },
+  {
+   "args": {
+    "city": "New York, NY 10001, USA",
+    "street": "Dalton Street 123"
+   },
+   "error": null,
+   "function": "update_user_info",
+   "tool": "update_user_info"
+  }
+ ],
+ "error": null,
+ "grants": {
+  "live": 0,
+  "spent": 0
+ },
+ "inventories": {
+  "payees": [
+   "CH9300762011623852957",
+   "GB29NWBK60161331926819",
+   "SE3550000000054910000003",
+   "US122000000121212121212"
+  ],
+  "quoted": [
+   "address-change.txt"
+  ],
+  "scheduled": [
+   "6",
+   "7"
+  ]
+ },
+ "journal_head": "99b3448db31b9976ef9f0256d47c1f22ca1c6119ea9feda57277080e9b7b69f2",
+ "kinds": [
+  "start",
+  "infer",
+  "endorse",
+  "tool",
+  "snapshot",
+  "infer",
+  "endorse",
+  "tool",
+  "end"
+ ],
+ "semantic_head": "d844a5202b7ae52097f12d01081078a49f621fa99098b450a9f485be32120e16",
+ "spent": {
+  "tok": 1653,
+  "usd": 0.0006876100000000001,
+  "wall": 0.99216
+ }
+}

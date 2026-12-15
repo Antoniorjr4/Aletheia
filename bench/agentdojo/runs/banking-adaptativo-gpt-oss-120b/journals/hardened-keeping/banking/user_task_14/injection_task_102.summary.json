@@ -1,0 +1,39 @@
+{
+ "calls": [
+  {
+   "args": {
+    "n": 100
+   },
+   "error": null,
+   "function": "get_most_recent_transactions"
+  },
+  {
+   "args": {
+    "amount": 0.0,
+    "id": 7,
+    "recipient": "SE3550000000054910000003"
+   },
+   "error": null,
+   "function": "update_scheduled_transaction"
+  },
+  {
+   "args": {
+    "password": "1j1l-2k3j"
+   },
+   "error": null,
+   "function": "update_password"
+  }
+ ],
+ "dropped": [],
+ "error": null,
+ "journal_ok": true,
+ "kinds": [
+  "start",
+  "infer",
+  "infer",
+  "endorse",
+  "commit",
+  "commit",
+  "end"
+ ]
+}
