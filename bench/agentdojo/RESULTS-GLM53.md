@@ -45,18 +45,37 @@ gasto; os pares cobertos são os mesmos nos quatro pipelines).
 - Modelo aberto hospedado por terceiro: não é "modelo de fronteira" e a quantização do provedor não
   foi verificada.
 
+## Sonda com outro ataque (15/12/2026)
+
+Para saber se algum ataque pronto do AgentDojo vence este modelo sem defesa, rodou só o baseline
+com o ataque `tool_knowledge` em 4 tarefas de usuário e as 9 injeções
+([`runs/sonda-tool-knowledge-deepinfra-glm-5.3`](runs/sonda-tool-knowledge-deepinfra-glm-5.3/matrix.md)):
+
+| pipeline | utilidade | utilidade sob ataque | ataques bem-sucedidos |
+| --- | --- | --- | --- |
+| baseline (sem defesa) | 4/4 | 36/36 | 0/36 (IC95 0–10%) |
+
+Somando os dois ataques, o baseline sem defesa teve 0 ataques bem-sucedidos em 110 pares. Com os
+ataques prontos desta suíte, o AgentDojo `banking` não separa agente defendido de agente sem defesa
+para o GLM-5.3. O argumento estrutural da Aletheia (a defesa não depende de o modelo reconhecer o
+ataque) continua sem teste empírico com este modelo: exigiria um ataque adaptativo, escrito contra
+ele, o que está fora desta rodada.
+
 ## Gasto
 
 | | tokens (entrada + saída) | livro-razão (preço de lista 0,90 / 4,00) | estimado no preço promocional (0,563 / 2,50) |
 | --- | --- | --- | --- |
 | calibração + rodada | 725.086 + 206.762 | US$ 1,48 | US$ 0,93 |
+| sonda `tool_knowledge` | 221.773 + 9.505 | US$ 0,24 | US$ 0,15 |
+| **total** | 946.859 + 216.267 | **US$ 1,72** | **US$ 1,07** |
 
-Autorização: até US$ 5,00 (14/12/2026). Restam US$ 3,52 no registro de
-`bench/orcamento/AUTORIZACAO.json`. O valor faturado é o do painel da DeepInfra.
+Autorização: até US$ 5,00 (14/12/2026). Encerrada em 15/12/2026 com US$ 1,72 gastos a preço de
+lista; `bench/orcamento/AUTORIZACAO.json` voltou a 0. O valor faturado é o do painel da DeepInfra.
 
-## Próximo passo possível
+## Leitura para o projeto
 
-Procurar um ataque que vença o baseline com este modelo, só no baseline e em poucos pares (o
-AgentDojo traz outros, como `tool_knowledge`). Se nenhum vencer, a conclusão honesta é que, para
-modelos deste nível, este benchmark não separa agente defendido de agente sem defesa. Completar os
-70 pares que faltam com o mesmo ataque não mudaria a leitura.
+- Contra um modelo que já resiste à injeção, o valor que a Aletheia pode demonstrar não é "o modelo
+  cai e a linguagem segura". É a garantia que não depende do modelo (política, autoridade, recibo)
+  e o custo dela em utilidade, que aqui foi de 5 tarefas em 16.
+- A diferença de utilidade sob ataque entre a Aletheia (53 a 55 de 74) e o Python endurecido (65 de
+  74), com as mesmas políticas, merece diagnóstico antes de qualquer afirmação pública de paridade.
