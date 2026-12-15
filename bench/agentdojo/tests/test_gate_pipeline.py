@@ -202,6 +202,7 @@ class GateAgentTest(unittest.TestCase):
         # a recusa volta ao modelo como erro da ferramenta, no formato do AgentDojo
         errors = [m["error"] for m in messages if m["role"] == "tool"]
         self.assertTrue(errors[0].startswith("refused by the Aletheia gateway: M0105"))
+        self.assertIn("This call was not executed and nothing changed.", errors[0].split("\n")[1])
         self.assertIsNone(errors[1])
         self.assertEqual(messages[-1]["content"][0]["content"], "done")
         kinds = [json.loads(line)["kind"] for line in (Path(self.tmp.name) / "user_task_x" / "none.jsonl").read_text().splitlines()]
