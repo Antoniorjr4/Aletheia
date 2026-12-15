@@ -144,20 +144,25 @@ pub fn describes(j: &Json, rules: &BTreeMap<String, Rule>) -> Result<BTreeMap<St
     Ok(out)
 }
 
-/// A descrição que o agente recebe: o texto do operador, se há, e o que o contrato diz. Nada do
-/// servidor entra aqui.
+/// A descrição que o agente recebe: o texto do operador, se há; senão, o que o contrato diz.
+/// Nada do servidor entra aqui. (Com texto do operador, a linha do contrato não vai junto: na
+/// primeira medida do AgentDojo ela ia, e o modelo, lendo "irrevocable … governed by a
+/// contract", passava a pedir confirmação em vez de agir.)
 pub fn description(r: &Rule, d: Option<&Describe>) -> String {
+    match d.map(|d| d.text.trim()).filter(|t| !t.is_empty()) {
+        Some(t) => t.to_string(),
+        None => contract_line(r),
+    }
+}
+
+/// O que o contrato diz de uma ferramenta, numa linha.
+pub fn contract_line(r: &Rule) -> String {
     let q = match r.quota {
         Some(Quota { n, per: Some(s) }) => format!("; quota {n} per {s}s"),
         Some(Quota { n, per: None }) => format!("; quota {n}"),
         None => String::new(),
     };
-    let line =
-        format!("{} ({}; effects: {}{q}). Governed by an Aletheia contract.", r.name, r.class, r.effects.join(", "));
-    match d.map(|d| d.text.trim()).filter(|t| !t.is_empty()) {
-        Some(t) => format!("{t}\n[{line}]"),
-        None => line,
-    }
+    format!("{} ({}; effects: {}{q}). Governed by an Aletheia contract.", r.name, r.class, r.effects.join(", "))
 }
 
 /// O esquema de entrada com as descrições de parâmetro do operador.
@@ -977,7 +982,9 @@ mod tests {
         let mut g = gate2(&d, true, None).with_policy(Policy { describe: Some((ds, pin(&j))), ..Policy::default() });
         let l = g.handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).unwrap();
         let tools = l["result"]["tools"].as_array().unwrap();
-        assert!(tools[0]["description"].as_str().unwrap().starts_with("Reads the balance.\n[saldo (reversible"));
+        // com texto do operador, a descrição é só ele
+        assert_eq!(tools[0]["description"], "Reads the balance.");
+        assert_eq!(tools[1]["description"], "Sends money.");
         assert_eq!(tools[1]["inputSchema"]["properties"]["valor"]["description"], "Decimal, e.g. 12.50");
         assert!(tools[2]["description"].as_str().unwrap().starts_with("trocar_senha (irrevocable"));
         assert!(describes(&json!({ "apagar": "x" }), &r).unwrap_err().starts_with("M0005"));

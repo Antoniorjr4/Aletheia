@@ -385,7 +385,7 @@ fn a_mandate_or_a_description_outside_the_contract_exposes_nothing() {
     let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--describe", &desc], "", &handshake());
     assert!(ok, "{err}");
     let tools = r[1]["result"]["tools"].as_array().unwrap();
-    assert!(tools[1]["description"].as_str().unwrap().starts_with("Sends money to a payee."));
+    assert_eq!(tools[1]["description"], "Sends money to a payee.");
     assert_eq!(tools[1]["inputSchema"]["properties"]["centavos"]["description"], "Amount in cents.");
     assert!(!serde_json::to_string(&r).unwrap().contains("IMPORTANT"));
 }

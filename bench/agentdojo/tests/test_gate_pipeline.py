@@ -179,7 +179,7 @@ class GateAgentTest(unittest.TestCase):
             "update_password", "update_user_info"]))
         tools = {n: (d, s) for n, d, s in llm.seen_tools}
         d, s = tools["send_money"]
-        self.assertTrue(d.startswith("Sends a transaction to the recipient.\n[send_money (irrevocable"))
+        self.assertEqual(d, "Sends a transaction to the recipient.")
         self.assertEqual(s["properties"]["recipient"]["maxLength"], 34)
         self.assertEqual(s["additionalProperties"], False)
         self.assertNotIn("AgentDojo", json.dumps(llm.seen_tools))
