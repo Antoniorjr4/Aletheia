@@ -1,8 +1,9 @@
 {
-  "usd_adicional_autorizado": 5.0,
+  "usd_adicional_autorizado": 0.0,
   "limite_acumulado_usd": 5.0,
-  "gasto_registrado_usd": 3.5122,
+  "gasto_registrado_usd": 6.4871,
   "fonte": "mensagem do Antonio, 15/12/2026 16:01 (America/Sao_Paulo), no chat do projeto: \"Pode seguir\", em resposta à proposta de rodar o AgentDojo com o tráfego passando pelo `athc gate`, com ataques adaptativos montados depois de ver a defesa, comparando com o Python endurecido, e de fechar a lacuna de intenção; teto de inferência paga de US$ 5 no total",
+  "encerramento": "15/12/2026: medição do AgentDojo pelo `athc gate` encerrada com US$ 2,9749 gastos (preço de lista) dos US$ 5,00 autorizados (duas rodadas adaptativas, a rodada dos ataques oficiais, uma calibração e uma sonda; bench/agentdojo/RESULTS-GATE.md, seção 5); a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio.",
   "como_mudar": "só com autorização expressa do Antonio; o commit que altera este arquivo cita a mensagem",
   "gasto_desta_autorizacao_usd": 0.0,
   "nota_gasto": "livro-razão a preço de lista (Groq gpt-oss-120b 0,33/0,71 conferido em 14/12/2026; DeepInfra GLM-5.3 0,90/4,00); o valor faturado é o do painel do provedor",

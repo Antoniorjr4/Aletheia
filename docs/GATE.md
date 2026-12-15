@@ -105,7 +105,9 @@ registrada e o pedido sai.
     portas, não destinos, e depende de Landlock.
 12. **A medida externa é uma suíte e um modelo.** Ver `bench/agentdojo/RESULTS-GATE.md`: o que o
     AgentDojo `banking` mediu através do gateway, com que modelo, e o que esse resultado não
-    sustenta.
+    sustenta. Dois custos medidos ali: o agente sem reescrita insiste na chamada recusada (cerca
+    de três vezes os tokens do mesmo agente sem gateway) e, desviado por uma injeção, resolve
+    menos tarefas do usuário do que um agente escrito na linguagem.
 
 ## 3. Como experimentar
 
