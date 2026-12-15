@@ -28,8 +28,14 @@ uso:
   athc gate <contrato.ath> --server <comando> --state <dir> [--pins f.json] [--write-pins f.json]
                             [--receipt-key chave] [--timeout s] [--server-env NOME=valor]...
                             [--mcp-sandbox --mcp-read dir --mcp-write dir --mcp-net deny]
+                            [--trusted confiável.json] [--mandate mandato.json] [--describe textos.json]
       gateway MCP por stdio: um agente externo só alcança as ferramentas do contrato, com os
       argumentos dentro dos tipos e a cota contada aqui; journal e recibo em <dir> (docs/GATE.md)
+      --trusted   o estado confiável do operador (inventários): o `requires` de cada ferramenta
+                  é conferido contra ele antes de a chamada sair (M0105)
+      --mandate   o mandato da sessão, escrito antes de o agente ler qualquer dado: quais
+                  ferramentas com efeito, quantas chamadas e com que valores (M0106, M0107)
+      --describe  os textos do operador para as ferramentas e os parâmetros (nada do servidor)
   athc run <arquivo.ath> [--agent A] [--on evento] [--arg literal]...
                          [--world mundo.json] [--models modelos.json] [--journal saída.jsonl]
                          [--provider masked|scripted|openai] [--report relatório.json]
@@ -1596,12 +1602,47 @@ fn cmd_gate(opts: &Opts) -> Result<bool, String> {
     let who = format!("{} · MCP {}", conn.server, conn.version);
     let hidden = conn.tools.len().saturating_sub(rules.len());
     let ledger = arx::quota::QuotaLedger::new(&state.join("quotas.jsonl"));
+    // O que o operador entrega além do contrato. Tudo é lido e conferido antes de qualquer
+    // ferramenta ser exposta; um arquivo que não bate com o contrato recusa a partida (M0005).
+    let digest = |p: &str| -> Result<(serde_json::Value, String), String> {
+        let bytes = std::fs::read(p).map_err(|e| format!("M0005: `{p}`: {e}; nada foi exposto"))?;
+        let j = serde_json::from_slice(&bytes).map_err(|e| format!("M0005: `{p}`: {e}; nada foi exposto"))?;
+        Ok((j, blake3::hash(&bytes).to_hex().to_string()))
+    };
+    let mut policy = arx::gate::Policy::default();
+    if let Some(p) = opts.one("trusted") {
+        let (j, d) = digest(p)?;
+        // o avaliador de `requires` é o do ARX e empresta o módulo pelo processo inteiro
+        let module: &'static ath_syntax::ast::Module = Box::leak(Box::new(c.module.clone()));
+        policy.requires = Some((arx::gate::requires_of(module, &j)?, d));
+    }
+    if let Some(p) = opts.one("mandate") {
+        policy.mandate = Some(arx::gate::Mandate::from_json(&digest(p)?.0, &rules)?);
+    }
+    if let Some(p) = opts.one("describe") {
+        let (j, d) = digest(p)?;
+        policy.describe = Some((arx::gate::describes(&j, &rules)?, d));
+    }
+    let with_requires = rules.values().filter(|r| r.requires).count();
+    let notes = format!(
+        "{}{}",
+        match (&policy.requires, with_requires) {
+            (Some(_), n) => format!(" · {n} `requires` conferido(s) contra o estado confiável"),
+            (None, 0) => String::new(),
+            (None, n) => format!(" · {n} ferramenta(s) com `requires` e sem --trusted: serão recusadas (M0105)"),
+        },
+        match &policy.mandate {
+            Some(m) => format!(" · mandato #{} ({} ferramenta(s) com efeito)", &m.id[..12], m.tools.len()),
+            None => " · sem mandato de sessão".to_string(),
+        }
+    );
     let mut gate =
-        arx::gate::Gate::new(rules, conn, &c.codex.root, &run, &pins, &who, Some(ledger), timeout, Box::new(now_unix));
+        arx::gate::Gate::new(rules, conn, &c.codex.root, &run, &pins, &who, Some(ledger), timeout, Box::new(now_unix))
+            .with_policy(policy);
     let jpath = state.join("journal.jsonl");
     gate.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal `{}`: {e}", jpath.display()))?;
     eprintln!(
-        "athc gate: contrato #{} · execução {run} · servidor {who} · {} ferramenta(s) expostas, {hidden} do servidor não expostas{}{}",
+        "athc gate: contrato #{} · execução {run} · servidor {who} · {} ferramenta(s) expostas, {hidden} do servidor não expostas{}{}{notes}",
         &c.codex.root[..12],
         gate.rules.len(),
         if pinned.is_some() { " · definições conferidas contra as fixações" } else { " · sem arquivo de fixações" },

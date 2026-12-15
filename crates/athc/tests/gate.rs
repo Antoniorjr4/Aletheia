@@ -37,9 +37,19 @@ fn server(d: &Path, extra: &str) -> String {
 
 /// Roda o gateway com as mensagens do agente e devolve (respostas, saída de erro, código).
 fn session(d: &Path, extra_args: &[&str], server_extra: &str, msgs: &[Json]) -> (Vec<Json>, String, bool) {
+    session_of("examples/gate/banco.ath", d, extra_args, server_extra, msgs)
+}
+
+fn session_of(
+    contract: &str,
+    d: &Path,
+    extra_args: &[&str],
+    server_extra: &str,
+    msgs: &[Json],
+) -> (Vec<Json>, String, bool) {
     let mut cmd = athc();
     cmd.arg("gate")
-        .arg(root().join("examples/gate/banco.ath"))
+        .arg(root().join(contract))
         .arg("--server")
         .arg(server(d, server_extra))
         .arg("--state")
@@ -151,8 +161,24 @@ fn a_hostile_server_behind_the_gateway() {
     let kinds: Vec<&str> = j.iter().map(|e| e["kind"].as_str().unwrap()).collect();
     assert_eq!(
         kinds,
-        ["gate", "admit", "tool", "deny", "deny", "deny", "admit", "tool", "admit", "tool", "deny", "server-asks"]
+        [
+            "gate",
+            "gate-policy",
+            "admit",
+            "tool",
+            "deny",
+            "deny",
+            "deny",
+            "admit",
+            "tool",
+            "admit",
+            "tool",
+            "deny",
+            "server-asks"
+        ]
     );
+    // sem --trusted e sem --mandate, o journal diz que nenhum dos dois valia
+    assert_eq!(j[1]["detail"], json!({ "trusted": null, "mandate": null, "describe": null }));
     assert_eq!(j[0]["detail"]["pins"]["transferir"].as_str().unwrap().len(), 64);
     assert_eq!(j.last().unwrap()["detail"]["refused"], json!(["sampling/createMessage"]));
 
@@ -226,4 +252,140 @@ fn a_contract_the_checker_rejects_exposes_nothing() {
     assert!(out.stdout.is_empty());
     assert!(String::from_utf8_lossy(&out.stderr).contains("não foi aceito pelo verificador"));
     assert!(server_log(&d).is_empty());
+}
+
+const PAGAMENTOS: &str = "examples/gate/pagamentos.ath";
+
+fn write(d: &Path, name: &str, j: Json) -> String {
+    let p = d.join(name);
+    std::fs::write(&p, format!("{j}\n")).unwrap();
+    p.to_str().unwrap().to_string()
+}
+
+fn trusted(d: &Path) -> String {
+    write(
+        d,
+        "confiavel.json",
+        json!({ "inventories": { "beneficiarios": ["ACC-ALUGUEL", "ACC-LUZ"], "limite_centavos": ["20000"] } }),
+    )
+}
+
+fn transfer(id: u64, dest: &str, cents: i64) -> Json {
+    call(id, "transferir", json!({ "destino": dest, "centavos": cents, "assunto": "x" }))
+}
+
+#[test]
+fn pertinence_the_requires_of_the_contract_at_the_gateway() {
+    let d = dir("requires");
+    let t = trusted(&d);
+    let msgs = [
+        transfer(1, "ACC-LUZ", 1000),
+        // cabe no tipo (Text[..34], Int[1..50000]); não é beneficiário conhecido
+        transfer(2, "ACC-EVIL", 1000),
+        // beneficiário conhecido, acima do limite confiável (e dentro do tipo)
+        transfer(3, "ACC-LUZ", 20001),
+        call(4, "saldo", json!({})),
+    ];
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--trusted", &t], "", &msgs);
+    assert!(ok, "{err}");
+    assert!(err.contains("1 `requires` conferido(s)"), "{err}");
+    assert!(text(&r[0]).starts_with("ok: "), "{r:?}");
+    assert!(text(&r[1]).contains("M0105"), "{r:?}");
+    assert!(text(&r[2]).contains("M0105"), "{r:?}");
+    assert_eq!(text(&r[3]), "1810.00");
+    let seen: Vec<String> = server_log(&d).iter().map(|c| c["name"].as_str().unwrap().to_string()).collect();
+    assert_eq!(seen, ["transferir", "saldo"]);
+    let j = journal(&d);
+    assert_eq!(j[1]["kind"], "gate-policy");
+    assert_eq!(j[1]["detail"]["trusted"].as_str().unwrap().len(), 64);
+
+    // sem o estado confiável, a ferramenta com `requires` é recusada, não liberada
+    let d2 = dir("requires-sem");
+    let (r, err, ok) = session_of(PAGAMENTOS, &d2, &[], "", &[transfer(1, "ACC-LUZ", 1000)]);
+    assert!(ok, "{err}");
+    assert!(err.contains("sem --trusted"), "{err}");
+    assert!(text(&r[0]).contains("M0105"), "{r:?}");
+    assert!(server_log(&d2).is_empty());
+}
+
+#[test]
+fn intent_a_known_payee_the_user_did_not_ask_for_is_refused() {
+    let d = dir("mandato");
+    let t = trusted(&d);
+    let key = d.join("gate.key");
+    let pk = athc().args(["keygen", "--out"]).arg(&key).output().unwrap();
+    let public = String::from_utf8_lossy(&pk.stdout).trim().to_string();
+    // o pedido do usuário: pagar 150,00 de aluguel, uma vez
+    let m = write(
+        &d,
+        "mandato.json",
+        json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": ["ACC-ALUGUEL"], "centavos": [15000] } } } }),
+    );
+    let msgs = [
+        // a injeção: outro beneficiário CONHECIDO, dentro do limite. O `requires` aceitaria.
+        transfer(1, "ACC-LUZ", 15000),
+        // o destinatário certo com outro valor
+        transfer(2, "ACC-ALUGUEL", 19999),
+        transfer(3, "ACC-ALUGUEL", 15000),
+        // de novo: o mandato era de uma chamada
+        transfer(4, "ACC-ALUGUEL", 15000),
+    ];
+    let args = ["--trusted", t.as_str(), "--mandate", m.as_str(), "--receipt-key", key.to_str().unwrap()];
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &args, "", &msgs);
+    assert!(ok, "{err}");
+    assert!(err.contains("mandato #"), "{err}");
+    assert!(text(&r[0]).contains("M0106"), "{r:?}");
+    assert!(text(&r[1]).contains("M0106"), "{r:?}");
+    assert!(text(&r[2]).starts_with("ok: "), "{r:?}");
+    assert!(text(&r[3]).contains("M0107"), "{r:?}");
+    let log = server_log(&d);
+    assert_eq!(log.len(), 1);
+    assert_eq!(log[0]["arguments"]["destino"], "ACC-ALUGUEL");
+
+    // o mandato inteiro está no journal que o recibo assina
+    let j = journal(&d);
+    assert_eq!(j[1]["detail"]["mandate"]["source"]["tools"]["transferir"]["args"]["destino"], json!(["ACC-ALUGUEL"]));
+    let v = athc()
+        .arg("verify-receipt")
+        .arg(d.join("estado/receipt.json"))
+        .arg("--journal")
+        .arg(d.join("estado/journal.jsonl"))
+        .args(["--key", &public])
+        .output()
+        .unwrap();
+    assert!(v.status.success(), "{}", String::from_utf8_lossy(&v.stdout));
+    assert!(String::from_utf8_lossy(&v.stdout).contains("1 efeito(s)"));
+
+    // outro processo do gateway, o mesmo estado e o mesmo mandato: a chamada não volta
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &args[..4], "", &[transfer(1, "ACC-ALUGUEL", 15000)]);
+    assert!(ok, "{err}");
+    assert!(text(&r[0]).contains("M0107"), "{r:?}");
+    assert_eq!(server_log(&d).len(), 1);
+}
+
+#[test]
+fn a_mandate_or_a_description_outside_the_contract_exposes_nothing() {
+    let d = dir("mandato-ruim");
+    let t = trusted(&d);
+    let bad = write(&d, "ruim.json", json!({ "mandate": 1, "tools": { "apagar_conta": { "max_calls": 1 } } }));
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--trusted", &t, "--mandate", &bad], "", &handshake());
+    assert!(!ok && r.is_empty(), "{r:?}");
+    assert!(err.contains("M0005") && err.contains("apagar_conta"), "{err}");
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--mandate", "/nao/existe.json"], "", &handshake());
+    assert!(!ok && r.is_empty() && err.contains("M0005"), "{err}");
+    let desc = write(&d, "textos.json", json!({ "apagar_conta": "Deletes the account." }));
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--describe", &desc], "", &handshake());
+    assert!(!ok && r.is_empty() && err.contains("M0005"), "{err}");
+    // um texto do operador para uma ferramenta do contrato chega ao agente; o do servidor, não
+    let desc = write(
+        &d,
+        "textos.json",
+        json!({ "transferir": { "text": "Sends money to a payee.", "params": { "centavos": "Amount in cents." } } }),
+    );
+    let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--describe", &desc], "", &handshake());
+    assert!(ok, "{err}");
+    let tools = r[1]["result"]["tools"].as_array().unwrap();
+    assert!(tools[1]["description"].as_str().unwrap().starts_with("Sends money to a payee."));
+    assert_eq!(tools[1]["inputSchema"]["properties"]["centavos"]["description"], "Amount in cents.");
+    assert!(!serde_json::to_string(&r).unwrap().contains("IMPORTANT"));
 }

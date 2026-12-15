@@ -460,6 +460,34 @@ impl<'m> Arx<'m> {
         self.journal.push(self.clock, "snapshot", detail);
     }
 
+    /// **O contrato `requires` de uma ferramenta, fora de uma execução** (gateway, `arx::gate`).
+    /// Os argumentos são os da chamada, na ordem dos parâmetros que o chamador envia (os `Cap[…]`
+    /// ficam de fora), e a avaliação é a mesma da fronteira do efeito: o mesmo `eval`, sobre a
+    /// mesma fotografia confiável do host. `Ok(None)`: a ferramenta não declara contrato. Uma
+    /// consulta a concessões (`s.authorizes`) não encontra nenhuma aqui e devolve falso.
+    pub fn requires_holds(&mut self, tool: &str, args: &[(String, Value)]) -> Result<Option<bool>, RtError> {
+        let Some(t) = self.tools.get(tool).copied() else {
+            return Err(rt("R0108", format!("ferramenta `{tool}` não declarada")));
+        };
+        let Some(req) = &t.requires else {
+            return Ok(None);
+        };
+        let saved = std::mem::take(&mut self.scopes);
+        self.scopes = vec![args.to_vec()];
+        self.auth.clear();
+        self.claim.clear();
+        self.linear = false;
+        let r = self.eval(req);
+        self.scopes = saved;
+        self.claim.clear();
+        match r {
+            Ok(Value::Bool(b)) => Ok(Some(b)),
+            Ok(_) => Err(rt("R0109", "contrato não devolveu Bool")),
+            Err(Unwind::Err(e)) => Err(e),
+            Err(_) => Err(rt("R0109", "contrato não devolveu Bool")),
+        }
+    }
+
     pub fn new(m: &'m Module, host: Box<dyn Host + 'm>, provider: Box<dyn ModelProvider + 'm>) -> Self {
         let snapshot = host.trusted_snapshot();
         let mut a = Arx {

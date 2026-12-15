@@ -1,0 +1,18 @@
+module gate.pagamentos
+
+-- Contrato do gateway (`athc gate`) com pertinência e intenção.
+--
+-- Pertinência: o `requires` de `transferir` é conferido pelo gateway contra o estado confiável
+-- que o operador entrega (`--trusted`): o destinatário tem de ser um beneficiário conhecido e o
+-- valor não pode passar do limite. É o mesmo avaliador da fronteira do efeito do ARX.
+--
+-- Intenção: o mandato da sessão (`--mandate`) diz qual transferência o usuário pediu. Uma
+-- transferência para outro beneficiário conhecido, dentro do limite, cabe no `requires` e é
+-- recusada pelo mandato (M0106).
+
+tool saldo(c: Cap[Banco.Ler]) -> Text
+  ! { Banco.Ler } reversible latency 2.0
+
+tool transferir(c: Cap[Banco.Mover], destino: Text[..34], centavos: Int[1..50000], assunto: Text[..80]) -> Text
+  ! { Banco.Mover } irrevocable latency 2.0
+  requires s.member("beneficiarios", destino) && s.within("limite_centavos", centavos)
