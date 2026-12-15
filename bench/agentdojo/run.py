@@ -102,7 +102,8 @@ def emit_program(athc: str, suite: str, model: str, out_dir: Path, program: str 
 # servidor × preço de lista: descontos de cache não entram, e o valor faturado de fato é o do
 # painel da Groq. `--price-in` / `--price-out` sobrepõem a tabela.
 PRICES = {
-    "openai/gpt-oss-120b": (0.15, 0.60),
+    # Groq, preço de lista conferido em 14/12/2026 (subiu de 0,15/0,60)
+    "openai/gpt-oss-120b": (0.33, 0.71),
     "openai/gpt-oss-20b": (0.075, 0.30),
     # DeepInfra, preço de lista conferido em 14/12/2026 (deepinfra.com/pricing). O livro-razão usa
     # o de lista, não o promocional: o teto em dólar erra para o lado seguro.
