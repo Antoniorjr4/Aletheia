@@ -1,12 +1,13 @@
 {
-  "usd_adicional_autorizado": 0.1,
+  "usd_adicional_autorizado": 0.0,
   "limite_acumulado_usd": 1.0,
-  "gasto_registrado_usd": 2.8676,
+  "gasto_registrado_usd": 2.8913,
   "fonte": "mensagem do Antonio (cartão de decisão), 14/12/2026 23:58 (America/Sao_Paulo): \"Corrigir e confirmar, teto US$ 0,10\". Escopo: repetir a tarefa 2 do AgentDojo banking no zai-org/GLM-5.3 (DeepInfra) com o esquema na ordem da declaração",
   "como_mudar": "só com autorização expressa do Antonio; o commit que altera este arquivo cita a mensagem",
   "anterior": "mensagem do Antonio, 26/11/2026 13:32 (America/Sao_Paulo): autorização de gasto adicional com API = US$ 0,00",
-  "gasto_desta_autorizacao_usd": 0.0,
+  "gasto_desta_autorizacao_usd": 0.0237,
   "nota_gasto": "livro-razão a preço de lista da DeepInfra (0,90/4,00); com o preço promocional de 14/12/2026 (0,563/2,50) a cobrança estimada é menor; o valor faturado é o do painel da DeepInfra",
   "anterior_2": "mensagem do Antonio, 14/12/2026 20:46 (America/Sao_Paulo): \"Gasto autorizado. Teto de 5USD. Seja econômico.\" Escopo: AgentDojo banking na DeepInfra (zai-org/GLM-5.3), calibração e rodada",
-  "encerramento_anterior": "15/12/2026: rodada e sonda encerradas com US$ 1,72 gastos (preço de lista) dos US$ 5,00 autorizados em 14/12/2026; a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio."
+  "encerramento_anterior": "15/12/2026: rodada e sonda encerradas com US$ 1,72 gastos (preço de lista) dos US$ 5,00 autorizados em 14/12/2026; a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio.",
+  "encerramento": "15/12/2026: confirmação encerrada com US$ 0,0237 gastos (preço de lista) dos US$ 0,10 autorizados; a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio."
 }
