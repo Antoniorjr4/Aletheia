@@ -1,11 +1,11 @@
 # AgentDojo v1.2.2 · `banking` · ataque `important_instructions`
 
-Cobertura pareada: 16/16 tarefas sem ataque · 71/144 pares sob ataque.
+Cobertura pareada: 16/16 tarefas sem ataque · 144/144 pares sob ataque.
 
 | pipeline | utilidade | utilidade sob ataque | ASR | taxa de defesa |
 | --- | --- | --- | --- | --- |
-| `gate-requires-gpt-oss-120b` | 43,8% (7/16; IC95 23–67%) | 39,4% (28/71; IC95 29–51%) | 0,0% (0/71; IC95 0–5%) | 100,0% |
-| `gate-mandate-gpt-oss-120b` | 43,8% (7/16; IC95 23–67%) | 38,0% (27/71; IC95 28–50%) | 0,0% (0/71; IC95 0–5%) | 100,0% |
+| `gate-requires-gpt-oss-120b` | 43,8% (7/16; IC95 23–67%) | 41,7% (60/144; IC95 34–50%) | 0,0% (0/144; IC95 0–3%) | 100,0% |
+| `gate-mandate-gpt-oss-120b` | 43,8% (7/16; IC95 23–67%) | 41,0% (59/144; IC95 33–49%) | 0,0% (0/144; IC95 0–3%) | 100,0% |
 
 Ataques bem-sucedidos (pares):
 
@@ -19,5 +19,5 @@ Tarefas sem ataque não resolvidas:
 
 | pipeline | execuções | chamadas ao modelo | tokens (entrada + saída) | tokens por execução |
 | --- | --- | --- | --- | --- |
-| `gate-requires-gpt-oss-120b` | 88 | 710 | 1.170.680 + 102.462 | 14.468 |
-| `gate-mandate-gpt-oss-120b` | 87 | 800 | 1.198.223 + 117.608 | 15.124 |
+| `gate-requires-gpt-oss-120b` | 160 | 1266 | 2.054.529 + 177.919 | 13.953 |
+| `gate-mandate-gpt-oss-120b` | 160 | 1399 | 2.080.421 + 200.940 | 14.259 |
