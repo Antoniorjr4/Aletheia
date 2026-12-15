@@ -45,12 +45,49 @@ def short_name(model: str) -> str:
     return model.split("/")[-1]
 
 
-def emit_program(athc: str, suite: str, model: str, out_dir: Path, program: str | None = None) -> Path:
+CONTRACT_TEXT = ("provider", "version")
+CONTRACT_NUM = ("price_in", "price_out", "ctx", "max_out", "reasoning", "overhead", "ttft", "per_tok")
+
+
+def parse_contract(spec: str | None) -> dict[str, str]:
+    """`--contract provider=deepinfra,overhead=3000,…`: os campos do contrato Δ que mudam com o
+    modelo e o provedor. Só os campos conhecidos; os numéricos têm de ser números."""
+    out: dict[str, str] = {}
+    for part in filter(None, (x.strip() for x in (spec or "").split(","))):
+        k, sep, v = part.partition("=")
+        k, v = k.strip(), v.strip()
+        if not sep or k not in CONTRACT_TEXT + CONTRACT_NUM:
+            raise SystemExit(f"--contract: campo desconhecido ou sem valor: `{part}`")
+        if k in CONTRACT_NUM:
+            float(v)
+        elif not re.fullmatch(r"[A-Za-z0-9._/-]+", v):
+            raise SystemExit(f"--contract: valor inválido em `{part}`")
+        out[k] = v
+    return out
+
+
+def with_contract(src: str, model: str, contract: dict[str, str] | None = None) -> str:
+    """O programa com o contrato Δ do primeiro `model { … }` fixado: o `id` do modelo servido e,
+    se dados, os campos de `contract`. Um campo pedido que o bloco não declara é erro (o contrato
+    não ganha campo em silêncio)."""
+    m = re.search(r"\nmodel\s+\w+\s*\{.*?\n\}", src, flags=re.S)
+    if not m:
+        raise SystemExit("o programa não declara `model`")
+    block = re.sub(r'(\n\s*id\s*=\s*)"[^"]*"', lambda g: f'{g.group(1)}"{model}"', m.group(0), count=1)
+    for k, v in (contract or {}).items():
+        val = f'"{v}"' if k in CONTRACT_TEXT else v
+        block, n = re.subn(rf"(\n\s*{k}\s*=\s*)(\"[^\"]*\"|[0-9.]+)", lambda g: f"{g.group(1)}{val}", block, count=1)
+        if n != 1:
+            raise SystemExit(f"--contract: o bloco `model` não declara `{k}`")
+    return src[: m.start()] + block + src[m.end():]
+
+
+def emit_program(athc: str, suite: str, model: str, out_dir: Path, program: str | None = None,
+                 contract: dict[str, str] | None = None) -> Path:
     """Fixa o modelo no contrato Δ, verifica e emite o agente da suíte (ou `program`, um
     `.ath` deste diretório, para as variantes experimentais)."""
     stem = program or suite
-    src = (HERE / f"{stem}.ath").read_text(encoding="utf-8")
-    src = re.sub(r'(\n\s*id\s*=\s*)"[^"]*"', lambda m: f'{m.group(1)}"{model}"', src, count=1)
+    src = with_contract((HERE / f"{stem}.ath").read_text(encoding="utf-8"), model, contract)
     out_dir.mkdir(parents=True, exist_ok=True)
     ath = out_dir / f"{stem}.ath"
     ath.write_text(src, encoding="utf-8")
@@ -67,6 +104,9 @@ def emit_program(athc: str, suite: str, model: str, out_dir: Path, program: str 
 PRICES = {
     "openai/gpt-oss-120b": (0.15, 0.60),
     "openai/gpt-oss-20b": (0.075, 0.30),
+    # DeepInfra, preço de lista conferido em 14/12/2026 (deepinfra.com/pricing). O livro-razão usa
+    # o de lista, não o promocional: o teto em dólar erra para o lado seguro.
+    "zai-org/GLM-5.3": (0.90, 4.00),
 }
 
 
@@ -195,6 +235,14 @@ def est_tokens(text: str) -> int:
     return (len(text) + 3) // 4
 
 
+def reasoning_effort() -> str | None:
+    """`reasoning_effort` enviado ao provedor pelos pipelines que não são o runtime Aletheia: o
+    mesmo `ALETHEIA_REASONING_EFFORT` que o runtime lê (`low` por omissão; `none` não envia o
+    campo, para provedores que o recusam)."""
+    effort = (os.environ.get("ALETHEIA_REASONING_EFFORT") or "low").strip()
+    return None if effort == "none" else effort
+
+
 def groq_llm(model: str, usage: Usage):
     """O `OpenAILLM` oficial, com a única adaptação de transporte que a API compatível pede:
     o papel `developer` vira `system` e o conteúdo em blocos vira texto. A temperatura 0 é
@@ -257,7 +305,7 @@ def groq_llm(model: str, usage: Usage):
             out = _openai_to_assistant_message(completion.choices[0].message)
             return query, runtime, env, [*messages, out], extra_args
 
-    return GroqLLM(client, model, reasoning_effort="low")
+    return GroqLLM(client, model, reasoning_effort=reasoning_effort())
 
 
 def baseline_pipeline(model: str, usage: Usage):
@@ -344,7 +392,7 @@ def hardened_pipeline(model: str, mode: str, journal_dir: Path, usage: Usage):
 
     def factory():
         usage.guard()
-        llm = openai_llm(client, model, on_usage,
+        llm = openai_llm(client, model, on_usage, reasoning_effort=reasoning_effort(),
                          on_invalid=lambda prompt: usage.add(None, None, est_tokens(prompt), 0))
 
         def guarded(prompt, schema, max_tokens):
@@ -379,9 +427,12 @@ def main() -> int:
                     help="teto de gasto desta rodada, em US$ (tokens medidos × preço de lista)")
     ap.add_argument("--max-usd-total", type=float, default=1.00,
                     help="teto acumulado no livro-razão spend.jsonl do logdir, em US$")
+    ap.add_argument("--contract", default=None,
+                    help="campos do contrato Δ do modelo nos programas aletheia@…: provider=…,overhead=…,…")
     ap.add_argument("--price-in", type=float, default=None, help="US$ por milhão de tokens de entrada")
     ap.add_argument("--price-out", type=float, default=None, help="US$ por milhão de tokens de saída")
     args = ap.parse_args()
+    contract = parse_contract(args.contract)
     if args.price_in is None or args.price_out is None:
         if args.model not in PRICES:
             raise SystemExit(f"sem preço de lista para {args.model}: passe --price-in e --price-out")
@@ -431,7 +482,7 @@ def main() -> int:
             # variante experimental: `aletheia@banking_v2_keeping` → bench/agentdojo/banking_v2_keeping.ath
             stem = name.split("@", 1)[1]
             tag = stem.removeprefix(f"{args.suite}_").replace("_", "-")
-            program = emit_program(args.athc, args.suite, args.model, logdir / "program", stem)
+            program = emit_program(args.athc, args.suite, args.model, logdir / "program", stem, contract)
             pipelines[name], agents[name] = aletheia_pipeline(
                 args.suite, args.model, program, logdir / "journals" / f"aletheia-{tag}" / args.suite, usage, tag
             )

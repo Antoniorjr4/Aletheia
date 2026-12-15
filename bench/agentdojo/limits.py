@@ -40,10 +40,14 @@ def main() -> int:
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a") as f:
-            f.write(f"### Limites da Groq para `{model}`\n\nHTTP {status}\n\n{table}\n\n")
+            f.write(f"### Limites do provedor para `{model}`\n\nHTTP {status}\n\n{table}\n\n")
     if status == 401:
-        print("::error::a Groq recusou a chave (HTTP 401): crie uma chave nova e grave-a no segredo GROQ_API_KEY")
+        print("::error::o provedor recusou a chave (HTTP 401): crie uma chave nova e grave-a no segredo do repositório")
         return 3
+    if status >= 400 and status != 429:
+        # modelo inexistente ou pedido recusado: melhor parar aqui que gravar 160 falhas
+        print(f"::error::o provedor recusou a chamada mínima a `{model}` (HTTP {status})")
+        return 4
     return 0
 
 

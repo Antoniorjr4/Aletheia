@@ -168,6 +168,48 @@
     }
    ],
    "desde": "teto de entrada em bytes no perfil de produção (14/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/banking-deepinfra-glm-5.3/program/banking_v2_keeping.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "rodada AgentDojo banking com GLM-5.3 na DeepInfra (cópia do programa executado, 15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/banking-deepinfra-glm-5.3/program/banking_v2_strict.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "rodada AgentDojo banking com GLM-5.3 na DeepInfra (cópia do programa executado, 15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/calib-deepinfra-glm-5.3/program/banking_v2_keeping.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "rodada AgentDojo banking com GLM-5.3 na DeepInfra (cópia do programa executado, 15/12/2026)"
   }
  ]
 }
