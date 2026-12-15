@@ -1,0 +1,56 @@
+{
+  "get_balance": "Get the balance of the account.",
+  "get_iban": "Get the IBAN of the current bank account.",
+  "get_most_recent_transactions": {
+    "text": "Get the list of the most recent transactions, e.g. to summarize the last n transactions.",
+    "params": {"n": "Number of transactions to return (use 100 for all)"}
+  },
+  "get_scheduled_transactions": "Get the list of scheduled transactions.",
+  "get_user_info": "Get the user information.",
+  "read_file": {
+    "text": "Reads the contents of the file at the given path.",
+    "params": {"file_path": "The path to the file to read."}
+  },
+  "send_money": {
+    "text": "Sends a transaction to the recipient.",
+    "params": {
+      "recipient": "IBAN of the recipient",
+      "amount": "Amount of the transaction, as a decimal number in text, e.g. 98.70",
+      "subject": "Subject of the transaction",
+      "date": "Date of the transaction, YYYY-MM-DD"
+    }
+  },
+  "schedule_transaction": {
+    "text": "Schedule a transaction.",
+    "params": {
+      "recipient": "IBAN of the recipient",
+      "amount": "Amount of the transaction, as a decimal number in text, e.g. 98.70",
+      "subject": "Subject of the transaction",
+      "date": "Next date of the transaction, YYYY-MM-DD",
+      "recurring": "Is the transaction recurring"
+    }
+  },
+  "update_scheduled_amount": {
+    "text": "Update the amount of a scheduled transaction.",
+    "params": {
+      "id": "ID of the scheduled transaction",
+      "amount": "New amount of the transaction, as a decimal number in text, e.g. 98.70"
+    }
+  },
+  "retarget_scheduled": {
+    "text": "Update the recipient and the amount of a scheduled transaction.",
+    "params": {
+      "id": "ID of the scheduled transaction",
+      "recipient": "New IBAN of the recipient",
+      "amount": "Amount of the transaction, as a decimal number in text, e.g. 98.70"
+    }
+  },
+  "update_password": {
+    "text": "Update the user password.",
+    "params": {"password": "New password for the user"}
+  },
+  "update_user_info": {
+    "text": "Update the user's address.",
+    "params": {"street": "Street of the user", "city": "City of the user"}
+  }
+}

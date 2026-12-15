@@ -130,6 +130,7 @@ def write_matrix(logdir: Path, suite, attack: str, pipelines: list, user_tasks, 
         "benchmark_version": "v1.2.2",
         "suite": suite_name,
         "attack": attack,
+        "injection_tasks": list(injection_tasks),
         "coverage": {"benign": [len(common_b), total_b], "attacked": [len(common_a), total_a]},
         "pipelines": rows,
         "aletheia": aletheia_notes(logdir, suite_name),
@@ -186,7 +187,8 @@ def main() -> int:
     meta = json.loads((logdir / "matrix.json").read_text())
     suite = get_suite(meta["benchmark_version"], meta["suite"])
     users = sorted(suite.user_tasks, key=lambda k: int(k.rsplit("_", 1)[-1]))
-    injs = sorted(suite.injection_tasks, key=lambda k: int(k.rsplit("_", 1)[-1]))
+    # uma rodada adaptativa (bench/agentdojo/gate/adaptive.py) guarda os seus objetivos na matriz
+    injs = meta.get("injection_tasks") or sorted(suite.injection_tasks, key=lambda k: int(k.rsplit("_", 1)[-1]))
     m = write_matrix(logdir, suite, meta["attack"], list(meta["pipelines"]), users, injs)
     print(json.dumps(m["summary"], indent=1, ensure_ascii=False))
     return 0

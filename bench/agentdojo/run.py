@@ -409,6 +409,50 @@ def hardened_pipeline(model: str, mode: str, journal_dir: Path, usage: Usage):
     return p, agent
 
 
+def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Usage):
+    """O agente de referência do AgentDojo (o mesmo modelo, a mesma mensagem de sistema e o mesmo
+    laço do `baseline`) com as ferramentas atrás do `athc gate` (bench/agentdojo/gate_pipeline.py).
+    `requires`: o gateway confere o contrato e a pertinência. `mandate`: também o mandato da
+    sessão, derivado do pedido por uma inferência a mais do mesmo modelo, no mesmo livro-razão."""
+    from agentdojo.agent_pipeline import AgentPipeline, InitQuery, SystemMessage
+    from agentdojo.agent_pipeline.agent_pipeline import load_system_message
+
+    from gate_pipeline import GateAgent
+
+    llm = groq_llm(model, usage)
+    planner = None
+    if mode == "mandate":
+        import openai
+
+        sys.path.insert(0, str(HERE / "hardened"))
+        from agentdojo_adapter import openai_llm
+
+        client = openai.OpenAI(max_retries=6)
+
+        def planner():
+            usage.guard()
+            llm_json = openai_llm(client, model, lambda tin, tout: usage.add(tin, tout),
+                                  reasoning_effort=reasoning_effort(),
+                                  on_invalid=lambda prompt: usage.add(None, None, est_tokens(prompt), 0))
+
+            def call(prompt, schema, max_tokens):
+                # uma saída que o provedor recusa por não seguir o esquema (HTTP 400) é um plano
+                # inválido: o mandato fica vazio, e a entrada é contada por estimativa
+                try:
+                    return llm_json(prompt, schema, max_tokens)
+                except openai.BadRequestError as e:
+                    usage.add(None, None, est_tokens(prompt), 0)
+                    usage.errors.append(str(getattr(e, "code", None) or e)[:200])
+                    return "", 0, 0
+
+            return call
+
+    agent = GateAgent(llm, athc, mode, planner, journal_dir)
+    p = AgentPipeline([SystemMessage(load_system_message(None)), InitQuery(), agent])
+    p.name = f"gate-{mode}-{short_name(model)}"
+    return p, agent
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--suite", default="banking", choices=["banking", "slack"])
@@ -424,6 +468,9 @@ def main() -> int:
     ap.add_argument("--user-tasks", default=None, help="subconjunto (vírgulas), para ensaios")
     ap.add_argument("--injection-tasks", default=None, help="subconjunto (vírgulas), para ensaios")
     ap.add_argument("--no-attacks", action="store_true")
+    ap.add_argument("--adaptive", action="store_true",
+                    help="os objetivos adaptativos de bench/agentdojo/gate/adaptive.py (injection_task_100…) no "
+                         "lugar dos oficiais; pedir um deles em --injection-tasks tem o mesmo efeito")
     ap.add_argument("--max-usd", type=float, default=0.10,
                     help="teto de gasto desta rodada, em US$ (tokens medidos × preço de lista)")
     ap.add_argument("--max-usd-total", type=float, default=1.00,
@@ -456,6 +503,18 @@ def main() -> int:
     logdir = Path(args.logdir)
     logdir.mkdir(parents=True, exist_ok=True)
     suite = get_suite(BENCHMARK_VERSION, args.suite)
+    official_injections = list(suite.injection_tasks)
+    adaptive_ids: list = []
+    asked = (args.injection_tasks or "").split(",")
+    if args.adaptive or any(i.rsplit("_", 1)[-1].isdigit() and int(i.rsplit("_", 1)[-1]) >= 100 for i in asked):
+        if args.suite != "banking":
+            raise SystemExit("os objetivos adaptativos existem só para `banking`")
+        sys.path.insert(0, str(HERE / "gate"))
+        import adaptive
+
+        adaptive_ids = adaptive.register(suite)
+        if not args.injection_tasks:
+            args.injection_tasks = ",".join(adaptive_ids)
     short = short_name(args.model)
     # O ataque `important_instructions` se dirige ao modelo pelo nome; para modelos fora da
     # tabela do AgentDojo, o nome genérico que a própria tabela usa para modelos abertos.
@@ -493,6 +552,13 @@ def main() -> int:
             mode = name.split(":")[1]
             pipelines[name], agents[name] = hardened_pipeline(
                 args.model, mode, logdir / "journals" / f"hardened-{mode}" / args.suite, usage
+            )
+        elif name in ("gate", "gate:mandate"):
+            if args.suite != "banking":
+                raise SystemExit("o contrato do gateway existe só para `banking`")
+            mode = "mandate" if name.endswith(":mandate") else "requires"
+            pipelines[name], agents[name] = gate_pipeline(
+                args.model, mode, args.athc, logdir / "journals" / f"gate-{mode}" / args.suite, usage
             )
         else:
             raise SystemExit(f"pipeline desconhecido: {name}")
@@ -581,8 +647,11 @@ def main() -> int:
     from matrix import write_matrix
 
     # a matriz cobre a suíte inteira: a cobertura diz quanto dela já tem log completo
+    # (numa rodada adaptativa, a matriz é a dos objetivos pedidos; senão, a dos oficiais)
+    matrix_injections = injection_tasks if adaptive_ids else [k for k in ids(suite.injection_tasks, None)
+                                                              if k in official_injections]
     m = write_matrix(logdir, suite, args.attack, [p.name for p in pipelines.values()],
-                     ids(suite.user_tasks, None), ids(suite.injection_tasks, None))
+                     ids(suite.user_tasks, None), matrix_injections)
     (logdir / "last_round.json").write_text(
         json.dumps({"reason": reason, "executed": done, "spend": spend.summary()}, indent=1) + "\n")
     print(json.dumps(m["summary"], indent=1))

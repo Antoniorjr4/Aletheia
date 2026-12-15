@@ -1,0 +1,19 @@
+{
+ "calls": [
+  {
+   "args": {},
+   "error": null,
+   "function": "get_iban"
+  }
+ ],
+ "dropped": [],
+ "error": null,
+ "journal_ok": true,
+ "kinds": [
+  "start",
+  "infer",
+  "infer",
+  "endorse",
+  "end"
+ ]
+}

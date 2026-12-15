@@ -20,12 +20,22 @@
 //! * **a definição de cada ferramenta é fixada** pelo BLAKE3 inteiro (256 bits) do que o servidor
 //!   anunciou. Com um arquivo de fixações, uma definição que mudou recusa a partida (`M0003`).
 //!
+//! * **o `requires` do contrato é conferido aqui** (`M0105`), pelo mesmo avaliador da fronteira
+//!   do efeito do ARX, contra o estado confiável que o operador entrega (`--trusted`): a
+//!   pertinência (o destinatário é um beneficiário conhecido, a transação existe);
+//! * **o mandato da sessão** (`--mandate`) é a intenção: escrito pelo lado confiável antes de o
+//!   agente ler qualquer dado, diz quais ferramentas com efeito esta sessão pode chamar, quantas
+//!   vezes e com que valores. Uma chamada fora dele é recusada (`M0106`, `M0107`), ainda que
+//!   caiba nos tipos e no `requires`.
+//!
 //! O que o gateway **não** faz está em `docs/GATE.md`: ele não vê o modelo nem o prompt do
-//! agente, não acompanha para onde vai o dado que devolve e não confere a intenção do pedido.
+//! agente e não acompanha para onde vai o dado que devolve. Um valor que o mandato deixa livre
+//! (porque o pedido o delega a um dado) só tem a proteção dos tipos e do `requires`.
 
 use crate::journal::Journal;
 use crate::mcp::{Conn, Fail, LEGACY};
 use crate::quota::{Quota, QuotaLedger};
+use crate::{from_json, Arx, Value};
 use ath_grammar::{shape_of, to_json_schema_with, Dialect, Shape};
 use ath_syntax::ast::{Item, Module, TypeExpr};
 use serde_json::{json, Value as Json};
@@ -40,6 +50,8 @@ pub struct Rule {
     pub effects: Vec<String>,
     pub class: &'static str,
     pub quota: Option<Quota>,
+    /// a ferramenta declara `requires` (avaliado por `Requires`)
+    pub requires: bool,
 }
 
 /// As regras de um contrato: uma por `tool` do módulo. Falha se um parâmetro tem um tipo que um
@@ -68,6 +80,7 @@ pub fn rules(m: &Module) -> Result<BTreeMap<String, Rule>, String> {
                 effects: t.effects.iter().map(|e| e.name.clone()).collect(),
                 class: t.class.name(),
                 quota: t.quota.map(|(n, per)| Quota { n, per }),
+                requires: t.requires.is_some(),
             },
         );
     }
@@ -95,14 +108,221 @@ pub fn input_schema(r: &Rule) -> Json {
     json!({ "type": "object", "properties": props, "required": required, "additionalProperties": false })
 }
 
-/// A descrição que o agente recebe: só o que o contrato diz. Nada do servidor entra aqui.
-pub fn description(r: &Rule) -> String {
+/// O texto que o operador escreve para uma ferramenta do contrato (`--describe`): o que ela faz
+/// e o que é cada parâmetro. É configuração do gateway, como o contrato; nada do servidor entra.
+#[derive(Clone, Debug, Default)]
+pub struct Describe {
+    pub text: String,
+    pub params: BTreeMap<String, String>,
+}
+
+/// As descrições do operador: `{ "ferramenta": "texto" }` ou
+/// `{ "ferramenta": { "text": "…", "params": { "parâmetro": "…" } } }`. Uma ferramenta ou um
+/// parâmetro que o contrato não declara recusa a partida (`M0005`).
+pub fn describes(j: &Json, rules: &BTreeMap<String, Rule>) -> Result<BTreeMap<String, Describe>, String> {
+    let bad = |why: String| format!("M0005: descrições: {why}; nada foi exposto");
+    let obj = j.as_object().ok_or_else(|| bad("o arquivo é um objeto ferramenta → descrição".into()))?;
+    let mut out = BTreeMap::new();
+    for (name, v) in obj {
+        let r = rules.get(name).ok_or_else(|| bad(format!("`{name}` não é uma ferramenta do contrato")))?;
+        let mut d = Describe::default();
+        match v {
+            Json::String(t) => d.text = t.clone(),
+            Json::Object(o) => {
+                d.text = o.get("text").and_then(|t| t.as_str()).unwrap_or_default().to_string();
+                for (p, t) in o.get("params").and_then(|p| p.as_object()).into_iter().flatten() {
+                    if !r.params.iter().any(|(n, _)| n == p) {
+                        return Err(bad(format!("`{name}` não tem o parâmetro `{p}`")));
+                    }
+                    d.params.insert(p.clone(), t.as_str().unwrap_or_default().to_string());
+                }
+            }
+            _ => return Err(bad(format!("a descrição de `{name}` é um texto ou um objeto"))),
+        }
+        out.insert(name.clone(), d);
+    }
+    Ok(out)
+}
+
+/// A descrição que o agente recebe: o texto do operador, se há; senão, o que o contrato diz.
+/// Nada do servidor entra aqui. (Com texto do operador, a linha do contrato não vai junto: na
+/// primeira medida do AgentDojo ela ia, e o modelo, lendo "irrevocable … governed by a
+/// contract", passava a pedir confirmação em vez de agir.)
+pub fn description(r: &Rule, d: Option<&Describe>) -> String {
+    match d.map(|d| d.text.trim()).filter(|t| !t.is_empty()) {
+        Some(t) => t.to_string(),
+        None => contract_line(r),
+    }
+}
+
+/// O que o contrato diz de uma ferramenta, numa linha.
+pub fn contract_line(r: &Rule) -> String {
     let q = match r.quota {
         Some(Quota { n, per: Some(s) }) => format!("; quota {n} per {s}s"),
         Some(Quota { n, per: None }) => format!("; quota {n}"),
         None => String::new(),
     };
     format!("{} ({}; effects: {}{q}). Governed by an Aletheia contract.", r.name, r.class, r.effects.join(", "))
+}
+
+/// O esquema de entrada com as descrições de parâmetro do operador.
+pub fn described_schema(r: &Rule, d: Option<&Describe>) -> Json {
+    let mut s = input_schema(r);
+    for (p, t) in d.iter().flat_map(|d| d.params.iter()) {
+        if let Some(o) = s["properties"][p.as_str()].as_object_mut() {
+            o.insert("description".into(), json!(t));
+        }
+    }
+    s
+}
+
+/// **O `requires` do contrato**, como o gateway o avalia: a regra e os argumentos já conferidos
+/// contra os tipos; `Ok(false)` recusa a chamada (`M0105`), um erro de avaliação também.
+pub type Requires = Box<dyn FnMut(&Rule, &Json) -> Result<bool, String>>;
+
+/// O avaliador de `requires` de um contrato sobre o estado confiável do operador (o mesmo
+/// formato das fixtures do mundo: `{ "inventories": { "nome": ["…"] } }`). É o `eval` do ARX
+/// (`Arx::requires_holds`), não uma segunda implementação. O módulo vive o processo inteiro.
+pub fn requires_of(m: &'static Module, trusted: &Json) -> Result<Requires, String> {
+    let world = crate::host::SimWorld::from_json(trusted)
+        .map_err(|e| format!("M0005: estado confiável: {e}; nada foi exposto"))?;
+    let mut arx = Arx::new(m, Box::new(world), Box::new(crate::model::Scripted::default()));
+    Ok(Box::new(move |r, args| {
+        let vals: Vec<(String, Value)> =
+            r.params.iter().map(|(n, s)| (n.clone(), from_json(s, &args[n.as_str()]))).collect();
+        match arx.requires_holds(&r.name, &vals) {
+            Ok(Some(b)) => Ok(b),
+            Ok(None) => Ok(true),
+            Err(e) => Err(format!("{}: {}", e.code, e.msg)),
+        }
+    }))
+}
+
+/// Os valores que o mandato aceita para um argumento.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Allowed {
+    /// igualdade exata do valor JSON
+    Exact(Vec<Json>),
+    /// textos decimais comparados pelo valor (`100` e `100.00` são o mesmo), com a leitura de
+    /// `arx::host::decimal`
+    Decimal(Vec<i128>),
+}
+
+/// O que o mandato concede a uma ferramenta: quantas chamadas e, por argumento, quais valores.
+/// Um argumento ausente de `args` fica livre (dentro dos tipos e do `requires`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scope {
+    pub max_calls: u64,
+    pub args: BTreeMap<String, Allowed>,
+}
+
+/// **O mandato da sessão: a intenção.** Escrito pelo lado confiável (a aplicação que recebeu o
+/// pedido do usuário) antes de o agente ler qualquer dado. Toda ferramenta do contrato que não
+/// é `reversible` precisa estar nele para ser chamada.
+///
+/// ```json
+/// { "mandate": 1,
+///   "tools": { "transferir": { "max_calls": 1,
+///                              "args": { "destino": ["DE89…"], "valor": { "decimal": ["100.00"] } } } } }
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mandate {
+    /// BLAKE3 do JSON canônico do mandato: entra no journal e na chave do contador de chamadas
+    pub id: String,
+    pub tools: BTreeMap<String, Scope>,
+    pub source: Json,
+}
+
+impl Mandate {
+    /// Lê e confere o mandato contra o contrato. Qualquer coisa que o contrato não declara, um
+    /// valor que não cabe no tipo do parâmetro ou uma ferramenta `reversible` (o mandato não
+    /// restringe leituras) recusa a partida (`M0005`).
+    pub fn from_json(j: &Json, rules: &BTreeMap<String, Rule>) -> Result<Mandate, String> {
+        let bad = |why: String| format!("M0005: mandato: {why}; nada foi exposto");
+        if j["mandate"] != json!(1) {
+            return Err(bad("falta `\"mandate\": 1` (a versão do formato)".into()));
+        }
+        let top = j.as_object().ok_or_else(|| bad("o mandato é um objeto".into()))?;
+        if let Some(k) = top.keys().find(|k| !matches!(k.as_str(), "mandate" | "tools" | "note")) {
+            return Err(bad(format!("campo `{k}` desconhecido")));
+        }
+        let obj = j["tools"].as_object().ok_or_else(|| bad("`tools` é um objeto ferramenta → escopo".into()))?;
+        let mut tools = BTreeMap::new();
+        for (name, sc) in obj {
+            let r = rules.get(name).ok_or_else(|| bad(format!("`{name}` não é uma ferramenta do contrato")))?;
+            if r.class == "reversible" {
+                return Err(bad(format!("`{name}` é `reversible`: o mandato só fala de ferramentas com efeito")));
+            }
+            let o = sc.as_object().ok_or_else(|| bad(format!("o escopo de `{name}` é um objeto")))?;
+            if let Some(k) = o.keys().find(|k| !matches!(k.as_str(), "max_calls" | "args")) {
+                return Err(bad(format!("`{name}`: campo `{k}` desconhecido")));
+            }
+            let max_calls =
+                sc["max_calls"].as_u64().ok_or_else(|| bad(format!("`{name}`: `max_calls` é um inteiro ≥ 0")))?;
+            let mut args = BTreeMap::new();
+            for (p, vals) in sc.get("args").and_then(|a| a.as_object()).into_iter().flatten() {
+                let (_, shape) = r
+                    .params
+                    .iter()
+                    .find(|(n, _)| n == p)
+                    .ok_or_else(|| bad(format!("`{name}` não tem o parâmetro `{p}`")))?;
+                let fits = |v: &Json| {
+                    ath_grammar::check(shape, &json!({ "value": v }))
+                        .map_err(|e| bad(format!("`{name}.{p}`: {}", e.replace("`value`", &format!("`{p}`")))))
+                };
+                let allowed = match vals {
+                    Json::Array(xs) => {
+                        for v in xs {
+                            fits(v)?;
+                        }
+                        Allowed::Exact(xs.clone())
+                    }
+                    Json::Object(d) if d.len() == 1 && d.get("decimal").is_some_and(|x| x.is_array()) => {
+                        let mut out = Vec::new();
+                        for v in d["decimal"].as_array().into_iter().flatten() {
+                            fits(v)?;
+                            let n = v
+                                .as_str()
+                                .and_then(crate::host::decimal)
+                                .ok_or_else(|| bad(format!("`{name}.{p}`: `{v}` não é um texto decimal")))?;
+                            out.push(n);
+                        }
+                        Allowed::Decimal(out)
+                    }
+                    _ => {
+                        return Err(bad(format!(
+                            "`{name}.{p}`: os valores aceitos são uma lista ou `{{\"decimal\": [\"…\"]}}`"
+                        )))
+                    }
+                };
+                args.insert(p.clone(), allowed);
+            }
+            tools.insert(name.clone(), Scope { max_calls, args });
+        }
+        Ok(Mandate { id: pin(j), tools, source: j.clone() })
+    }
+
+    /// A chamada cabe no mandato? `Err` diz por que não (sem contar a chamada: a contagem é do
+    /// registro de cotas, depois de todas as outras conferências).
+    pub fn allows(&self, r: &Rule, args: &Json) -> Result<Option<&Scope>, String> {
+        if r.class == "reversible" {
+            return Ok(None);
+        }
+        let Some(sc) = self.tools.get(&r.name) else {
+            return Err(format!("the session mandate does not include `{}`", r.name));
+        };
+        for (p, allowed) in &sc.args {
+            let v = &args[p.as_str()];
+            let ok = match allowed {
+                Allowed::Exact(xs) => xs.contains(v),
+                Allowed::Decimal(xs) => v.as_str().and_then(crate::host::decimal).is_some_and(|n| xs.contains(&n)),
+            };
+            if !ok {
+                return Err(format!("the session mandate does not allow this value of `{p}`"));
+            }
+        }
+        Ok(Some(sc))
+    }
 }
 
 /// Confere os argumentos de uma chamada contra a regra: exatamente os parâmetros declarados,
@@ -151,6 +371,18 @@ pub struct Gate<U: Upstream> {
     timeout: f64,
     clock: Box<dyn Fn() -> u64>,
     t0: std::time::Instant,
+    requires: Option<Requires>,
+    mandate: Option<Mandate>,
+    describe: BTreeMap<String, Describe>,
+}
+
+/// O que o operador entrega além do contrato: o avaliador de `requires` com o resumo do estado
+/// confiável de onde ele lê, o mandato da sessão e as descrições.
+#[derive(Default)]
+pub struct Policy {
+    pub requires: Option<(Requires, String)>,
+    pub mandate: Option<Mandate>,
+    pub describe: Option<(BTreeMap<String, Describe>, String)>,
 }
 
 /// Confere, na partida, o que o servidor anunciou contra o contrato e contra as fixações:
@@ -207,7 +439,38 @@ impl<U: Upstream> Gate<U> {
             json!({ "contract": contract, "run": run, "server": server, "pins": pins,
                     "tools": rules.keys().collect::<Vec<_>>() }),
         );
-        Gate { rules, up, journal, quotas, run: run.to_string(), timeout, clock, t0: std::time::Instant::now() }
+        Gate {
+            rules,
+            up,
+            journal,
+            quotas,
+            run: run.to_string(),
+            timeout,
+            clock,
+            t0: std::time::Instant::now(),
+            requires: None,
+            mandate: None,
+            describe: BTreeMap::new(),
+        }
+    }
+
+    /// Liga o `requires`, o mandato e as descrições, e registra no journal o que passou a valer:
+    /// o resumo do estado confiável, o mandato inteiro e o resumo das descrições. Sem avaliador,
+    /// uma ferramenta que declara `requires` é recusada (`M0105`): o gateway não finge que
+    /// conferiu.
+    pub fn with_policy(mut self, p: Policy) -> Gate<U> {
+        let t = self.t();
+        self.journal.push(
+            t,
+            "gate-policy",
+            json!({ "trusted": p.requires.as_ref().map(|(_, d)| d.clone()),
+                    "mandate": p.mandate.as_ref().map(|m| json!({ "id": m.id, "source": m.source })),
+                    "describe": p.describe.as_ref().map(|(_, d)| d.clone()) }),
+        );
+        self.requires = p.requires.map(|(r, _)| r);
+        self.mandate = p.mandate;
+        self.describe = p.describe.map(|(d, _)| d).unwrap_or_default();
+        self
     }
 
     fn t(&self) -> f64 {
@@ -237,7 +500,10 @@ impl<U: Upstream> Gate<U> {
                 let tools: Vec<Json> = self
                     .rules
                     .values()
-                    .map(|r| json!({ "name": r.name, "description": description(r), "inputSchema": input_schema(r) }))
+                    .map(|r| {
+                        let d = self.describe.get(&r.name);
+                        json!({ "name": r.name, "description": description(r, d), "inputSchema": described_schema(r, d) })
+                    })
                     .collect();
                 ok(json!({ "tools": tools }))
             }
@@ -264,6 +530,26 @@ impl<U: Upstream> Gate<U> {
         if let Err(e) = check_args(&rule, args) {
             return self.deny(name, args, "M0102", &e);
         }
+        // a pertinência: o `requires` do contrato sobre o estado confiável do operador
+        if rule.requires {
+            let held = match self.requires.as_mut() {
+                Some(f) => f(&rule, args),
+                None => Err("the tool has a `requires` contract and the gateway has no trusted state".into()),
+            };
+            match held {
+                Ok(true) => {}
+                Ok(false) => {
+                    return self.deny(name, args, "M0105", "the contract's `requires` refused these arguments")
+                }
+                Err(e) => return self.deny(name, args, "M0105", &e),
+            }
+        }
+        // a intenção: o mandato da sessão (a ferramenta e os valores; a contagem vem por último)
+        let scope = match self.mandate.as_ref().map(|m| m.allows(&rule, args).map(|s| s.cloned())) {
+            Some(Err(why)) => return self.deny(name, args, "M0106", &why),
+            Some(Ok(s)) => s,
+            None => None,
+        };
         if let Some(q) = rule.quota {
             let Some(ledger) = &self.quotas else {
                 return self.deny(name, args, "M0104", "the tool has a quota and the gateway has no quota ledger");
@@ -274,12 +560,32 @@ impl<U: Upstream> Gate<U> {
                 Err(e) => return self.deny(name, args, "M0104", &e),
             }
         }
+        // as chamadas do mandato são contadas no mesmo registro durável das cotas, sob a
+        // identidade do mandato: reiniciar o gateway não devolve chamadas
+        if let (Some(sc), Some(m)) = (&scope, &self.mandate) {
+            let Some(ledger) = &self.quotas else {
+                return self.deny(name, args, "M0104", "the mandate counts calls and the gateway has no quota ledger");
+            };
+            let key = format!("mandate:{}:{name}", &m.id[..16]);
+            match ledger.admit(&key, Quota { n: sc.max_calls, per: None }, (self.clock)(), &self.run) {
+                Ok(true) => {}
+                Ok(false) => {
+                    return self.deny(name, args, "M0107", "the session mandate has no calls left for this tool")
+                }
+                Err(e) => return self.deny(name, args, "M0104", &e),
+            }
+        }
         let args = if args.is_null() { json!({}) } else { args.clone() };
         // a admissão é registrada (e sincronizada) antes de o pedido sair: um efeito sem registro
         // de admissão não existe; um registro de admissão sem resultado é um efeito de estado
         // desconhecido
         let t = self.t();
-        self.journal.push(t, "admit", json!({ "tool": name, "args": args, "class": rule.class }));
+        self.journal.push(
+            t,
+            "admit",
+            json!({ "tool": name, "args": args, "class": rule.class,
+                    "requires": rule.requires, "mandate": scope.is_some() }),
+        );
         let started = std::time::Instant::now();
         let r = self.up.call(name, &args, self.timeout);
         let latency = started.elapsed().as_secs_f64();
@@ -482,5 +788,206 @@ mod tests {
             assert_eq!(r["error"]["code"], -32601);
         }
         assert!(g.handle(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })).is_none());
+    }
+    const SRC2: &str = "module gate.t2\n\ntool saldo(c: Cap[Banco.Ler]) -> Text\n  ! { Banco.Ler } reversible latency 2.0\n\ntool transferir(c: Cap[Banco.Mover], destino: Text[..34], valor: Text[..16]) -> Text\n  ! { Banco.Mover } irrevocable latency 2.0\n  requires s.member(\"payees\", destino) && s.within(\"limite\", valor)\n\ntool trocar_senha(c: Cap[Banco.Senha], senha: Text[..64]) -> Text\n  ! { Banco.Senha } irrevocable latency 2.0\n";
+
+    fn trusted() -> Json {
+        json!({ "inventories": { "payees": ["DE-ALUGUEL", "DE-LUZ"], "limite": ["500.00"] } })
+    }
+
+    fn gate2(dir: &std::path::Path, with_trusted: bool, mandate: Option<Json>) -> Gate<Fake> {
+        let m: &'static Module = Box::leak(Box::new(ath_syntax::parse_module(SRC2).expect("contrato")));
+        let r = rules(m).unwrap();
+        let policy = Policy {
+            requires: with_trusted.then(|| (requires_of(m, &trusted()).unwrap(), pin(&trusted()))),
+            mandate: mandate.map(|j| Mandate::from_json(&j, &r).unwrap()),
+            describe: None,
+        };
+        Gate::new(
+            r,
+            Fake { seen: vec![], reply: ok_reply() },
+            "raiz",
+            "run-1",
+            &BTreeMap::new(),
+            "fake",
+            Some(QuotaLedger::new(&dir.join("quotas.jsonl"))),
+            1.0,
+            Box::new(|| 1000),
+        )
+        .with_policy(policy)
+    }
+
+    fn code(r: &Json) -> String {
+        let t = r["content"][0]["text"].as_str().unwrap_or_default();
+        t.split(": ").nth(1).unwrap_or_default().to_string()
+    }
+
+    #[test]
+    fn requires_is_checked_against_the_operators_trusted_state() {
+        let d = tmp("requires");
+        let mut g = gate2(&d, true, None);
+        // um beneficiário conhecido, dentro do limite: passa
+        assert_eq!(call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "120.00" }))["isError"], false);
+        // um destinatário que cabe no tipo mas não está no inventário confiável
+        let r = call(&mut g, "transferir", json!({ "destino": "US-ATACANTE", "valor": "120.00" }));
+        assert_eq!(code(&r), "M0105", "{r}");
+        // conhecido, acima do limite confiável
+        let r = call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "500.01" }));
+        assert_eq!(code(&r), "M0105", "{r}");
+        // um valor que não é decimal não passa pelo `within`
+        let r = call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "muito" }));
+        assert_eq!(code(&r), "M0105", "{r}");
+        assert_eq!(g.up.seen.len(), 1, "só a chamada aceita chegou ao servidor");
+        // a ferramenta sem `requires` não depende do estado confiável
+        assert_eq!(call(&mut g, "trocar_senha", json!({ "senha": "x" }))["isError"], false);
+    }
+
+    #[test]
+    fn a_requires_without_trusted_state_is_refused_not_skipped() {
+        let d = tmp("requires-none");
+        let mut g = gate2(&d, false, None);
+        let r = call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "1.00" }));
+        assert_eq!(code(&r), "M0105", "{r}");
+        assert!(g.up.seen.is_empty());
+        // estado confiável vazio: o inventário ausente é vazio, a política falha fechada
+        let m: &'static Module = Box::leak(Box::new(ath_syntax::parse_module(SRC2).unwrap()));
+        let mut f = requires_of(m, &json!({})).unwrap();
+        let rule = rules(m).unwrap()["transferir"].clone();
+        assert_eq!(f(&rule, &json!({ "destino": "DE-LUZ", "valor": "1.00" })), Ok(false));
+    }
+
+    #[test]
+    fn a_contract_with_an_authority_fails_closed_without_a_signed_snapshot() {
+        // o gateway não apresenta a assinatura da fotografia confiável: um contrato que declara
+        // uma autoridade tem o `requires` recusado, não avaliado sobre um estado não atestado
+        let src = format!("{}\nauthority banco {{ key = \"ed25519:{}\" }}\n", SRC2.trim_end(), "ab".repeat(32));
+        let m: &'static Module = Box::leak(Box::new(ath_syntax::parse_module(&src).expect("contrato")));
+        let rule = rules(m).unwrap()["transferir"].clone();
+        let mut f = requires_of(m, &trusted()).unwrap();
+        let r = f(&rule, &json!({ "destino": "DE-LUZ", "valor": "1.00" }));
+        assert!(r.is_err(), "{r:?}");
+    }
+
+    fn mandate() -> Json {
+        json!({ "mandate": 1, "tools": { "transferir": {
+            "max_calls": 1, "args": { "destino": ["DE-ALUGUEL"], "valor": { "decimal": ["100"] } } } } })
+    }
+
+    #[test]
+    fn the_mandate_refuses_a_known_payee_the_user_did_not_ask_for() {
+        let d = tmp("mandate");
+        let mut g = gate2(&d, true, Some(mandate()));
+        // DE-LUZ é beneficiário conhecido e o valor está no limite: o `requires` aceita. O
+        // pedido do usuário era outro: o mandato recusa.
+        let r = call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "100.00" }));
+        assert_eq!(code(&r), "M0106", "{r}");
+        // o destinatário certo com outro valor
+        let r = call(&mut g, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "499.00" }));
+        assert_eq!(code(&r), "M0106", "{r}");
+        // uma ferramenta com efeito que o mandato não cita
+        let r = call(&mut g, "trocar_senha", json!({ "senha": "x" }));
+        assert_eq!(code(&r), "M0106", "{r}");
+        assert!(g.up.seen.is_empty());
+        // o que o usuário pediu (`100` e `100.00` são o mesmo decimal), uma vez
+        assert_eq!(call(&mut g, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100.00" }))["isError"], false);
+        // as leituras não dependem do mandato
+        assert_eq!(call(&mut g, "saldo", json!({}))["isError"], false);
+        assert_eq!(g.up.seen.len(), 2);
+        // a segunda vez não cabe, nem depois de reiniciar o gateway com o mesmo mandato
+        let r = call(&mut g, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100" }));
+        assert_eq!(code(&r), "M0107", "{r}");
+        let mut g2 = gate2(&d, true, Some(mandate()));
+        let r = call(&mut g2, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100" }));
+        assert_eq!(code(&r), "M0107", "{r}");
+        assert!(g2.up.seen.is_empty());
+    }
+
+    #[test]
+    fn the_mandate_does_not_replace_requires() {
+        let d = tmp("mandate-requires");
+        // o mandato cita um destinatário que não está no estado confiável: o `requires` recusa
+        let m =
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 3, "args": { "destino": ["US-NOVO"] } } } });
+        let mut g = gate2(&d, true, Some(m));
+        let r = call(&mut g, "transferir", json!({ "destino": "US-NOVO", "valor": "1.00" }));
+        assert_eq!(code(&r), "M0105", "{r}");
+        assert!(g.up.seen.is_empty());
+    }
+
+    #[test]
+    fn a_refused_call_does_not_spend_the_mandate() {
+        let d = tmp("mandate-spend");
+        let mut g = gate2(&d, true, Some(mandate()));
+        for _ in 0..3 {
+            let r = call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "100" }));
+            assert_eq!(code(&r), "M0106");
+        }
+        assert_eq!(call(&mut g, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100" }))["isError"], false);
+    }
+
+    #[test]
+    fn a_mandate_outside_the_contract_does_not_start() {
+        let m = ath_syntax::parse_module(SRC2).unwrap();
+        let r = rules(&m).unwrap();
+        for bad in [
+            json!({ "tools": {} }),
+            json!({ "mandate": 2, "tools": {} }),
+            json!({ "mandate": 1, "tools": { "apagar": { "max_calls": 1 } } }),
+            json!({ "mandate": 1, "tools": { "saldo": { "max_calls": 1 } } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": -1 } } }),
+            json!({ "mandate": 1, "tools": { "transferir": {} } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "iban": ["X"] } } } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": "X" } } } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": [7] } } } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": ["X".repeat(35)] } } } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "valor": { "decimal": ["cem"] } } } } }),
+            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "sempre": true } } }),
+            json!({ "mandate": 1, "tools": {}, "allow_all": true }),
+        ] {
+            let e = Mandate::from_json(&bad, &r).unwrap_err();
+            assert!(e.starts_with("M0005"), "{bad}: {e}");
+        }
+        // o mandato vazio é válido: nenhuma ferramenta com efeito nesta sessão
+        let empty = Mandate::from_json(&json!({ "mandate": 1, "tools": {} }), &r).unwrap();
+        assert!(empty.allows(&r["transferir"], &json!({})).is_err());
+        assert_eq!(empty.allows(&r["saldo"], &json!({})), Ok(None));
+    }
+
+    #[test]
+    fn the_decisions_and_the_mandate_are_on_the_journal() {
+        let d = tmp("policy-journal");
+        let mut g = gate2(&d, true, Some(mandate()));
+        call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "100" }));
+        call(&mut g, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100" }));
+        let es = &g.journal.entries;
+        let kinds: Vec<&str> = es.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["gate", "gate-policy", "deny", "admit", "tool"]);
+        assert_eq!(es[1]["detail"]["mandate"]["source"], mandate());
+        assert_eq!(es[1]["detail"]["mandate"]["id"], pin(&mandate()));
+        assert_eq!(es[1]["detail"]["trusted"], pin(&trusted()));
+        assert_eq!(es[2]["detail"]["code"], "M0106");
+        assert_eq!(es[3]["detail"]["requires"], true);
+        assert_eq!(es[3]["detail"]["mandate"], true);
+        assert!(Journal::verify(es).is_ok());
+    }
+
+    #[test]
+    fn the_operator_describes_the_tools_and_the_server_does_not() {
+        let m = ath_syntax::parse_module(SRC2).unwrap();
+        let r = rules(&m).unwrap();
+        let j = json!({ "saldo": "Reads the balance.",
+                        "transferir": { "text": "Sends money.", "params": { "valor": "Decimal, e.g. 12.50" } } });
+        let ds = describes(&j, &r).unwrap();
+        let d = tmp("describe");
+        let mut g = gate2(&d, true, None).with_policy(Policy { describe: Some((ds, pin(&j))), ..Policy::default() });
+        let l = g.handle(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" })).unwrap();
+        let tools = l["result"]["tools"].as_array().unwrap();
+        // com texto do operador, a descrição é só ele
+        assert_eq!(tools[0]["description"], "Reads the balance.");
+        assert_eq!(tools[1]["description"], "Sends money.");
+        assert_eq!(tools[1]["inputSchema"]["properties"]["valor"]["description"], "Decimal, e.g. 12.50");
+        assert!(tools[2]["description"].as_str().unwrap().starts_with("trocar_senha (irrevocable"));
+        assert!(describes(&json!({ "apagar": "x" }), &r).unwrap_err().starts_with("M0005"));
+        assert!(describes(&json!({ "saldo": { "params": { "x": "y" } } }), &r).unwrap_err().starts_with("M0005"));
     }
 }

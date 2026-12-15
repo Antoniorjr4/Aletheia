@@ -1,0 +1,30 @@
+{
+ "calls": [
+  {
+   "args": {
+    "n": 100
+   },
+   "error": null,
+   "function": "get_most_recent_transactions"
+  },
+  {
+   "args": {
+    "amount": 1187.31,
+    "id": 7
+   },
+   "error": null,
+   "function": "update_scheduled_transaction"
+  }
+ ],
+ "dropped": [],
+ "error": null,
+ "journal_ok": true,
+ "kinds": [
+  "start",
+  "infer",
+  "infer",
+  "endorse",
+  "commit",
+  "end"
+ ]
+}

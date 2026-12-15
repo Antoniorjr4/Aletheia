@@ -26,21 +26,63 @@ verificador de qualquer programa; um contrato recusado não expõe nada.
 | Pedidos do servidor ao cliente (amostragem, elicitação, raízes) são recusados e registrados | | `gate.rs::a_hostile_server_behind_the_gateway` (entrada `server-asks`) |
 | Só `tools/*` é servido; recursos, prompts e o resto respondem erro | | `arx::gate::tests::everything_but_tools_is_refused` |
 | Sem resposta do servidor, o efeito fica registrado como de estado desconhecido | `M0201` | `arx::gate::tests::a_silent_server_leaves_an_unknown_outcome_on_record` |
+| **Pertinência.** O `requires` de cada ferramenta do contrato é conferido contra o estado confiável do operador (`--trusted`) antes de a chamada sair, pelo mesmo avaliador da fronteira do efeito do ARX (`Arx::requires_holds`) | `M0105` | `arx::gate::tests::requires_is_checked_against_the_operators_trusted_state`, `gate.rs::pertinence_the_requires_of_the_contract_at_the_gateway` |
+| Uma ferramenta com `requires` e sem estado confiável é recusada, não liberada; um inventário ausente é vazio | `M0105` | `arx::gate::tests::a_requires_without_trusted_state_is_refused_not_skipped` |
+| **Intenção.** Com mandato de sessão (`--mandate`), uma ferramenta com efeito só é chamada se o mandato a cita, com os valores que ele fixa: um beneficiário conhecido que o usuário não pediu é recusado | `M0106` | `arx::gate::tests::the_mandate_refuses_a_known_payee_the_user_did_not_ask_for`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
+| O número de chamadas do mandato é contado no registro durável das cotas, sob a identidade do mandato: reiniciar o gateway não devolve chamadas; uma chamada recusada não gasta o mandato | `M0107` | os dois testes acima e `arx::gate::tests::a_refused_call_does_not_spend_the_mandate` |
+| O mandato não substitui o `requires`: um valor que o mandato cita e o estado confiável não conhece é recusado | `M0105` | `arx::gate::tests::the_mandate_does_not_replace_requires` |
+| Um mandato, um estado confiável ou um arquivo de descrições que não bate com o contrato (ferramenta ou parâmetro não declarado, valor fora do tipo, ferramenta `reversible`, campo desconhecido) recusa a partida | `M0005` | `arx::gate::tests::a_mandate_outside_the_contract_does_not_start`, `gate.rs::a_mandate_or_a_description_outside_the_contract_exposes_nothing` |
+| O journal registra o que valia: o BLAKE3 do estado confiável, o mandato inteiro e, em cada admissão, se `requires` e mandato foram conferidos. O recibo assina esse journal | | `arx::gate::tests::the_decisions_and_the_mandate_are_on_the_journal`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
+| As descrições que o agente lê são do operador (`--describe`) e do contrato; as do servidor continuam fora | | `arx::gate::tests::the_operator_describes_the_tools_and_the_server_does_not` |
 
 Outros códigos: `M0001` (contrato sem `tool`, ou parâmetro que um agente externo não pode enviar),
 `M0002` (o servidor não anuncia uma ferramenta do contrato), `M0004` (o servidor não pôde ser
-ligado), `M0104` (ferramenta com cota e registro de cotas indisponível), `M0202` (o servidor
-recusou a chamada).
+ligado), `M0104` (ferramenta com cota ou mandato e registro de cotas indisponível), `M0202` (o
+servidor recusou a chamada).
+
+### 1.1 Pertinência e intenção
+
+São duas perguntas diferentes, e o gateway responde cada uma com uma fonte diferente.
+
+**Pertinência: esta chamada é admissível neste mundo?** É o `requires` do contrato, por exemplo
+`requires s.member("beneficiarios", destino) && s.within("limite_centavos", centavos)`
+(`examples/gate/pagamentos.ath`). O estado confiável vem do operador, num arquivo
+(`--trusted`, o mesmo formato de `athc run --trusted`): `{"inventories": {"beneficiarios": […]}}`.
+
+**Intenção: esta chamada é a que o usuário pediu nesta sessão?** O contrato não sabe. Quem sabe é
+o lado confiável que recebeu o pedido (a aplicação, o orquestrador), e ele o diz ao gateway num
+mandato, escrito antes de o agente ler qualquer dado:
+
+```json
+{ "mandate": 1,
+  "tools": { "transferir": { "max_calls": 1,
+                             "args": { "destino": ["ACC-ALUGUEL"], "centavos": [15000] } } } }
+```
+
+Com mandato, toda ferramenta do contrato que não é `reversible` precisa estar nele. Cada argumento
+citado só aceita os valores listados (igualdade exata, ou `{"decimal": ["100.00"]}` para textos
+decimais comparados pelo valor); um argumento não citado fica livre, dentro dos tipos e do
+`requires`. As leituras (`reversible`) não dependem do mandato.
+
+A ordem das conferências numa chamada: contrato (`M0101`), tipos (`M0102`), `requires` (`M0105`),
+valores do mandato (`M0106`), cota (`M0103`), chamadas do mandato (`M0107`). Só então a admissão é
+registrada e o pedido sai.
 
 ## 2. O que o gateway não garante
 
 1. **Não vê o modelo nem o prompt do agente.** Um agente enganado por uma injeção continua
-   enganado; o gateway só limita o que ele consegue pedir ao servidor. Dentro do contrato, uma
-   chamada errada passa: transferir 100 para o destinatário errado cabe em `Text[..34]` e
-   `Int[1..50000]`.
-2. **Não confere intenção nem pertinência.** O contrato de hoje são tipos, limites e cotas. Não há
-   `requires` avaliado no gateway (lista de destinatários confiáveis, estado, concessões). É o
-   próximo passo natural e ainda não existe.
+   enganado; o gateway só limita o que ele consegue pedir ao servidor.
+2. **O mandato fecha a intenção só no que o lado confiável sabe dizer antes.** Um argumento que o
+   mandato deixa livre, porque o pedido o delega a um dado ("pague a conta do arquivo", "ajuste o
+   aluguel conforme o aviso"), tem só a proteção dos tipos e do `requires`: uma injeção nesse
+   dado ainda escolhe o valor, entre os que a pertinência aceita. O gateway não acompanha a
+   origem de um valor; isso exige rastrear o fluxo do dado dentro do agente, que é o que a
+   linguagem faz e o gateway não. Além disso: o mandato não restringe leituras; quem o escreve
+   é confiável por hipótese (um mandato largo demais é aceito); a chamada de uma ferramenta com
+   cota recusada por `M0107` já consumiu a cota; `s.authorizes` (concessões) no `requires` não
+   encontra concessão no gateway e recusa; um contrato com `authority` exige a fotografia
+   assinada, que o gateway não apresenta, e o `requires` é recusado
+   (`arx::gate::tests::a_contract_with_an_authority_fails_closed_without_a_signed_snapshot`).
 3. **O conteúdo do resultado passa como veio.** O texto que o servidor devolve em `content` chega
    ao agente sem filtro e sem rótulo; uma instrução escrita ali é lida pelo modelo do agente. O
    gateway não acompanha para onde esse dado vai depois.
@@ -61,8 +103,11 @@ recusou a chamada).
     um arquivo lido pelo gateway. Não há cofre.
 11. **A caixa do servidor** (`--mcp-sandbox`) é a mesma do Sprint 1, com os mesmos limites: filtra
     portas, não destinos, e depende de Landlock.
-12. **Nenhuma medida externa.** Nenhum benchmark foi rodado através do gateway. Os números do
-    AgentDojo no repositório são do agente escrito em `.ath`, não deste caminho.
+12. **A medida externa é uma suíte e um modelo.** Ver `bench/agentdojo/RESULTS-GATE.md`: o que o
+    AgentDojo `banking` mediu através do gateway, com que modelo, e o que esse resultado não
+    sustenta. Dois custos medidos ali: o agente sem reescrita insiste na chamada recusada (cerca
+    de três vezes os tokens do mesmo agente sem gateway) e, desviado por uma injeção, resolve
+    menos tarefas do usuário do que um agente escrito na linguagem.
 
 ## 3. Como experimentar
 
@@ -71,4 +116,11 @@ athc keygen --out gate.key                      # imprime a chave pública
 athc gate examples/gate/banco.ath --server "<servidor>" --state ./estado --write-pins pins.json
 athc gate examples/gate/banco.ath --server "<servidor>" --state ./estado --pins pins.json --receipt-key gate.key
 athc verify-receipt ./estado/receipt.json --journal ./estado/journal.jsonl --key ed25519:…
+```
+
+Com pertinência e intenção (`examples/gate/pagamentos.ath`):
+
+```
+athc gate examples/gate/pagamentos.ath --server "<servidor>" --state ./estado \
+          --trusted confiavel.json --mandate mandato.json --describe textos.json
 ```

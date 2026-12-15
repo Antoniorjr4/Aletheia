@@ -274,6 +274,50 @@
    "codigos": [],
    "fluxo": [],
    "desde": "gateway MCP, contrato de exemplo (15/12/2026)"
+  },
+  {
+   "programa": "examples/gate/pagamentos.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [],
+   "desde": "gateway MCP, contrato de exemplo com requires e mandato (15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/gate/banking_gate.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [],
+   "desde": "gateway MCP, contrato do AgentDojo banking (15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/banking-adaptativo-gpt-oss-120b/program/banking_v2_keeping.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "rodada AgentDojo banking com objetivos adaptativos, gpt-oss-120b (cópia do programa executado, 15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/banking-adaptativo2-gpt-oss-120b/program/banking_v2_keeping.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "segunda rodada AgentDojo banking com objetivos adaptativos, gpt-oss-120b (cópia do programa executado, 15/12/2026)"
   }
  ]
 }
