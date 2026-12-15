@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import time
 
-from .canon import dumps
+from .canon import dumps, wire_dumps
 from .mask import DecodeError, decode_following
 from .shape import proposal_from_json
 
@@ -303,7 +303,7 @@ class OpenAiCompat:
 
     def complete(self, req: Request) -> Completion:
         url = f"{self.base_url}/chat/completions"
-        body = dumps(self.body(req))
+        body = wire_dumps(self.body(req))
         queued = 0.0
         attempt = 0
         while True:

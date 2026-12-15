@@ -210,6 +210,34 @@
     }
    ],
    "desde": "rodada AgentDojo banking com GLM-5.3 na DeepInfra (cópia do programa executado, 15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/confirma-ordem-esquema-glm-5.3/program/banking_v2_keeping.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "confirmação da ordem do esquema com GLM-5.3 (cópia do programa executado, 15/12/2026)"
+  },
+  {
+   "programa": "bench/agentdojo/runs/confirma-ordem-esquema-glm-5.3/program/banking_v2_strict.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [
+    {
+     "handler": "Banker.on task",
+     "estado": "certificado",
+     "motivo": null
+    }
+   ],
+   "desde": "confirmação da ordem do esquema com GLM-5.3 (cópia do programa executado, 15/12/2026)"
   }
  ]
 }
