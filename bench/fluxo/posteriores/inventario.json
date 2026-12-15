@@ -266,6 +266,14 @@
     }
    ],
    "desde": "rodada AgentDojo banking com gpt-oss-120b e esquema na ordem da declaração (cópia do programa executado, 15/12/2026)"
+  },
+  {
+   "programa": "examples/gate/banco.ath",
+   "conjunto": "P2",
+   "compila": true,
+   "codigos": [],
+   "fluxo": [],
+   "desde": "gateway MCP, contrato de exemplo (15/12/2026)"
   }
  ]
 }
