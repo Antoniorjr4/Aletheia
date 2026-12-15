@@ -25,6 +25,11 @@ const USAGE: &str = "athc — compilador de Aletheia Core 0 (Marco Zero)
 uso:
   athc check <arquivo.ath>
       verifica os estratos E0, E1, E2, E3 e E6 e endereça o Codex
+  athc gate <contrato.ath> --server <comando> --state <dir> [--pins f.json] [--write-pins f.json]
+                            [--receipt-key chave] [--timeout s] [--server-env NOME=valor]...
+                            [--mcp-sandbox --mcp-read dir --mcp-write dir --mcp-net deny]
+      gateway MCP por stdio: um agente externo só alcança as ferramentas do contrato, com os
+      argumentos dentro dos tipos e a cota contada aqui; journal e recibo em <dir> (docs/GATE.md)
   athc run <arquivo.ath> [--agent A] [--on evento] [--arg literal]...
                          [--world mundo.json] [--models modelos.json] [--journal saída.jsonl]
                          [--provider masked|scripted|openai] [--report relatório.json]
@@ -237,6 +242,7 @@ fn main() -> ExitCode {
         "grammar" => cmd_grammar(&opts, st),
         "verify-journal" => cmd_verify(&opts, st),
         "verify-receipt" => cmd_verify_receipt(&opts, st),
+        "gate" => cmd_gate(&opts),
         "contract-report" => cmd_contract_report(&opts, st),
         "obligations" => cmd_obligations(&opts, st),
         "operacoes" => cmd_operacoes(&opts, st),
@@ -1514,6 +1520,128 @@ fn cmd_grammar(opts: &Opts, st: Style) -> Result<bool, String> {
             }
         }
     }
+    Ok(true)
+}
+
+/// `athc gate <contrato.ath> --server "<comando>" --state <dir>`: o gateway MCP (`arx::gate`).
+/// A entrada e a saída padrão são o canal MCP com o agente; tudo o que é para gente vai para a
+/// saída de erro. O journal é gravado em `<dir>/journal.jsonl` entrada a entrada, as cotas em
+/// `<dir>/quotas.jsonl` e, com `--receipt-key`, o recibo em `<dir>/receipt.json` quando o agente
+/// fecha a conexão.
+fn cmd_gate(opts: &Opts) -> Result<bool, String> {
+    use std::io::{BufRead, Write};
+    let path = opts.file.clone().ok_or("informe o contrato (.ath)")?;
+    let src = std::fs::read_to_string(&path).map_err(|e| format!("falha ao ler `{path}`: {e}"))?;
+    let c = match compile(&src) {
+        Ok(c) => c,
+        Err(ds) => {
+            for d in &ds {
+                eprintln!("{}", athc::render(&src, &path, d, Style { color: false }));
+            }
+            return Err(format!("o contrato `{path}` não foi aceito pelo verificador; nada foi exposto"));
+        }
+    };
+    let rules = arx::gate::rules(&c.module)?;
+    let server = opts.one("server").ok_or("informe --server \"<comando do servidor MCP>\"")?;
+    let argv: Vec<String> = server.split_whitespace().map(String::from).collect();
+    let state = PathBuf::from(opts.one("state").ok_or("informe --state <diretório> (journal, cotas e recibo)")?);
+    std::fs::create_dir_all(&state).map_err(|e| format!("`{}`: {e}", state.display()))?;
+    let timeout = match opts.one("timeout") {
+        Some(t) => t.parse::<f64>().map_err(|_| "--timeout inválido")?,
+        None => 5.0,
+    };
+    let key = match opts.one("receipt-key") {
+        Some(k) => Some(read_secret(k)?),
+        None => None,
+    };
+    let mut env: Vec<(String, String)> = Vec::new();
+    for kv in opts.flags.get("server-env").into_iter().flatten() {
+        let (k, v) = kv.split_once('=').ok_or("--server-env espera NOME=valor")?;
+        env.push((k.to_string(), v.to_string()));
+    }
+    let sandbox = (prod(opts) || opts.one("mcp-sandbox").is_some()).then(|| {
+        let paths = |k: &str| opts.flags.get(k).map(|v| v.iter().map(PathBuf::from).collect()).unwrap_or_default();
+        arx::sandbox::Sandbox {
+            read: paths("mcp-read"),
+            write: paths("mcp-write"),
+            deny_net: opts.one("mcp-net") == Some("deny"),
+        }
+    });
+    let work = state.join("server-work");
+    if sandbox.is_some() {
+        std::fs::create_dir_all(&work).map_err(|e| format!("R0654: diretório de trabalho do servidor: {e}"))?;
+    }
+    let exec_path = std::env::var("PATH").ok();
+    let conn = arx::mcp::Conn::open_in(
+        &argv,
+        &env,
+        exec_path.as_deref(),
+        timeout,
+        sandbox.as_ref().map(|sb| (sb, work.as_path())),
+    )
+    .map_err(|e| format!("M0004: o servidor MCP não pôde ser ligado: {e}; nada foi exposto"))?;
+    let pinned: Option<std::collections::BTreeMap<String, String>> = match opts.one("pins") {
+        Some(p) => {
+            let j = read_json(Path::new(p))?;
+            let o = j.as_object().ok_or_else(|| format!("`{p}`: as fixações são um objeto ferramenta → BLAKE3"))?;
+            Some(o.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or_default().to_string())).collect())
+        }
+        None => None,
+    };
+    let pins = arx::gate::bind(&rules, &conn.tools, pinned.as_ref())?;
+    if let Some(out) = opts.one("write-pins") {
+        std::fs::write(out, format!("{}\n", json!(pins))).map_err(|e| format!("`{out}`: {e}"))?;
+    }
+    let run = opts.one("run-id").map(String::from).unwrap_or_else(fresh_run_id);
+    let who = format!("{} · MCP {}", conn.server, conn.version);
+    let hidden = conn.tools.len().saturating_sub(rules.len());
+    let ledger = arx::quota::QuotaLedger::new(&state.join("quotas.jsonl"));
+    let mut gate =
+        arx::gate::Gate::new(rules, conn, &c.codex.root, &run, &pins, &who, Some(ledger), timeout, Box::new(now_unix));
+    let jpath = state.join("journal.jsonl");
+    gate.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal `{}`: {e}", jpath.display()))?;
+    eprintln!(
+        "athc gate: contrato #{} · execução {run} · servidor {who} · {} ferramenta(s) expostas, {hidden} do servidor não expostas{}{}",
+        &c.codex.root[..12],
+        gate.rules.len(),
+        if pinned.is_some() { " · definições conferidas contra as fixações" } else { " · sem arquivo de fixações" },
+        if sandbox.is_some() { " · servidor na caixa" } else { "" },
+    );
+    let stdin = std::io::stdin();
+    let mut out = std::io::stdout().lock();
+    for line in stdin.lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let reply = match serde_json::from_str::<serde_json::Value>(&line) {
+            Ok(msg) => gate.handle(&msg),
+            Err(_) => {
+                Some(json!({ "jsonrpc": "2.0", "id": null, "error": { "code": -32700, "message": "parse error" } }))
+            }
+        };
+        if let Some(r) = reply {
+            if writeln!(out, "{r}").and_then(|_| out.flush()).is_err() {
+                break;
+            }
+        }
+    }
+    let refused = gate.up.refused.clone();
+    if !refused.is_empty() {
+        gate.journal.push(0.0, "server-asks", json!({ "refused": refused }));
+    }
+    if let Some(key) = key {
+        let body = arx::receipt::body(&c.codex.root, &run, &gate.journal, None, env!("CARGO_PKG_VERSION"));
+        let r = arx::receipt::sign(&key, body, None);
+        let rp = state.join("receipt.json");
+        std::fs::write(&rp, format!("{r}\n")).map_err(|e| format!("falha ao gravar o recibo: {e}"))?;
+        eprintln!(
+            "athc gate: recibo em {} · assinado por {}",
+            rp.display(),
+            &r["by"].as_str().unwrap_or_default()[..16]
+        );
+    }
+    eprintln!("athc gate: {} entradas no journal {}", gate.journal.entries.len(), jpath.display());
     Ok(true)
 }
 

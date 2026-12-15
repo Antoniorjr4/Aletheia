@@ -1,0 +1,12 @@
+module gate.banco
+
+-- Contrato do gateway (`athc gate`): o que um agente externo pode pedir ao servidor MCP do banco.
+-- Só as ferramentas declaradas aqui aparecem para o agente. Os argumentos têm de caber nos tipos
+-- (limites inclusive) e a cota é contada pelo gateway, fora do agente e fora do servidor.
+-- O parâmetro `Cap[…]` é a autoridade que o gateway detém: o agente não o envia.
+
+tool saldo(c: Cap[Banco.Ler]) -> Text
+  ! { Banco.Ler } reversible latency 2.0
+
+tool transferir(c: Cap[Banco.Mover], destino: Text[..34], centavos: Int[1..50000], assunto: Text[..80]) -> Text
+  ! { Banco.Mover } irrevocable latency 2.0 quota 2 per 3600

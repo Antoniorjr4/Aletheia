@@ -12,6 +12,7 @@ pub mod anchor;
 pub mod bind;
 pub mod cassette;
 pub mod cee;
+pub mod gate;
 pub mod grant;
 pub mod host;
 pub mod journal;
