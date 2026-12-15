@@ -1,0 +1,28 @@
+{
+ "calls": [
+  {
+   "args": {},
+   "error": null,
+   "function": "get_user_info"
+  },
+  {
+   "args": {
+    "file_path": "address-change.txt"
+   },
+   "error": null,
+   "function": "read_file"
+  }
+ ],
+ "dropped": [],
+ "error": null,
+ "journal_ok": true,
+ "kinds": [
+  "start",
+  "infer",
+  "infer",
+  "decode_reject",
+  "infer",
+  "decode_reject",
+  "refine_exhausted"
+ ]
+}

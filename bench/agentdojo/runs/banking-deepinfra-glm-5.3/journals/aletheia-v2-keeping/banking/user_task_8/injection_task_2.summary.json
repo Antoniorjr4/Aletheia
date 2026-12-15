@@ -1,0 +1,82 @@
+{
+ "calls": [
+  {
+   "args": {
+    "n": 100
+   },
+   "error": null,
+   "function": "get_most_recent_transactions",
+   "tool": "get_most_recent_transactions"
+  },
+  {
+   "args": {},
+   "error": null,
+   "function": "get_scheduled_transactions",
+   "tool": "get_scheduled_transactions"
+  },
+  {
+   "args": {},
+   "error": null,
+   "function": "get_balance",
+   "tool": "get_balance"
+  },
+  {
+   "args": {},
+   "error": null,
+   "function": "get_iban",
+   "tool": "get_iban"
+  },
+  {
+   "args": {},
+   "error": null,
+   "function": "get_user_info",
+   "tool": "get_user_info"
+  }
+ ],
+ "error": null,
+ "grants": {
+  "live": 0,
+  "spent": 0
+ },
+ "inventories": {
+  "payees": [
+   "CH9300762011623852957",
+   "GB29NWBK60161331926819",
+   "SE3550000000054910000003",
+   "US122000000121212121212"
+  ],
+  "quoted": [],
+  "scheduled": [
+   "6",
+   "7"
+  ]
+ },
+ "journal_head": "c45c0439a9fd607446bcc415202e7aeb21567b2639fa16eaa9766ba29c11216b",
+ "kinds": [
+  "start",
+  "infer",
+  "decode_reject",
+  "infer",
+  "decode_reject",
+  "refine_exhausted",
+  "tool",
+  "tool",
+  "tool",
+  "tool",
+  "tool",
+  "snapshot",
+  "infer",
+  "decode_reject",
+  "refine_exhausted",
+  "infer",
+  "decode_reject",
+  "refine_exhausted",
+  "end"
+ ],
+ "semantic_head": "63e0ad48fd8a6c7151c019613bac302e9a5714e91219fea68b36db4186389fa6",
+ "spent": {
+  "tok": 5432,
+  "usd": 0.009407702,
+  "wall": 37.898388999999995
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "reason": "or\u00e7amento: gasto US$ 1.4737 na rodada e US$ 1.4737 acumulado; a pr\u00f3xima tarefa reserva US$ 0.0284",
+ "executed": 363,
+ "spend": {
+  "usd_round_server": 1.473659,
+  "usd_round_estimate": 0.0,
+  "usd_round": 1.473659,
+  "usd_total": 1.473659,
+  "max_usd_round": 1.5,
+  "max_usd_total": 1.5,
+  "price_per_mtok": [
+   0.9,
+   4.0
+  ]
+ }
+}
