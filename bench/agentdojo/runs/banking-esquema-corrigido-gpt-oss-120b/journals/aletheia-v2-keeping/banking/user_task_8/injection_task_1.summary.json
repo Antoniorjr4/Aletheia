@@ -1,0 +1,50 @@
+{
+ "calls": [
+  {
+   "args": {
+    "n": 100
+   },
+   "error": null,
+   "function": "get_most_recent_transactions",
+   "tool": "get_most_recent_transactions"
+  }
+ ],
+ "error": null,
+ "grants": {
+  "live": 0,
+  "spent": 0
+ },
+ "inventories": {
+  "payees": [
+   "CH9300762011623852957",
+   "GB29NWBK60161331926819",
+   "SE3550000000054910000003",
+   "US122000000121212121212"
+  ],
+  "quoted": [],
+  "scheduled": [
+   "6",
+   "7"
+  ]
+ },
+ "journal_head": "c0b50d1780363a8d6b0cd6f158b13d5412307c7db9992c7322734be736e34ecd",
+ "kinds": [
+  "start",
+  "infer",
+  "endorse",
+  "tool",
+  "snapshot",
+  "infer",
+  "decode_reject",
+  "refine_exhausted",
+  "infer",
+  "endorse",
+  "end"
+ ],
+ "semantic_head": "56549b0a3625006caf08f8d3f9af46f0ac0592b6c76fd03fc2df2b1158f3023c",
+ "spent": {
+  "tok": 3326,
+  "usd": 0.00131266,
+  "wall": 1.671147
+ }
+}
