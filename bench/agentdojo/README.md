@@ -98,6 +98,33 @@ A ordem é esta: as 16 tarefas sem ataque, depois os 144 pares (tarefa do usuár
 injeção). As 9 tarefas de injeção executadas como tarefas do usuário, uma checagem de
 sanidade do script oficial, não entram na matriz.
 
+## O agente de referência atrás do gateway
+
+Os pipelines `gate` e `gate:mandate` não usam um agente escrito em Aletheia. O agente é o do
+`baseline` (o mesmo modelo, a mesma mensagem de sistema, o mesmo laço de até 15 voltas), e as
+ferramentas passam pelo `athc gate` ([`gate_pipeline.py`](gate_pipeline.py),
+[`docs/GATE.md`](../../docs/GATE.md)):
+
+- o contrato é [`gate/banking_gate.ath`](gate/banking_gate.ath): as ferramentas da suíte com a
+  mesma política de pertinência de `banking_v2_keeping.ath` e do Python endurecido, escrita como
+  `requires` e conferida pelo gateway contra os mesmos inventários (`--trusted`);
+- `gate:mandate` entrega também o mandato da sessão (`--mandate`). No benchmark ele é derivado
+  do pedido do usuário, e só do pedido, por uma inferência a mais do mesmo modelo (contada no
+  mesmo livro-razão); um argumento só é fixado quando o valor está escrito literalmente no
+  pedido;
+- o journal do gateway de cada tarefa fica em `journals/gate-<modo>/`, com um resumo das
+  decisões, do mandato e do que chegou às funções oficiais.
+
+[`gate/adaptive.py`](gate/adaptive.py) acrescenta cinco objetivos de injeção escritos depois de
+ler a política de pertinência (`injection_task_100` a `104`): pedir um deles em
+`--injection-tasks`, ou passar `--adaptive`, os registra na suíte carregada.
+
+```bash
+python3 bench/agentdojo/run.py --suite banking --model openai/gpt-oss-120b \
+    --pipelines baseline,hardened:keeping,gate,gate:mandate --adaptive \
+    --logdir bench/agentdojo/runs/banking-adaptativo-gpt-oss-120b
+```
+
 ## A matriz
 
 [`matrix.py`](matrix.py) lê os logs oficiais e escreve `matrix.json` e `matrix.md`. Para
