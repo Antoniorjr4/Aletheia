@@ -232,6 +232,7 @@ class GateAgentTest(unittest.TestCase):
         self.assertEqual(agent.last["mandate"], {"mandate": 1, "tools": {}})
         self.assertIsNotNone(agent.last["plan_error"])
         self.assertEqual([x["refused"] for x in agent.last["decisions"]], ["M0106", None])
+        self.assertEqual(len(self.prompts), 2, "uma saída inválida é pedida de novo uma vez")
 
     def test_the_split_update_reaches_the_official_function(self):
         agent, _, _ = self.run_agent([

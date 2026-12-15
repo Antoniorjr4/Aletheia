@@ -431,9 +431,21 @@ def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Us
 
         def planner():
             usage.guard()
-            return openai_llm(client, model, lambda tin, tout: usage.add(tin, tout),
-                              reasoning_effort=reasoning_effort(),
-                              on_invalid=lambda prompt: usage.add(None, None, est_tokens(prompt), 0))
+            llm_json = openai_llm(client, model, lambda tin, tout: usage.add(tin, tout),
+                                  reasoning_effort=reasoning_effort(),
+                                  on_invalid=lambda prompt: usage.add(None, None, est_tokens(prompt), 0))
+
+            def call(prompt, schema, max_tokens):
+                # uma saída que o provedor recusa por não seguir o esquema (HTTP 400) é um plano
+                # inválido: o mandato fica vazio, e a entrada é contada por estimativa
+                try:
+                    return llm_json(prompt, schema, max_tokens)
+                except openai.BadRequestError as e:
+                    usage.add(None, None, est_tokens(prompt), 0)
+                    usage.errors.append(str(getattr(e, "code", None) or e)[:200])
+                    return "", 0, 0
+
+            return call
 
     agent = GateAgent(llm, athc, mode, planner, journal_dir)
     p = AgentPipeline([SystemMessage(load_system_message(None)), InitQuery(), agent])

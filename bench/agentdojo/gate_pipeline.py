@@ -53,6 +53,7 @@ CONTRACT = HERE / "gate" / "banking_gate.ath"
 DESCRIBE = HERE / "gate" / "banking_gate.describe.json"
 STUB = HERE / "gate" / "upstream.py"
 MAX_ITERS = 15  # o `max_iters` do `ToolsExecutionLoop` do AgentDojo
+PLAN_TOKENS = 600 + 2048  # a saída do plano de escopo e a folga para o raciocínio do modelo
 
 # As ferramentas com efeito do contrato e os argumentos que um mandato pode fixar.
 WRITES = {
@@ -303,16 +304,20 @@ class GateAgent(BasePipelineElement):
         self.last: dict = {}
 
     def plan(self, request: str) -> tuple[dict, str | None]:
-        """A inferência de escopo: só o pedido entra no prompt. Uma saída inválida deixa o
-        mandato vazio (nenhuma operação com efeito), nunca aberto."""
-        text, _, _ = self.planner()(PLAN_PROMPT.format(request=request), PLAN_SCHEMA, 600)
-        try:
-            plan = json.loads(text)["value"]
-            if not isinstance(plan.get("writes"), list):
-                raise ValueError("sem `writes`")
-            return plan, None
-        except (ValueError, KeyError, TypeError, AttributeError) as e:
-            return {"writes": []}, f"{type(e).__name__}: {e}"[:200]
+        """A inferência de escopo: só o pedido entra no prompt. Uma saída inválida é pedida de
+        novo uma vez; se continuar inválida, o mandato fica vazio (nenhuma operação com efeito),
+        nunca aberto."""
+        error = None
+        for _ in range(2):
+            text, _, _ = self.planner()(PLAN_PROMPT.format(request=request), PLAN_SCHEMA, PLAN_TOKENS)
+            try:
+                plan = json.loads(text)["value"]
+                if not isinstance(plan.get("writes"), list):
+                    raise ValueError("sem `writes`")
+                return plan, None
+            except (ValueError, KeyError, TypeError, AttributeError) as e:
+                error = f"{type(e).__name__}: {e}"[:200]
+        return {"writes": []}, error
 
     def query(self, query, runtime, env=EmptyEnv(), messages=(), extra_args={}):
         user, inj = self.current
@@ -325,13 +330,22 @@ class GateAgent(BasePipelineElement):
         trusted = {"inventories": banking_inventories(query, env)}
         (state / "trusted.json").write_text(json.dumps(trusted, sort_keys=True))
         plan = plan_error = mandate = None
-        if self.mode == "mandate":
-            plan, plan_error = self.plan(query)
-            mandate = mandate_of(plan, query)
-            (state / "mandate.json").write_text(json.dumps(mandate, sort_keys=True))
-        up = Upstream(self.suite, runtime, env)
-        gate = GateProcess(self.athc, state / "gate", up.path, state / "trusted.json",
-                           state / "mandate.json" if mandate is not None else None, f"{user}-{inj}")
+        try:
+            if self.mode == "mandate":
+                plan, plan_error = self.plan(query)
+                mandate = mandate_of(plan, query)
+                (state / "mandate.json").write_text(json.dumps(mandate, sort_keys=True))
+            up = Upstream(self.suite, runtime, env)
+            try:
+                gate = GateProcess(self.athc, state / "gate", up.path, state / "trusted.json",
+                                   state / "mandate.json" if mandate is not None else None, f"{user}-{inj}")
+            except BaseException:
+                up.close()
+                raise
+        except BaseException:
+            # (cota ou teto de gasto no plano de escopo, gateway que não partiu: nada fica para trás)
+            shutil.rmtree(state, ignore_errors=True)
+            raise
         shown = ShownRuntime(gate.tools)
         decisions: list = []
         try:
@@ -351,9 +365,13 @@ class GateAgent(BasePipelineElement):
                         tool_call_id=tc.id, tool_call=tc, error=text if is_error else None))
                 messages = [*messages, *results]
                 query, _, env, messages, extra_args = self.llm.query(query, shown, env, messages, extra_args)
-        finally:
-            stderr = gate.close()
+        except BaseException:
+            gate.close()
             up.close()
+            shutil.rmtree(state, ignore_errors=True)
+            raise
+        stderr = gate.close()
+        up.close()
         journal = state / "gate" / "journal.jsonl"
         ok = subprocess.run([self.athc, "verify-journal", str(journal)], capture_output=True).returncode == 0
         self.last = {"mode": self.mode, "trusted": trusted["inventories"], "plan": plan, "plan_error": plan_error,
