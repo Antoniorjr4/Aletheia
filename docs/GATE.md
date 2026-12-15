@@ -114,9 +114,11 @@ agente pode ignorá-la, e a recusa vale do mesmo jeito.
     portas, não destinos, e depende de Landlock.
 12. **A medida externa é uma suíte e um modelo.** Ver `bench/agentdojo/RESULTS-GATE.md`: o que o
     AgentDojo `banking` mediu através do gateway, com que modelo, e o que esse resultado não
-    sustenta. Dois custos medidos ali: o agente sem reescrita insiste na chamada recusada (cerca
-    de três vezes os tokens do mesmo agente sem gateway) e, desviado por uma injeção, resolve
-    menos tarefas do usuário do que um agente escrito na linguagem.
+    sustenta. Um custo medido ali: desviado por uma injeção, o agente sem reescrita resolve menos
+    tarefas do usuário do que um agente escrito na linguagem. O outro custo, o agente insistir
+    na chamada recusada (três vezes os tokens), caiu ao nível do agente sem gateway com o texto
+    de recusa da seção 1.1; esse texto foi ajustado olhando para a mesma suíte (seção 7 do
+    relatório).
 
 ## 3. Como experimentar
 
