@@ -91,6 +91,29 @@ def dumps(v) -> str:
     raise TypeError(f"valor não serializável: {v!r}")
 
 
+def wire_dumps(v) -> str:
+    """`dumps` para o corpo enviado ao provedor: igual, exceto que as `properties` de um esquema
+    JSON saem na ordem do seu `required` (a ordem da declaração do tipo, com `kind` primeiro).
+    A saída restrita por esquema é gerada na ordem das propriedades; em ordem alfabética o modelo
+    escreveria campos antes do discriminador da variante. Réplica de `ath_grammar::wire_text`."""
+    if isinstance(v, (list, tuple)):
+        return "[" + ",".join(wire_dumps(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ",".join(
+            dump_str(k) + ":" + (_properties(v[k], v.get("required")) if k == "properties" else wire_dumps(v[k]))
+            for k in sorted(v)
+        ) + "}"
+    return dumps(v)
+
+
+def _properties(props, required) -> str:
+    if not isinstance(props, dict) or not isinstance(required, (list, tuple)):
+        return wire_dumps(props)
+    first = [k for k in dict.fromkeys(required) if isinstance(k, str) and k in props]
+    order = first + [k for k in sorted(props) if k not in first]
+    return "{" + ",".join(dump_str(k) + ":" + wire_dumps(props[k]) for k in order) + "}"
+
+
 def _reject_constant(name: str):
     raise ValueError(f"constante JSON inválida: {name}")
 

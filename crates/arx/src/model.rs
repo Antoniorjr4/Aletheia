@@ -7,7 +7,9 @@
 //! | `Masked`        | máscara local sobre o autômato do tipo      | sim                    |
 //! | `OpenAiCompat`  | `response_format` JSON Schema ou GBNF       | conforme o servidor; o ARX valida |
 
-use ath_grammar::{decode_following, max_bytes, proposal_from_json, to_gbnf, to_json_schema_with, Dialect, Shape};
+use ath_grammar::{
+    decode_following, max_bytes, proposal_from_json, to_gbnf, to_json_schema_with, wire_text, Dialect, Shape,
+};
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -487,7 +489,7 @@ impl ModelProvider for OpenAiCompat {
 
     fn complete(&mut self, req: &Request) -> Result<Completion, String> {
         let url = format!("{}/chat/completions", self.base_url);
-        let body = self.body(req).to_string();
+        let body = wire_text(&self.body(req));
         self.transport.contrato(req.model);
         let mut queued = 0.0;
         let mut attempt = 0;

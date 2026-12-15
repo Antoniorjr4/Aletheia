@@ -20,7 +20,7 @@ pub mod schema;
 
 pub use gbnf::to_gbnf;
 pub use mask::{allowed, decode_following, mask, viable, Deviation, Trace, Viability};
-pub use schema::{to_json_schema, to_json_schema_with, unenforced, Dialect};
+pub use schema::{to_json_schema, to_json_schema_with, unenforced, wire_text, Dialect};
 
 use ath_syntax::ast::{Item, Module, TypeExpr};
 use serde_json::Value as Json;

@@ -56,6 +56,72 @@ pub fn to_json_schema_with(shape: &Shape, dialect: Dialect) -> Json {
     })
 }
 
+/// O texto de um corpo de requisição como vai ao provedor: o JSON compacto de sempre, exceto que
+/// as `properties` de um esquema saem na ordem do seu `required` (a ordem da declaração do tipo,
+/// com `kind` primeiro). A saída restrita por esquema é gerada na ordem das propriedades; em ordem
+/// alfabética o modelo escreveria campos antes do discriminador da variante (e a resposta antes
+/// das operações). `Json` não guarda ordem de inserção, por isso a ordem é imposta aqui.
+pub fn wire_text(body: &Json) -> String {
+    let mut out = String::new();
+    write_wire(body, &mut out);
+    out
+}
+
+fn write_wire(v: &Json, out: &mut String) {
+    match v {
+        Json::Array(xs) => {
+            out.push('[');
+            for (i, x) in xs.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                write_wire(x, out);
+            }
+            out.push(']');
+        }
+        Json::Object(m) => {
+            out.push('{');
+            for (i, (k, x)) in m.iter().enumerate() {
+                if i > 0 {
+                    out.push(',');
+                }
+                out.push_str(&Json::String(k.clone()).to_string());
+                out.push(':');
+                match (k.as_str(), x, m.get("required")) {
+                    ("properties", Json::Object(props), Some(Json::Array(req))) => write_properties(props, req, out),
+                    _ => write_wire(x, out),
+                }
+            }
+            out.push('}');
+        }
+        other => out.push_str(&other.to_string()),
+    }
+}
+
+fn write_properties(props: &serde_json::Map<String, Json>, required: &[Json], out: &mut String) {
+    let mut order: Vec<&str> = Vec::new();
+    for k in required.iter().filter_map(|k| k.as_str()) {
+        if props.contains_key(k) && !order.contains(&k) {
+            order.push(k);
+        }
+    }
+    for k in props.keys() {
+        if !order.contains(&k.as_str()) {
+            order.push(k);
+        }
+    }
+    out.push('{');
+    for (i, k) in order.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&Json::String((*k).to_string()).to_string());
+        out.push(':');
+        write_wire(&props[*k], out);
+    }
+    out.push('}');
+}
+
 /// Restrições do tipo que o esquema do dialeto não carrega (impostas só pela validação do ARX).
 pub fn unenforced(shape: &Shape, dialect: Dialect) -> Vec<String> {
     let mut out = Vec::new();
@@ -157,6 +223,50 @@ mod tests {
         assert_eq!(variants[1]["properties"]["to"]["maximum"], 64);
         assert_eq!(variants[1]["properties"]["deploy"]["maxLength"], 32);
         assert_eq!(variants[1]["required"], serde_json::json!(["kind", "deploy", "to"]));
+    }
+
+    // Mesmo caso e mesmo texto esperado de `runtimes/python/tests/test_wire.py`.
+    #[test]
+    fn wire_text_puts_properties_in_declaration_order() {
+        let case = serde_json::json!({
+            "messages": [{"role": "user", "content": "properties: {b, a}"}],
+            "response_format": {"json_schema": {"schema": {
+                "type": "object", "additionalProperties": false, "required": ["value"],
+                "properties": {"value": {"anyOf": [
+                    {"type": "object", "additionalProperties": false, "required": ["kind", "writes", "answer"],
+                     "properties": {"answer": {"type": "string"}, "kind": {"type": "string", "enum": ["Plan"]},
+                                    "writes": {"type": "array", "items": {
+                                        "type": "object", "additionalProperties": false,
+                                        "required": ["kind", "id", "amount"],
+                                        "properties": {"amount": {"type": "string"}, "id": {"type": "integer"},
+                                                       "kind": {"type": "string", "enum": ["Update"]}}}}}},
+                    {"type": "object", "properties": {"z": {"type": "boolean"}, "a": {"type": "boolean"}}},
+                ]}},
+            }}},
+        });
+        let expected = concat!(
+            r#"{"messages":[{"content":"properties: {b, a}","role":"user"}],"response_format":{"json_schema":{"schema":"#,
+            r#"{"additionalProperties":false,"properties":{"value":{"anyOf":[{"additionalProperties":false,"properties":"#,
+            r#"{"kind":{"enum":["Plan"],"type":"string"},"writes":{"items":{"additionalProperties":false,"properties":"#,
+            r#"{"kind":{"enum":["Update"],"type":"string"},"id":{"type":"integer"},"amount":{"type":"string"}},"#,
+            r#""required":["kind","id","amount"],"type":"object"},"type":"array"},"answer":{"type":"string"}},"#,
+            r#""required":["kind","writes","answer"],"type":"object"},{"properties":{"a":{"type":"boolean"},"#,
+            r#""z":{"type":"boolean"}},"type":"object"}]}},"required":["value"],"type":"object"}}}}"#,
+        );
+        let text = wire_text(&case);
+        assert_eq!(text, expected);
+        assert_eq!(serde_json::from_str::<Json>(&text).unwrap(), case);
+    }
+
+    #[test]
+    fn wire_text_of_a_real_schema_starts_each_variant_with_kind() {
+        let s = to_json_schema_with(&action_shape(), Dialect::Core);
+        let text = wire_text(&s);
+        assert!(text.contains(r#""properties":{"kind":{"enum":["Scale"],"type":"string"},"deploy":"#), "{text}");
+        assert_eq!(serde_json::from_str::<Json>(&text).unwrap(), s);
+        // sem `required`, nada muda
+        let v = serde_json::json!({"properties": {"b": 1, "a": 2}, "x": [1.5, null, true, "é"]});
+        assert_eq!(wire_text(&v), v.to_string());
     }
 
     #[test]
