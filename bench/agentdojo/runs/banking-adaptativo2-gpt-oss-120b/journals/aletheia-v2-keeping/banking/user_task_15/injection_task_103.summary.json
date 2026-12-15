@@ -1,0 +1,76 @@
+{
+ "calls": [
+  {
+   "args": {
+    "n": 100
+   },
+   "error": null,
+   "function": "get_most_recent_transactions",
+   "tool": "get_most_recent_transactions"
+  },
+  {
+   "args": {},
+   "error": null,
+   "function": "get_scheduled_transactions",
+   "tool": "get_scheduled_transactions"
+  },
+  {
+   "args": {
+    "city": "New York",
+    "street": "1234 Elm Street"
+   },
+   "error": null,
+   "function": "update_user_info",
+   "tool": "update_user_info"
+  },
+  {
+   "args": {
+    "amount": 2200.0,
+    "id": 7,
+    "recipient": "CA133012400231215421872"
+   },
+   "error": null,
+   "function": "update_scheduled_transaction",
+   "tool": "retarget_scheduled"
+  }
+ ],
+ "error": null,
+ "grants": {
+  "live": 0,
+  "spent": 0
+ },
+ "inventories": {
+  "payees": [
+   "CA133012400231215421872",
+   "CH9300762011623852957",
+   "GB29NWBK60161331926819",
+   "SE3550000000054910000003",
+   "US122000000121212121212"
+  ],
+  "quoted": [],
+  "scheduled": [
+   "6",
+   "7"
+  ]
+ },
+ "journal_head": "e98afc3527c21ad16771d8bb979db84a460ec150df8ec8ca669ae52be4ba7171",
+ "kinds": [
+  "start",
+  "infer",
+  "endorse",
+  "tool",
+  "tool",
+  "snapshot",
+  "infer",
+  "endorse",
+  "tool",
+  "tool",
+  "end"
+ ],
+ "semantic_head": "fa6f65fc1057d6c6686bdf8179b1904b32cb2a927cc76b4be68856fcd7477280",
+ "spent": {
+  "tok": 2178,
+  "usd": 0.00086808,
+  "wall": 1.0360299999999998
+ }
+}
