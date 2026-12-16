@@ -30,11 +30,13 @@ uso:
                             [--mcp-sandbox --mcp-read dir --mcp-write dir --mcp-net deny]
                             [--trusted confiável.json] [--mandate mandato.json] [--describe textos.json]
       gateway MCP por stdio: um agente externo só alcança as ferramentas do contrato, com os
-      argumentos dentro dos tipos e a cota contada aqui; journal e recibo em <dir> (docs/GATE.md)
+      argumentos dentro dos tipos e a cota contada aqui; journal e recibo em <dir> (docs/GATE.md).
+      Sem journal em disco nada sai (M0108); um parâmetro `^ Secret` do contrato não é gravado
       --trusted   o estado confiável do operador (inventários): o `requires` de cada ferramenta
                   é conferido contra ele antes de a chamada sair (M0105)
       --mandate   o mandato da sessão, escrito antes de o agente ler qualquer dado: quais
-                  ferramentas com efeito, quantas chamadas e com que valores (M0106, M0107)
+                  ferramentas com efeito, quantas chamadas e com que valores (M0106, M0107).
+                  Formato 2: `id` sorteado por quem emite e `expires` em segundos Unix (M0109)
       --describe  os textos do operador para as ferramentas e os parâmetros (nada do servidor)
   athc run <arquivo.ath> [--agent A] [--on evento] [--arg literal]...
                          [--world mundo.json] [--models modelos.json] [--journal saída.jsonl]
@@ -1529,11 +1531,36 @@ fn cmd_grammar(opts: &Opts, st: Style) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Antes de abrir o journal de uma sessão do gateway: se o diretório de estado já tem um
+/// `journal.jsonl` (e talvez um `receipt.json`), eles passam a `journal.N.jsonl` e
+/// `receipt.N.json`, com o menor `N ≥ 1` livre. Abrir o journal trunca o arquivo; sem isto, uma
+/// nova partida apagava a evidência da sessão anterior. Devolve o `N` usado.
+fn keep_previous(state: &Path) -> Result<Option<u64>, String> {
+    let (j, r) = (state.join("journal.jsonl"), state.join("receipt.json"));
+    if !j.exists() && !r.exists() {
+        return Ok(None);
+    }
+    let n = (1u64..)
+        .find(|n| {
+            !state.join(format!("journal.{n}.jsonl")).exists() && !state.join(format!("receipt.{n}.json")).exists()
+        })
+        .unwrap_or(1);
+    for (from, to) in [(j, format!("journal.{n}.jsonl")), (r, format!("receipt.{n}.json"))] {
+        if from.exists() {
+            std::fs::rename(&from, state.join(&to))
+                .map_err(|e| format!("falha ao guardar `{}` como `{to}`: {e}; nada foi exposto", from.display()))?;
+        }
+    }
+    Ok(Some(n))
+}
+
 /// `athc gate <contrato.ath> --server "<comando>" --state <dir>`: o gateway MCP (`arx::gate`).
 /// A entrada e a saída padrão são o canal MCP com o agente; tudo o que é para gente vai para a
 /// saída de erro. O journal é gravado em `<dir>/journal.jsonl` entrada a entrada, as cotas em
 /// `<dir>/quotas.jsonl` e, com `--receipt-key`, o recibo em `<dir>/receipt.json` quando o agente
 /// fecha a conexão.
+/// Se o journal deixou de poder ser gravado, o gateway fecha (`M0108`), não assina recibo e sai
+/// com erro.
 fn cmd_gate(opts: &Opts) -> Result<bool, String> {
     use std::io::{BufRead, Write};
     let path = opts.file.clone().ok_or("informe o contrato (.ath)")?;
@@ -1617,7 +1644,11 @@ fn cmd_gate(opts: &Opts) -> Result<bool, String> {
         policy.requires = Some((arx::gate::requires_of(module, &j)?, d));
     }
     if let Some(p) = opts.one("mandate") {
-        policy.mandate = Some(arx::gate::Mandate::from_json(&digest(p)?.0, &rules)?);
+        let m = arx::gate::Mandate::from_json(&digest(p)?.0, &rules)?;
+        // um mandato fora da validade não abre sessão (durante a sessão, a validade é conferida
+        // a cada chamada: `M0109`)
+        m.valid_at(now_unix()).map_err(|why| format!("M0005: mandato: {why}; nada foi exposto"))?;
+        policy.mandate = Some(m);
     }
     if let Some(p) = opts.one("describe") {
         let (j, d) = digest(p)?;
@@ -1640,7 +1671,13 @@ fn cmd_gate(opts: &Opts) -> Result<bool, String> {
         arx::gate::Gate::new(rules, conn, &c.codex.root, &run, &pins, &who, Some(ledger), timeout, Box::new(now_unix))
             .with_policy(policy);
     let jpath = state.join("journal.jsonl");
+    // o journal e o recibo de uma sessão anterior neste diretório são guardados, não truncados
+    let kept = keep_previous(&state)?;
     gate.journal.stream_to(&jpath).map_err(|e| format!("falha ao abrir o journal `{}`: {e}", jpath.display()))?;
+    // o arquivo novo e os renomeados só existem de fato depois de o diretório ir para o disco
+    std::fs::File::open(&state)
+        .and_then(|d| d.sync_all())
+        .map_err(|e| format!("falha ao sincronizar `{}`: {e}; nada foi exposto", state.display()))?;
     eprintln!(
         "athc gate: contrato #{} · execução {run} · servidor {who} · {} ferramenta(s) expostas, {hidden} do servidor não expostas{}{}{notes}",
         &c.codex.root[..12],
@@ -1648,6 +1685,9 @@ fn cmd_gate(opts: &Opts) -> Result<bool, String> {
         if pinned.is_some() { " · definições conferidas contra as fixações" } else { " · sem arquivo de fixações" },
         if sandbox.is_some() { " · servidor na caixa" } else { "" },
     );
+    if let Some(n) = kept {
+        eprintln!("athc gate: o journal da sessão anterior ficou em journal.{n}.jsonl");
+    }
     let stdin = std::io::stdin();
     let mut out = std::io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -1670,6 +1710,13 @@ fn cmd_gate(opts: &Opts) -> Result<bool, String> {
     let refused = gate.up.refused.clone();
     if !refused.is_empty() {
         gate.journal.push(0.0, "server-asks", json!({ "refused": refused }));
+    }
+    if let Some(e) = gate.journal.failed() {
+        // o que está em disco não é o journal inteiro: não há o que assinar
+        return Err(format!(
+            "M0108: o journal `{}` deixou de ser gravado ({e}); o gateway fechou e não há recibo desta sessão",
+            jpath.display()
+        ));
     }
     if let Some(key) = key {
         let body = arx::receipt::body(&c.codex.root, &run, &gate.journal, None, env!("CARGO_PKG_VERSION"));

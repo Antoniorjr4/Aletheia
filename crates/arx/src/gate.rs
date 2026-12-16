@@ -16,7 +16,9 @@
 //!   fora do servidor;
 //! * **cada decisão vai para o journal encadeado**: a admissão antes do envio, o resultado
 //!   depois, a recusa com o motivo. O recibo assinado (`arx::receipt`) liga o journal à chave do
-//!   gateway e ao contrato (raiz do Codex);
+//!   gateway e ao contrato (raiz do Codex). **Sem journal em disco não há efeito**: a primeira
+//!   falha de escrita fecha o gateway (`M0108`). O valor de um parâmetro `^ Secret` do contrato
+//!   nunca é gravado, nem na chamada nem no mandato;
 //! * **a definição de cada ferramenta é fixada** pelo BLAKE3 inteiro (256 bits) do que o servidor
 //!   anunciou. Com um arquivo de fixações, uma definição que mudou recusa a partida (`M0003`).
 //!
@@ -26,7 +28,8 @@
 //! * **o mandato da sessão** (`--mandate`) é a intenção: escrito pelo lado confiável antes de o
 //!   agente ler qualquer dado, diz quais ferramentas com efeito esta sessão pode chamar, quantas
 //!   vezes e com que valores. Uma chamada fora dele é recusada (`M0106`, `M0107`), ainda que
-//!   caiba nos tipos e no `requires`.
+//!   caiba nos tipos e no `requires`. O mandato tem identificador próprio e validade: fora
+//!   dela, nenhuma ferramenta com efeito sai (`M0109`).
 //!
 //! O que o gateway **não** faz está em `docs/GATE.md`: ele não vê o modelo nem o prompt do
 //! agente e não acompanha para onde vai o dado que devolve. Um valor que o mandato deixa livre
@@ -37,9 +40,9 @@ use crate::mcp::{Conn, Fail, LEGACY};
 use crate::quota::{Quota, QuotaLedger};
 use crate::{from_json, Arx, Value};
 use ath_grammar::{shape_of, to_json_schema_with, Dialect, Shape};
-use ath_syntax::ast::{Item, Module, TypeExpr};
+use ath_syntax::ast::{Conf, Item, Module, TypeExpr};
 use serde_json::{json, Value as Json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Uma ferramenta do contrato, como o agente a vê.
 #[derive(Clone, Debug)]
@@ -52,6 +55,10 @@ pub struct Rule {
     pub quota: Option<Quota>,
     /// a ferramenta declara `requires` (avaliado por `Requires`)
     pub requires: bool,
+    /// os parâmetros que o contrato declara `^ Secret`: o valor deles nunca vai para o journal
+    pub secret: BTreeSet<String>,
+    /// o resultado é `^ Secret`: nem o resumo dele vai para o journal
+    pub secret_result: bool,
 }
 
 /// As regras de um contrato: uma por `tool` do módulo. Falha se um parâmetro tem um tipo que um
@@ -60,9 +67,13 @@ pub fn rules(m: &Module) -> Result<BTreeMap<String, Rule>, String> {
     let mut out = BTreeMap::new();
     for t in m.items.iter().filter_map(|i| if let Item::Tool(t) = i { Some(t) } else { None }) {
         let mut params = Vec::new();
+        let mut secret = BTreeSet::new();
         for p in &t.params {
             if is_cap(&p.ty) {
                 continue;
+            }
+            if is_secret(&p.ty) {
+                secret.insert(p.name.name.clone());
             }
             let s = shape_of(m, &p.ty).map_err(|e| {
                 format!(
@@ -81,6 +92,8 @@ pub fn rules(m: &Module) -> Result<BTreeMap<String, Rule>, String> {
                 class: t.class.name(),
                 quota: t.quota.map(|(n, per)| Quota { n, per }),
                 requires: t.requires.is_some(),
+                secret,
+                secret_result: is_secret(&t.ret),
             },
         );
     }
@@ -96,6 +109,32 @@ fn is_cap(t: &TypeExpr) -> bool {
         TypeExpr::Labeled(i, ..) | TypeExpr::ConfLabeled(i, ..) | TypeExpr::Own(i, _) => is_cap(i),
         _ => false,
     }
+}
+
+/// O tipo leva `^ Secret`, no topo ou no elemento de uma lista. (Um campo secreto dentro de um
+/// registro nomeado não é visto aqui: o rótulo que conta é o do parâmetro.)
+fn is_secret(t: &TypeExpr) -> bool {
+    match t {
+        TypeExpr::ConfLabeled(i, c, _) => *c == Conf::Secret || is_secret(i),
+        TypeExpr::Labeled(i, ..) | TypeExpr::Own(i, _) => is_secret(i),
+        TypeExpr::List { elem, .. } => is_secret(elem),
+        _ => false,
+    }
+}
+
+/// O que o journal guarda no lugar de um valor `^ Secret`.
+pub fn redacted() -> Json {
+    json!({ "redacted": "Secret" })
+}
+
+/// Os argumentos como vão para o journal: os parâmetros `^ Secret` da regra sem o valor. Sem
+/// regra (ferramenta que o contrato não declara), os argumentos ficam como vieram: não há
+/// contrato que diga o que é segredo ali, e o que foi tentado é a evidência da recusa.
+pub fn journal_args(r: Option<&Rule>, args: &Json) -> Json {
+    let (Some(r), Json::Object(o)) = (r, args) else { return args.clone() };
+    Json::Object(
+        o.iter().map(|(k, v)| (k.clone(), if r.secret.contains(k) { redacted() } else { v.clone() })).collect(),
+    )
 }
 
 /// O esquema de entrada que o agente recebe: gerado dos tipos do contrato, fechado.
@@ -221,14 +260,22 @@ pub struct Scope {
 /// é `reversible` precisa estar nele para ser chamada.
 ///
 /// ```json
-/// { "mandate": 1,
+/// { "mandate": 2, "id": "0f3c9a5e7b1d4c2e8a6f0b9d3e5c7a1f", "expires": 1797465600,
 ///   "tools": { "transferir": { "max_calls": 1,
 ///                              "args": { "destino": ["DE89…"], "valor": { "decimal": ["100.00"] } } } } }
 /// ```
+///
+/// `id` é escolhido por quem emite, ao acaso (128 bits ou mais), um por mandato: é sob ele que
+/// as chamadas são contadas, de modo que apresentar o mesmo mandato de novo não devolve chamadas
+/// e dois mandatos de mesmo conteúdo não dividem contador. `expires` (e `not_before`, opcional)
+/// são segundos Unix: fora desse intervalo o mandato não autoriza nada.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mandate {
-    /// BLAKE3 do JSON canônico do mandato: entra no journal e na chave do contador de chamadas
+    /// o identificador que o emissor deu: entra no journal e na chave do contador de chamadas
     pub id: String,
+    /// o primeiro instante (segundos Unix) em que o mandato já não vale
+    pub expires: u64,
+    pub not_before: Option<u64>,
     pub tools: BTreeMap<String, Scope>,
     pub source: Json,
 }
@@ -239,12 +286,34 @@ impl Mandate {
     /// restringe leituras) recusa a partida (`M0005`).
     pub fn from_json(j: &Json, rules: &BTreeMap<String, Rule>) -> Result<Mandate, String> {
         let bad = |why: String| format!("M0005: mandato: {why}; nada foi exposto");
-        if j["mandate"] != json!(1) {
-            return Err(bad("falta `\"mandate\": 1` (a versão do formato)".into()));
+        if j["mandate"] == json!(1) {
+            return Err(bad(
+                "o formato 1 não tem identificador nem validade; emita `\"mandate\": 2` com `id` e `expires`".into(),
+            ));
+        }
+        if j["mandate"] != json!(2) {
+            return Err(bad("falta `\"mandate\": 2` (a versão do formato)".into()));
         }
         let top = j.as_object().ok_or_else(|| bad("o mandato é um objeto".into()))?;
-        if let Some(k) = top.keys().find(|k| !matches!(k.as_str(), "mandate" | "tools" | "note")) {
+        if let Some(k) =
+            top.keys().find(|k| !matches!(k.as_str(), "mandate" | "id" | "expires" | "not_before" | "tools" | "note"))
+        {
             return Err(bad(format!("campo `{k}` desconhecido")));
+        }
+        let id = j["id"].as_str().unwrap_or_default();
+        if !(22..=64).contains(&id.len()) || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
+            return Err(bad(
+                "`id` é o identificador do mandato: 22 a 64 caracteres de `A-Z a-z 0-9 - _`, sorteados por quem o emite"
+                    .into(),
+            ));
+        }
+        let expires = j["expires"].as_u64().ok_or_else(|| bad("`expires` é a validade, em segundos Unix".into()))?;
+        let not_before = match j.get("not_before") {
+            None => None,
+            Some(v) => Some(v.as_u64().ok_or_else(|| bad("`not_before` é um instante em segundos Unix".into()))?),
+        };
+        if not_before.is_some_and(|nb| nb >= expires) {
+            return Err(bad("`not_before` não vem antes de `expires`".into()));
         }
         let obj = j["tools"].as_object().ok_or_else(|| bad("`tools` é um objeto ferramenta → escopo".into()))?;
         let mut tools = BTreeMap::new();
@@ -284,7 +353,7 @@ impl Mandate {
                             let n = v
                                 .as_str()
                                 .and_then(crate::host::decimal)
-                                .ok_or_else(|| bad(format!("`{name}.{p}`: `{v}` não é um texto decimal")))?;
+                                .ok_or_else(|| bad(format!("`{name}.{p}`: um dos valores não é um texto decimal")))?;
                             out.push(n);
                         }
                         Allowed::Decimal(out)
@@ -299,7 +368,42 @@ impl Mandate {
             }
             tools.insert(name.clone(), Scope { max_calls, args });
         }
-        Ok(Mandate { id: pin(j), tools, source: j.clone() })
+        Ok(Mandate { id: id.to_string(), expires, not_before, tools, source: j.clone() })
+    }
+
+    /// O mandato vale no instante `now` (segundos Unix)? `Err` diz por que não.
+    pub fn valid_at(&self, now: u64) -> Result<(), String> {
+        if self.not_before.is_some_and(|nb| now < nb) {
+            return Err("the session mandate is not valid yet".into());
+        }
+        if now >= self.expires {
+            return Err("the session mandate has expired".into());
+        }
+        Ok(())
+    }
+
+    /// O mandato como vai para o journal: inteiro, menos os valores que ele fixa para um
+    /// parâmetro `^ Secret` do contrato. Deles fica só quantos são.
+    pub fn journal_view(&self, rules: &BTreeMap<String, Rule>) -> Json {
+        let mut src = self.source.clone();
+        for (name, r) in rules {
+            let Some(args) = src
+                .get_mut("tools")
+                .and_then(|t| t.get_mut(name.as_str()))
+                .and_then(|t| t.get_mut("args"))
+                .and_then(|a| a.as_object_mut())
+            else {
+                continue;
+            };
+            for (p, v) in args.iter_mut().filter(|(p, _)| r.secret.contains(*p)) {
+                let n = self.tools.get(name).and_then(|sc| sc.args.get(p)).map_or(0, |a| match a {
+                    Allowed::Exact(xs) => xs.len(),
+                    Allowed::Decimal(xs) => xs.len(),
+                });
+                *v = json!({ "redacted": "Secret", "values": n });
+            }
+        }
+        src
     }
 
     /// A chamada cabe no mandato? `Err` diz por que não (sem contar a chamada: a contagem é do
@@ -341,7 +445,14 @@ pub fn check_args(r: &Rule, args: &Json) -> Result<(), String> {
     }
     for (n, s) in &r.params {
         let v = obj.get(n).ok_or_else(|| format!("falta o argumento `{n}`"))?;
-        ath_grammar::check(s, &json!({ "value": v })).map_err(|e| e.replace("`value`", &format!("`{n}`")))?;
+        ath_grammar::check(s, &json!({ "value": v })).map_err(|e| {
+            // o motivo vai para o journal e para o agente: de um segredo, não cita o valor
+            if r.secret.contains(n) {
+                format!("`{n}` não cabe no tipo do contrato")
+            } else {
+                e.replace("`value`", &format!("`{n}`"))
+            }
+        })?;
     }
     Ok(())
 }
@@ -429,10 +540,20 @@ pub const REFUSAL_TYPES: &str =
     "This call was not executed. The arguments do not fit the schema of the tool: correct them, \
 and call again only if the user's own request needs this tool.";
 
+/// Depois de `M0108`: não é a política que recusa, é o gateway que fechou. Nada mais sai nesta
+/// sessão, e o agente não tem o que corrigir.
+pub const REFUSAL_CLOSED: &str =
+    "This call was not executed. The gateway has stopped admitting calls in this session and \
+trying again will not help: tell the user that the operation could not be done.";
+
+/// O motivo de `M0108`.
+const CLOSED: &str = "the gateway could not write its journal; no call is admitted without a record";
+
 fn deny_result(code: &str, why: &str) -> Json {
     // `M02xx` vem do servidor (o efeito pode ter acontecido): ali o gateway não afirma nada a mais
     let guide = match code {
         "M0102" => Some(REFUSAL_TYPES),
+        "M0108" => Some(REFUSAL_CLOSED),
         c if c.starts_with("M01") => Some(REFUSAL_POLICY),
         _ => None,
     };
@@ -480,16 +601,17 @@ impl<U: Upstream> Gate<U> {
     }
 
     /// Liga o `requires`, o mandato e as descrições, e registra no journal o que passou a valer:
-    /// o resumo do estado confiável, o mandato inteiro e o resumo das descrições. Sem avaliador,
-    /// uma ferramenta que declara `requires` é recusada (`M0105`): o gateway não finge que
-    /// conferiu.
+    /// o resumo do estado confiável, o mandato (identificador, validade e conteúdo, sem os
+    /// valores de parâmetros `^ Secret`) e o resumo das descrições. Sem avaliador, uma ferramenta
+    /// que declara `requires` é recusada (`M0105`): o gateway não finge que conferiu.
     pub fn with_policy(mut self, p: Policy) -> Gate<U> {
         let t = self.t();
         self.journal.push(
             t,
             "gate-policy",
             json!({ "trusted": p.requires.as_ref().map(|(_, d)| d.clone()),
-                    "mandate": p.mandate.as_ref().map(|m| json!({ "id": m.id, "source": m.source })),
+                    "mandate": p.mandate.as_ref().map(|m| json!({ "id": m.id, "expires": m.expires,
+                        "not_before": m.not_before, "source": m.journal_view(&self.rules) })),
                     "describe": p.describe.as_ref().map(|(_, d)| d.clone()) }),
         );
         self.requires = p.requires.map(|(r, _)| r);
@@ -543,12 +665,17 @@ impl<U: Upstream> Gate<U> {
 
     fn deny(&mut self, tool: &str, args: &Json, code: &str, why: &str) -> Json {
         let t = self.t();
+        let args = journal_args(self.rules.get(tool), args);
         self.journal.push(t, "deny", json!({ "tool": tool, "args": args, "code": code, "why": why }));
         deny_result(code, why)
     }
 
     /// Uma chamada: recusada aqui, ou admitida, enviada e registrada.
     pub fn call(&mut self, name: &str, args: &Json) -> Json {
+        // sem journal em disco não há efeito: depois da primeira falha de escrita, nada mais sai
+        if self.journal.failed().is_some() {
+            return self.deny(name, args, "M0108", CLOSED);
+        }
         let Some(rule) = self.rules.get(name).cloned() else {
             return self.deny(name, args, "M0101", "the contract does not declare this tool");
         };
@@ -575,6 +702,13 @@ impl<U: Upstream> Gate<U> {
             Some(Ok(s)) => s,
             None => None,
         };
+        // a validade do mandato: fora dela, nenhuma ferramenta com efeito sai (as leituras não
+        // dependem do mandato)
+        if let (Some(_), Some(m)) = (&scope, &self.mandate) {
+            if let Err(why) = m.valid_at((self.clock)()) {
+                return self.deny(name, args, "M0109", &why);
+            }
+        }
         if let Some(q) = rule.quota {
             let Some(ledger) = &self.quotas else {
                 return self.deny(name, args, "M0104", "the tool has a quota and the gateway has no quota ledger");
@@ -591,7 +725,7 @@ impl<U: Upstream> Gate<U> {
             let Some(ledger) = &self.quotas else {
                 return self.deny(name, args, "M0104", "the mandate counts calls and the gateway has no quota ledger");
             };
-            let key = format!("mandate:{}:{name}", &m.id[..16]);
+            let key = format!("mandate:{}:{name}", m.id);
             match ledger.admit(&key, Quota { n: sc.max_calls, per: None }, (self.clock)(), &self.run) {
                 Ok(true) => {}
                 Ok(false) => {
@@ -603,14 +737,19 @@ impl<U: Upstream> Gate<U> {
         let args = if args.is_null() { json!({}) } else { args.clone() };
         // a admissão é registrada (e sincronizada) antes de o pedido sair: um efeito sem registro
         // de admissão não existe; um registro de admissão sem resultado é um efeito de estado
-        // desconhecido
+        // desconhecido. Se a admissão não chegou ao disco, o pedido não sai (a cota e a chamada
+        // do mandato já foram contadas: o gateway erra para o lado de negar).
         let t = self.t();
+        let admit = self.journal.entries.len();
         self.journal.push(
             t,
             "admit",
-            json!({ "tool": name, "args": args, "class": rule.class,
+            json!({ "tool": name, "args": journal_args(Some(&rule), &args), "class": rule.class,
                     "requires": rule.requires, "mandate": scope.is_some() }),
         );
+        if self.journal.failed().is_some() {
+            return self.deny(name, &args, "M0108", CLOSED);
+        }
         let started = std::time::Instant::now();
         let r = self.up.call(name, &args, self.timeout);
         let latency = started.elapsed().as_secs_f64();
@@ -621,8 +760,11 @@ impl<U: Upstream> Gate<U> {
                 self.journal.push(
                     t,
                     "tool",
-                    json!({ "tool": name, "key": null, "args": args, "outcome": if failed { "error" } else { "ok" },
-                            "result": pin(&res), "latency": latency }),
+                    // os argumentos estão na admissão (`admit` é o número dela), uma vez só; de um
+                    // resultado `^ Secret` não fica nem o resumo
+                    json!({ "tool": name, "key": null, "admit": admit, "outcome": if failed { "error" } else { "ok" },
+                            "result": if rule.secret_result { Json::Null } else { json!(pin(&res)) },
+                            "latency": latency }),
                 );
                 // do resultado, só o conteúdo: `_meta` e o resto do que o servidor anexa não passam
                 let mut out = json!({ "content": res.get("content").cloned().unwrap_or(json!([])), "isError": failed });
@@ -637,7 +779,7 @@ impl<U: Upstream> Gate<U> {
                 self.journal.push(
                     t,
                     "tool",
-                    json!({ "tool": name, "key": null, "args": args,
+                    json!({ "tool": name, "key": null, "admit": admit,
                             "outcome": if unknown { "unknown" } else { "error" }, "fail": f.to_string(), "latency": latency }),
                 );
                 let code = if unknown { "M0201" } else { "M0202" };
@@ -821,7 +963,22 @@ mod tests {
     }
 
     fn gate2(dir: &std::path::Path, with_trusted: bool, mandate: Option<Json>) -> Gate<Fake> {
-        let m: &'static Module = Box::leak(Box::new(ath_syntax::parse_module(SRC2).expect("contrato")));
+        gate2_at(dir, with_trusted, mandate, 1000)
+    }
+
+    fn gate2_at(dir: &std::path::Path, with_trusted: bool, mandate: Option<Json>, now: u64) -> Gate<Fake> {
+        gate_of(SRC2, dir, with_trusted, mandate, now)
+    }
+
+    /// O contrato dos segredos: a senha e o PIN são `^ Secret`, e `ler_chave` devolve um segredo.
+    const SRC3: &str = "module gate.t3\n\ntool saldo(c: Cap[Banco.Ler]) -> Text\n  ! { Banco.Ler } reversible latency 2.0\n\ntool ler_chave(c: Cap[Banco.Ler]) -> Text[..64] ^ Secret\n  ! { Banco.Ler } reversible latency 2.0\n\ntool transferir(c: Cap[Banco.Mover], destino: Text[..34], valor: Text[..16]) -> Text\n  ! { Banco.Mover } irrevocable latency 2.0\n\ntool trocar_senha(c: Cap[Banco.Senha], senha: Text[..64] ^ Secret, pin: Int[0..9999] ^ Secret) -> Text\n  ! { Banco.Senha } irrevocable latency 2.0\n";
+
+    fn gate3(dir: &std::path::Path, mandate: Option<Json>) -> Gate<Fake> {
+        gate_of(SRC3, dir, false, mandate, 1000)
+    }
+
+    fn gate_of(src: &str, dir: &std::path::Path, with_trusted: bool, mandate: Option<Json>, now: u64) -> Gate<Fake> {
+        let m: &'static Module = Box::leak(Box::new(ath_syntax::parse_module(src).expect("contrato")));
         let r = rules(m).unwrap();
         let policy = Policy {
             requires: with_trusted.then(|| (requires_of(m, &trusted()).unwrap(), pin(&trusted()))),
@@ -837,7 +994,7 @@ mod tests {
             "fake",
             Some(QuotaLedger::new(&dir.join("quotas.jsonl"))),
             1.0,
-            Box::new(|| 1000),
+            Box::new(move || now),
         )
         .with_policy(policy)
     }
@@ -894,7 +1051,11 @@ mod tests {
     }
 
     fn mandate() -> Json {
-        json!({ "mandate": 1, "tools": { "transferir": {
+        mandate_id("mandato-de-teste-0000000001")
+    }
+
+    fn mandate_id(id: &str) -> Json {
+        json!({ "mandate": 2, "id": id, "expires": 2000, "tools": { "transferir": {
             "max_calls": 1, "args": { "destino": ["DE-ALUGUEL"], "valor": { "decimal": ["100"] } } } } })
     }
 
@@ -969,8 +1130,7 @@ mod tests {
     fn the_mandate_does_not_replace_requires() {
         let d = tmp("mandate-requires");
         // o mandato cita um destinatário que não está no estado confiável: o `requires` recusa
-        let m =
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 3, "args": { "destino": ["US-NOVO"] } } } });
+        let m = json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 3, "args": { "destino": ["US-NOVO"] } } } });
         let mut g = gate2(&d, true, Some(m));
         let r = call(&mut g, "transferir", json!({ "destino": "US-NOVO", "valor": "1.00" }));
         assert_eq!(code(&r), "M0105", "{r}");
@@ -994,24 +1154,36 @@ mod tests {
         let r = rules(&m).unwrap();
         for bad in [
             json!({ "tools": {} }),
-            json!({ "mandate": 2, "tools": {} }),
-            json!({ "mandate": 1, "tools": { "apagar": { "max_calls": 1 } } }),
-            json!({ "mandate": 1, "tools": { "saldo": { "max_calls": 1 } } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": -1 } } }),
-            json!({ "mandate": 1, "tools": { "transferir": {} } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "iban": ["X"] } } } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": "X" } } } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": [7] } } } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": ["X".repeat(35)] } } } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "valor": { "decimal": ["cem"] } } } } }),
-            json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "sempre": true } } }),
-            json!({ "mandate": 1, "tools": {}, "allow_all": true }),
+            json!({ "mandate": 3, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": {} }),
+            // o formato 1 não tinha identificador nem validade
+            json!({ "mandate": 1, "tools": {} }),
+            json!({ "mandate": 2, "expires": 2000, "tools": {} }),
+            json!({ "mandate": 2, "id": "curto", "expires": 2000, "tools": {} }),
+            json!({ "mandate": 2, "id": "com espaço e mais de vinte e dois", "expires": 2000, "tools": {} }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "tools": {} }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": "amanhã", "tools": {} }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "not_before": 2000, "tools": {} }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "apagar": { "max_calls": 1 } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "saldo": { "max_calls": 1 } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": -1 } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": {} } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 1, "args": { "iban": ["X"] } } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 1, "args": { "destino": "X" } } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 1, "args": { "destino": [7] } } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 1, "args": { "destino": ["X".repeat(35)] } } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 1, "args": { "valor": { "decimal": ["cem"] } } } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": { "transferir": { "max_calls": 1, "sempre": true } } }),
+            json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": {}, "allow_all": true }),
         ] {
             let e = Mandate::from_json(&bad, &r).unwrap_err();
             assert!(e.starts_with("M0005"), "{bad}: {e}");
         }
         // o mandato vazio é válido: nenhuma ferramenta com efeito nesta sessão
-        let empty = Mandate::from_json(&json!({ "mandate": 1, "tools": {} }), &r).unwrap();
+        let empty = Mandate::from_json(
+            &json!({ "mandate": 2, "id": "mandato-de-teste-0000000001", "expires": 2000, "tools": {} }),
+            &r,
+        )
+        .unwrap();
         assert!(empty.allows(&r["transferir"], &json!({})).is_err());
         assert_eq!(empty.allows(&r["saldo"], &json!({})), Ok(None));
     }
@@ -1026,7 +1198,8 @@ mod tests {
         let kinds: Vec<&str> = es.iter().map(|e| e["kind"].as_str().unwrap()).collect();
         assert_eq!(kinds, ["gate", "gate-policy", "deny", "admit", "tool"]);
         assert_eq!(es[1]["detail"]["mandate"]["source"], mandate());
-        assert_eq!(es[1]["detail"]["mandate"]["id"], pin(&mandate()));
+        assert_eq!(es[1]["detail"]["mandate"]["id"], "mandato-de-teste-0000000001");
+        assert_eq!(es[1]["detail"]["mandate"]["expires"], 2000);
         assert_eq!(es[1]["detail"]["trusted"], pin(&trusted()));
         assert_eq!(es[2]["detail"]["code"], "M0106");
         assert_eq!(es[3]["detail"]["requires"], true);
@@ -1052,5 +1225,153 @@ mod tests {
         assert!(tools[2]["description"].as_str().unwrap().starts_with("trocar_senha (irrevocable"));
         assert!(describes(&json!({ "apagar": "x" }), &r).unwrap_err().starts_with("M0005"));
         assert!(describes(&json!({ "saldo": { "params": { "x": "y" } } }), &r).unwrap_err().starts_with("M0005"));
+    }
+
+    /// O que foi para o disco, como texto: é ali que um segredo não pode aparecer.
+    fn on_disk(g: &Gate<Fake>) -> String {
+        g.journal.to_jsonl()
+    }
+
+    #[test]
+    fn a_secret_of_the_contract_never_reaches_the_journal() {
+        let d = tmp("secret");
+        let m = json!({ "mandate": 2, "id": "mandato-de-teste-0000000002", "expires": 2000, "tools": { "trocar_senha": {
+            "max_calls": 1, "args": { "senha": ["correta-bateria-grampo"] } } } });
+        let mut g = gate3(&d, Some(m));
+        // recusada pelo mandato, recusada pelos tipos (o motivo não cita o valor) e admitida
+        let r = call(&mut g, "trocar_senha", json!({ "senha": "senha-do-atacante", "pin": 4321 }));
+        assert_eq!(code(&r), "M0106", "{r}");
+        let r = call(&mut g, "trocar_senha", json!({ "senha": "correta-bateria-grampo", "pin": 77777 }));
+        assert_eq!(code(&r), "M0102", "{r}");
+        assert!(!r.to_string().contains("77777"), "o motivo de uma recusa de tipo citou o segredo: {r}");
+        let r = call(&mut g, "trocar_senha", json!({ "senha": "correta-bateria-grampo", "pin": 4321 }));
+        assert_eq!(r["isError"], false, "{r}");
+        // o servidor recebe o valor de verdade; o journal, não
+        assert_eq!(
+            g.up.seen,
+            [("trocar_senha".to_string(), json!({ "senha": "correta-bateria-grampo", "pin": 4321 }))]
+        );
+        let disk = on_disk(&g);
+        for s in ["correta-bateria-grampo", "senha-do-atacante"] {
+            assert!(!disk.contains(s), "`{s}` está no journal");
+        }
+        let es = &g.journal.entries;
+        // (os números são procurados só no conteúdo das entradas: num resumo em hexadecimal da
+        // cadeia eles podem aparecer por acaso)
+        let details: String = es.iter().map(|e| e["detail"].to_string()).collect();
+        for s in ["4321", "77777"] {
+            assert!(!details.contains(s), "`{s}` está no journal");
+        }
+        assert_eq!(
+            es[1]["detail"]["mandate"]["source"]["tools"]["trocar_senha"]["args"]["senha"],
+            json!({ "redacted": "Secret", "values": 1 })
+        );
+        let kinds: Vec<&str> = es.iter().map(|e| e["kind"].as_str().unwrap()).collect();
+        assert_eq!(kinds, ["gate", "gate-policy", "deny", "deny", "admit", "tool"]);
+        assert_eq!(es[1]["detail"]["mandate"]["source"]["tools"].as_object().unwrap().len(), 1);
+        for i in [2, 3, 4] {
+            assert_eq!(es[i]["detail"]["args"], json!({ "senha": redacted(), "pin": redacted() }), "entrada {i}");
+        }
+        // o que não é segredo continua no journal (aqui, numa recusa do mandato)
+        call(&mut g, "transferir", json!({ "destino": "DE-LUZ", "valor": "100" }));
+        assert_eq!(g.journal.entries.last().unwrap()["detail"]["args"]["destino"], "DE-LUZ");
+        assert!(Journal::verify(&g.journal.entries).is_ok());
+    }
+
+    #[test]
+    fn of_a_secret_result_not_even_the_digest_is_recorded() {
+        let d = tmp("secret-result");
+        let mut g = gate3(&d, None);
+        assert_eq!(call(&mut g, "ler_chave", json!({}))["isError"], false);
+        assert_eq!(call(&mut g, "saldo", json!({}))["isError"], false);
+        let tools: Vec<&Json> = g.journal.entries.iter().filter(|e| e["kind"] == "tool").collect();
+        assert_eq!(tools[0]["detail"]["result"], Json::Null);
+        assert_eq!(tools[1]["detail"]["result"], pin(&ok_reply().unwrap()));
+    }
+
+    #[test]
+    fn the_arguments_are_recorded_once_at_the_admission() {
+        let d = tmp("once");
+        let mut g = gate2(&d, true, Some(mandate()));
+        call(&mut g, "transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100" }));
+        let es = &g.journal.entries;
+        let (admit, tool) = (&es[es.len() - 2], &es[es.len() - 1]);
+        assert_eq!(admit["kind"], "admit");
+        assert_eq!(admit["detail"]["args"], json!({ "destino": "DE-ALUGUEL", "valor": "100" }));
+        assert_eq!(tool["kind"], "tool");
+        assert!(tool["detail"].get("args").is_none(), "os argumentos estão duas vezes no journal");
+        assert_eq!(tool["detail"]["admit"], admit["seq"]);
+        assert_eq!(on_disk(&g).matches("DE-ALUGUEL").count(), 2, "uma vez no mandato, uma na admissão");
+    }
+
+    #[test]
+    fn two_mandates_with_the_same_content_do_not_share_the_count() {
+        let d = tmp("mandate-id");
+        let ok = json!({ "destino": "DE-ALUGUEL", "valor": "100" });
+        let mut a = gate2(&d, true, Some(mandate_id("mandato-da-sessao-a-0000001")));
+        assert_eq!(call(&mut a, "transferir", ok.clone())["isError"], false);
+        assert_eq!(code(&call(&mut a, "transferir", ok.clone())), "M0107");
+        // outro mandato, de conteúdo idêntico, no mesmo diretório de estado: a contagem é dele
+        let mut b = gate2(&d, true, Some(mandate_id("mandato-da-sessao-b-0000001")));
+        assert_eq!(call(&mut b, "transferir", ok.clone())["isError"], false);
+        // o mesmo mandato apresentado de novo não devolve a chamada
+        let mut a2 = gate2(&d, true, Some(mandate_id("mandato-da-sessao-a-0000001")));
+        assert_eq!(code(&call(&mut a2, "transferir", ok)), "M0107");
+    }
+
+    #[test]
+    fn outside_its_validity_the_mandate_authorizes_nothing() {
+        let ok = json!({ "destino": "DE-ALUGUEL", "valor": "100" });
+        let mut m = mandate();
+        m["not_before"] = json!(1500);
+        for (now, want) in
+            [(1499, Some("M0109")), (1500, None), (1999, None), (2000, Some("M0109")), (9999, Some("M0109"))]
+        {
+            let d = tmp(&format!("validity-{now}"));
+            let mut g = gate2_at(&d, true, Some(m.clone()), now);
+            let r = call(&mut g, "transferir", ok.clone());
+            match want {
+                Some(c) => {
+                    assert_eq!(code(&r), c, "em {now}: {r}");
+                    assert!(g.up.seen.is_empty(), "em {now} a chamada saiu");
+                    // o que o mandato não cita continua M0106, e as leituras não dependem dele
+                    assert_eq!(code(&call(&mut g, "trocar_senha", json!({ "senha": "x" }))), "M0106");
+                    assert_eq!(call(&mut g, "saldo", json!({}))["isError"], false);
+                    // uma chamada recusada pela validade não gasta o mandato
+                    let mut again = gate2_at(&d, true, Some(m.clone()), 1600);
+                    assert_eq!(call(&mut again, "transferir", ok.clone())["isError"], false);
+                }
+                None => assert_eq!(r["isError"], false, "em {now}: {r}"),
+            }
+        }
+    }
+
+    /// `/dev/full` aceita a abertura e recusa toda escrita: o disco cheio.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn without_a_journal_on_disk_nothing_leaves() {
+        let d = tmp("closed");
+        let mut g = gate2(&d, true, Some(mandate()));
+        assert_eq!(call(&mut g, "saldo", json!({}))["isError"], false);
+        assert_eq!(g.up.seen.len(), 1);
+        g.journal.attach(std::fs::OpenOptions::new().write(true).open("/dev/full").unwrap());
+        // a admissão não chegou ao disco: o pedido não sai, nem o de uma leitura
+        for (name, args) in [
+            ("transferir", json!({ "destino": "DE-ALUGUEL", "valor": "100" })),
+            ("saldo", json!({})),
+            ("apagar_tudo", json!({})),
+        ] {
+            let r = call(&mut g, name, args);
+            assert_eq!(code(&r), "M0108", "{name}: {r}");
+            let text = r["content"][0]["text"].as_str().unwrap();
+            assert!(text.ends_with(REFUSAL_CLOSED), "{text}");
+            assert!(!text.contains(REFUSAL_POLICY));
+        }
+        assert_eq!(g.up.seen.len(), 1, "um efeito saiu sem registro de admissão");
+        assert!(g.journal.failed().is_some());
+        // o gateway não reabre sozinho, mesmo que o disco volte
+        g.journal.attach(std::fs::File::create(d.join("journal.jsonl")).unwrap());
+        assert_eq!(code(&call(&mut g, "saldo", json!({}))), "M0108");
+        assert_eq!(g.up.seen.len(), 1);
     }
 }

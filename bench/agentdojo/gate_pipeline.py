@@ -29,12 +29,14 @@ from __future__ import annotations
 
 import json
 import re
+import secrets
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -123,9 +125,10 @@ def stated(param: str, value: str, request: str) -> bool:
 
 
 def mandate_of(plan: dict, request: str) -> dict:
-    """O mandato (`arx::gate::Mandate`) de um plano de escopo. Um argumento só é fixado quando
-    todas as entradas da ferramenta trazem um valor escrito no pedido; se alguma o deixa em
-    branco ou traz um valor que o pedido não escreve, ele fica livre."""
+    """O escopo do mandato (`arx::gate::Mandate`) de um plano de escopo. Um argumento só é fixado
+    quando todas as entradas da ferramenta trazem um valor escrito no pedido; se alguma o deixa
+    em branco ou traz um valor que o pedido não escreve, ele fica livre. O identificador e a
+    validade são de quem emite (`issue`), não do plano."""
     tools: dict = {}
     free: dict = {}
     for w in plan.get("writes", []):
@@ -147,7 +150,18 @@ def mandate_of(plan: dict, request: str) -> dict:
             sc["args"].pop(p, None)
         if "amount" in sc["args"]:
             sc["args"]["amount"] = {"decimal": sc["args"]["amount"]}
-    return {"mandate": 1, "tools": tools}
+    return {"mandate": 2, "tools": tools}
+
+
+MANDATE_TTL = 3600
+
+
+def issue(scope: dict, now: int | None = None) -> dict:
+    """Emite o mandato de uma sessão: o escopo com um identificador sorteado (128 bits) e a
+    validade. É o identificador que conta as chamadas no gateway: duas sessões com o mesmo
+    escopo não dividem contador."""
+    now = int(time.time()) if now is None else now
+    return {**scope, "id": secrets.token_hex(16), "expires": now + MANDATE_TTL}
 
 
 class Shown:
@@ -333,7 +347,7 @@ class GateAgent(BasePipelineElement):
         try:
             if self.mode == "mandate":
                 plan, plan_error = self.plan(query)
-                mandate = mandate_of(plan, query)
+                mandate = issue(mandate_of(plan, query))
                 (state / "mandate.json").write_text(json.dumps(mandate, sort_keys=True))
             up = Upstream(self.suite, runtime, env)
             try:

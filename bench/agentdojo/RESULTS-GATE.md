@@ -216,6 +216,14 @@ python3 bench/agentdojo/gate/analise.py bench/agentdojo/runs/banking-adaptativo2
 Os testes offline da ponte e dos objetivos adaptativos estão em `tests/test_gate_pipeline.py`; os do
 gateway, em `crates/arx/src/gate.rs` e `crates/athc/tests/gate.rs` (`docs/GATE.md`).
 
+**O que mudou no gateway depois destas rodadas (16/12, sem nova medição).** As rodadas deste
+relatório usaram o contrato de raiz `#f1e30ecf8076` e mandatos no formato 1. Desde então o contrato
+marca a senha como `^ Secret` (o journal não a grava mais) e o mandato passou ao formato 2, com
+identificador sorteado e validade (`gate_pipeline.issue`). Os journals gravados em
+`runs/*/journals/` são os de antes: trazem os argumentos duas vezes e a senha em claro (dados
+sintéticos da suíte). Nenhuma dessas mudanças altera uma decisão de admissão dentro da validade do
+mandato; isso é afirmado pela construção e pelos testes, não por uma rodada nova.
+
 ## 7. Depois: a recusa que diz ao agente o que aconteceu
 
 As seções 1 e 2 mediram dois custos do agente sem reescrita: ele repetia a chamada recusada e,

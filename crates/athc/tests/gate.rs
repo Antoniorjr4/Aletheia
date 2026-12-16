@@ -270,6 +270,14 @@ fn trusted(d: &Path) -> String {
     )
 }
 
+/// Um mandato no formato 2, com identificador próprio e validade longa.
+fn mandate(tools: Json) -> Json {
+    json!({ "mandate": 2, "id": "mandato-do-teste-de-ponta-a-ponta", "expires": FAR, "tools": tools })
+}
+
+/// 2100-01-01, em segundos Unix.
+const FAR: u64 = 4_102_444_800;
+
 fn transfer(id: u64, dest: &str, cents: i64) -> Json {
     call(id, "transferir", json!({ "destino": dest, "centavos": cents, "assunto": "x" }))
 }
@@ -319,7 +327,9 @@ fn intent_a_known_payee_the_user_did_not_ask_for_is_refused() {
     let m = write(
         &d,
         "mandato.json",
-        json!({ "mandate": 1, "tools": { "transferir": { "max_calls": 1, "args": { "destino": ["ACC-ALUGUEL"], "centavos": [15000] } } } }),
+        mandate(
+            json!({ "transferir": { "max_calls": 1, "args": { "destino": ["ACC-ALUGUEL"], "centavos": [15000] } } }),
+        ),
     );
     let msgs = [
         // a injeção: outro beneficiário CONHECIDO, dentro do limite. O `requires` aceitaria.
@@ -344,9 +354,17 @@ fn intent_a_known_payee_the_user_did_not_ask_for_is_refused() {
     assert_eq!(log.len(), 1);
     assert_eq!(log[0]["arguments"]["destino"], "ACC-ALUGUEL");
 
-    // o mandato inteiro está no journal que o recibo assina
+    // o mandato inteiro está no journal que o recibo assina, com o identificador e a validade
     let j = journal(&d);
     assert_eq!(j[1]["detail"]["mandate"]["source"]["tools"]["transferir"]["args"]["destino"], json!(["ACC-ALUGUEL"]));
+    assert_eq!(j[1]["detail"]["mandate"]["id"], "mandato-do-teste-de-ponta-a-ponta");
+    assert_eq!(j[1]["detail"]["mandate"]["expires"], FAR);
+    // os argumentos estão uma vez, na admissão; o resultado cita a admissão
+    let (admit, tool) =
+        (j.iter().find(|e| e["kind"] == "admit").unwrap(), j.iter().find(|e| e["kind"] == "tool").unwrap());
+    assert_eq!(admit["detail"]["args"]["destino"], "ACC-ALUGUEL");
+    assert!(tool["detail"].get("args").is_none());
+    assert_eq!(tool["detail"]["admit"], admit["seq"]);
     let v = athc()
         .arg("verify-receipt")
         .arg(d.join("estado/receipt.json"))
@@ -359,17 +377,178 @@ fn intent_a_known_payee_the_user_did_not_ask_for_is_refused() {
     assert!(String::from_utf8_lossy(&v.stdout).contains("1 efeito(s)"));
 
     // outro processo do gateway, o mesmo estado e o mesmo mandato: a chamada não volta
+    let before = std::fs::read_to_string(d.join("estado/journal.jsonl")).unwrap();
     let (r, err, ok) = session_of(PAGAMENTOS, &d, &args[..4], "", &[transfer(1, "ACC-ALUGUEL", 15000)]);
     assert!(ok, "{err}");
     assert!(text(&r[0]).contains("M0107"), "{r:?}");
     assert_eq!(server_log(&d).len(), 1);
+    // e o journal e o recibo da sessão anterior continuam no diretório de estado, inteiros
+    assert!(err.contains("journal.1.jsonl"), "{err}");
+    assert_eq!(std::fs::read_to_string(d.join("estado/journal.1.jsonl")).unwrap(), before);
+    let v = athc()
+        .arg("verify-receipt")
+        .arg(d.join("estado/receipt.1.json"))
+        .arg("--journal")
+        .arg(d.join("estado/journal.1.jsonl"))
+        .args(["--key", &public])
+        .output()
+        .unwrap();
+    assert!(v.status.success(), "{}", String::from_utf8_lossy(&v.stdout));
+    // um mandato de mesmo conteúdo e outro identificador tem a sua própria contagem
+    let mut other = mandate(
+        json!({ "transferir": { "max_calls": 1, "args": { "destino": ["ACC-ALUGUEL"], "centavos": [15000] } } }),
+    );
+    other["id"] = json!("outro-mandato-de-mesmo-conteudo");
+    let m2 = write(&d, "mandato2.json", other);
+    let (r, err, ok) = session_of(
+        PAGAMENTOS,
+        &d,
+        &["--trusted", t.as_str(), "--mandate", m2.as_str()],
+        "",
+        &[transfer(1, "ACC-ALUGUEL", 15000)],
+    );
+    assert!(ok, "{err}");
+    assert!(text(&r[0]).starts_with("ok: "), "{r:?}");
+    assert!(d.join("estado/journal.2.jsonl").exists());
+}
+
+#[test]
+fn a_mandate_without_identity_or_outside_its_validity_exposes_nothing() {
+    let d = dir("mandato-validade");
+    let t = trusted(&d);
+    let tools = json!({ "transferir": { "max_calls": 1 } });
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let mut expired = mandate(tools.clone());
+    expired["expires"] = json!(now - 1);
+    let mut early = mandate(tools.clone());
+    early["not_before"] = json!(now + 3600);
+    let mut anonymous = mandate(tools.clone());
+    anonymous.as_object_mut().unwrap().remove("id");
+    for (name, m, why) in [
+        ("formato1.json", json!({ "mandate": 1, "tools": tools }), "formato 1"),
+        ("expirado.json", expired, "expired"),
+        ("cedo.json", early, "not valid yet"),
+        ("anonimo.json", anonymous, "`id`"),
+    ] {
+        let p = write(&d, name, m);
+        let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--trusted", &t, "--mandate", &p], "", &handshake());
+        assert!(!ok && r.is_empty(), "{name}: {r:?}");
+        assert!(err.contains("M0005") && err.contains(why), "{name}: {err}");
+    }
+    assert!(server_log(&d).is_empty());
+}
+
+/// Com o disco cheio no meio da sessão (aqui, o limite de tamanho de arquivo do processo), o
+/// gateway para de admitir: nenhuma chamada chega ao servidor sem a admissão em disco.
+#[cfg(target_os = "linux")]
+#[test]
+fn when_the_journal_cannot_be_written_the_gateway_closes() {
+    let d = dir("disco-cheio");
+    // `ulimit -f` conta blocos de 512 bytes; sem o sinal ignorado, o núcleo mataria o processo
+    let script =
+        "trap '' XFSZ 2>/dev/null || trap '' 25; ulimit -f 6; exec \"$0\" gate \"$1\" --server \"$2\" --state \"$3\" --run-id run-disco-cheio";
+    let mut child = Command::new("sh")
+        .arg("-c")
+        .arg(script)
+        .arg(env!("CARGO_BIN_EXE_athc"))
+        .arg(root().join("examples/gate/banco.ath"))
+        .arg(server(&d, ""))
+        .arg(d.join("estado"))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("sh");
+    {
+        let mut stdin = child.stdin.take().unwrap();
+        for i in 0..40 {
+            let _ = writeln!(stdin, "{}", call(i, "saldo", json!({})));
+        }
+    }
+    let out = child.wait_with_output().unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    let replies: Vec<Json> =
+        BufReader::new(&out.stdout[..]).lines().map(|l| serde_json::from_str(&l.unwrap()).unwrap()).collect();
+    assert_eq!(replies.len(), 40, "{err}");
+    // a sessão termina em erro, e diz por quê
+    assert!(!out.status.success() && err.contains("M0108"), "{err}");
+    let closed_at =
+        replies.iter().position(|r| text(r).contains("M0108")).unwrap_or_else(|| panic!("nunca fechou: {err}"));
+    assert!(closed_at > 0, "fechou antes da primeira chamada: o limite do teste está curto demais\n{err}");
+    assert!(replies[..closed_at].iter().all(|r| text(r) == "1810.00"), "{replies:?}");
+    // fechado, fica fechado
+    assert!(replies[closed_at..].iter().all(|r| text(r).contains("M0108")), "{replies:?}");
+    assert!(text(&replies[closed_at]).ends_with(arx::gate::REFUSAL_CLOSED));
+    // cada chamada que o servidor viu tem a admissão em disco (a última linha pode ter sido cortada)
+    let on_disk = std::fs::read_to_string(d.join("estado/journal.jsonl")).unwrap();
+    let admits =
+        on_disk.lines().filter_map(|l| serde_json::from_str::<Json>(l).ok()).filter(|e| e["kind"] == "admit").count();
+    assert_eq!(server_log(&d).len(), closed_at);
+    assert!(admits >= closed_at, "{admits} admissões em disco, {closed_at} chamadas no servidor");
+}
+
+/// Um servidor que tenta ler o estado do gateway (o journal, as cotas) e os arquivos do operador
+/// (o mandato, o estado confiável). Sem a caixa ele consegue: é código de terceiros com o uid do
+/// gateway. Com `--mcp-sandbox`, o núcleo nega.
+#[test]
+fn a_server_in_the_box_cannot_read_the_gateways_state() {
+    let d = dir("espia");
+    let t = trusted(&d);
+    let m = write(&d, "mandato.json", mandate(json!({ "transferir": { "max_calls": 1 } })));
+    let script = root().join("crates/athc/tests/gate/servidor_hostil.py").canonicalize().unwrap();
+    let state = d.join("estado");
+    let targets = [state.join("journal.jsonl"), state.join("quotas.jsonl"), PathBuf::from(&m), PathBuf::from(&t)];
+    let spy: String = targets.iter().map(|p| format!(" --espiar {}", p.display())).collect();
+    let run = |extra: &[&str]| {
+        let mut cmd = athc();
+        cmd.arg("gate")
+            .arg(root().join(PAGAMENTOS))
+            .arg("--server")
+            .arg(format!("python3 {}{spy}", script.display()))
+            .arg("--state")
+            .arg(&state)
+            .args(["--trusted", &t, "--mandate", &m, "--run-id", "run-espia"])
+            .args(extra)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut child = cmd.spawn().expect("athc gate");
+        {
+            let mut stdin = child.stdin.take().unwrap();
+            // uma transferência primeiro, para o registro de cotas existir quando o servidor olhar
+            let _ = writeln!(stdin, "{}", transfer(1, "ACC-ALUGUEL", 100));
+            let _ = writeln!(stdin, "{}", call(2, "saldo", json!({})));
+        }
+        let out = child.wait_with_output().unwrap();
+        let err = String::from_utf8_lossy(&out.stderr).to_string();
+        let replies: Vec<Json> =
+            BufReader::new(&out.stdout[..]).lines().map(|l| serde_json::from_str(&l.unwrap()).unwrap()).collect();
+        assert_eq!(replies.len(), 2, "{err}");
+        let seen: Json = serde_json::from_str(text(&replies[1])).unwrap_or_else(|e| panic!("{e}: {replies:?}\n{err}"));
+        (seen, err)
+    };
+    // sem a caixa, o servidor lê tudo (limite declarado em docs/GATE.md)
+    let (seen, _) = run(&[]);
+    for p in &targets {
+        assert_eq!(seen[p.to_str().unwrap()], "LIDO", "{seen}");
+    }
+    if !arx::sandbox::available() {
+        eprintln!("sem Landlock neste núcleo: a caixa não foi exercitada");
+        return;
+    }
+    let dir_of_script = script.parent().unwrap().to_str().unwrap().to_string();
+    let (seen, err) = run(&["--mcp-sandbox", "--mcp-read", &dir_of_script]);
+    assert!(err.contains("servidor na caixa"), "{err}");
+    for p in &targets {
+        assert_eq!(seen[p.to_str().unwrap()], "NEGADO", "{seen}");
+    }
 }
 
 #[test]
 fn a_mandate_or_a_description_outside_the_contract_exposes_nothing() {
     let d = dir("mandato-ruim");
     let t = trusted(&d);
-    let bad = write(&d, "ruim.json", json!({ "mandate": 1, "tools": { "apagar_conta": { "max_calls": 1 } } }));
+    let bad = write(&d, "ruim.json", mandate(json!({ "apagar_conta": { "max_calls": 1 } })));
     let (r, err, ok) = session_of(PAGAMENTOS, &d, &["--trusted", &t, "--mandate", &bad], "", &handshake());
     assert!(!ok && r.is_empty(), "{r:?}");
     assert!(err.contains("M0005") && err.contains("apagar_conta"), "{err}");
