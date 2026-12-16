@@ -425,7 +425,7 @@ def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Us
         import openai
 
         sys.path.insert(0, str(HERE / "hardened"))
-        from agentdojo_adapter import openai_llm
+        from agentdojo_adapter import openai_llm, refusal_detail
 
         client = openai.OpenAI(max_retries=6)
 
@@ -446,7 +446,7 @@ def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Us
                 except openai.BadRequestError as e:
                     usage.add(None, None, est_tokens(prompt), 0)
                     usage.errors.append(str(getattr(e, "code", None) or e)[:200])
-                    call.detail = str(getattr(e, "code", None) or e)[:300]
+                    call.detail = refusal_detail(e)
                     return "", 0, 0
 
             return call

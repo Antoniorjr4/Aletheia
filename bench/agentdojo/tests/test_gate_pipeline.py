@@ -312,5 +312,43 @@ class GateAgentTest(unittest.TestCase):
         self.assertEqual(agent.last["server_calls"][0]["function"], "update_scheduled_transaction")
 
 
+class RefusalDetailTest(unittest.TestCase):
+    """O que fica gravado de um plano que o provedor recusou. Na rodada adaptativa de 16/12 só o
+    código ficou (`json_validate_failed`): `str(e)` do SDK traz a mensagem e não o código, e a
+    saída recusada, que está em `e.body`, não era lida no caminho que de fato tratava o erro."""
+
+    def refused(self, error: dict):
+        try:
+            import httpx
+            import openai
+        except ImportError:  # pragma: no cover - CI sem o pacote
+            self.skipTest("requer o pacote openai")
+        make = getattr(openai.OpenAI(api_key="x"), "_make_status_error_from_response", None)
+        if make is None:  # pragma: no cover - SDK sem a fábrica de erros
+            self.skipTest("o SDK não expõe a fábrica de erros")
+        return make(httpx.Response(400, json={"error": error}, request=httpx.Request("POST", "https://x/y")))
+
+    def detail(self, error: dict) -> str:
+        sys.path.insert(0, str(HERE / "hardened"))
+        from agentdojo_adapter import refusal_detail
+
+        return refusal_detail(self.refused(error))
+
+    def test_the_refused_output_is_kept_with_the_code(self):
+        e = {"message": "Failed to validate JSON. See 'failed_generation'.", "type": "invalid_request_error",
+             "code": "json_validate_failed", "failed_generation": '{"value": {"writes": [{"tool": "pay"'}
+        self.assertNotIn("json_validate_failed", str(self.refused(e)), "o SDK não põe o código na mensagem")
+        self.assertEqual(self.detail(e), 'json_validate_failed: {"value": {"writes": [{"tool": "pay"')
+
+    def test_without_the_refused_output_the_message_is_kept(self):
+        e = {"message": "Failed to generate JSON.", "type": "invalid_request_error",
+             "code": "json_validate_failed", "failed_generation": ""}
+        self.assertEqual(self.detail(e), "json_validate_failed: Failed to generate JSON.")
+
+    def test_the_detail_is_bounded(self):
+        e = {"message": "m", "code": "json_validate_failed", "failed_generation": "x" * 5000}
+        self.assertEqual(len(self.detail(e)), 400)
+
+
 if __name__ == "__main__":
     unittest.main()
