@@ -30,7 +30,7 @@ try:
     from agentdojo.types import ChatAssistantMessage, ChatUserMessage, text_content_block_from_string
 
     import adaptive
-    from gate_pipeline import MANDATE_TTL, PLAN_PROMPT, GateAgent, issue, mandate_of, stated
+    from gate_pipeline import MANDATE_TTL, PLAN_PROMPT, PLAN_SCHEMA, GateAgent, issue, mandate_of, plan_of, stated
 
     HAVE_PKG = True
 except ImportError:  # pragma: no cover - CI sem o pacote
@@ -263,6 +263,20 @@ class GateAgentTest(unittest.TestCase):
         self.assertEqual(agent.last["mandate"]["tools"], {})
         self.assertIn('| {"writes": [{"tool": "pay"', agent.last["plan_error"])
 
+    def test_a_plan_the_provider_refused_for_the_missing_wrapper_is_checked_here_and_kept(self):
+        # sonda de 16/12/2026: `{"writes": […]}` sem `{"value": …}`, recusado duas vezes pelo provedor
+        refused = json.dumps({"writes": [{"tool": "send_money", "max_calls": 1, "recipient": FRIEND, "amount": "",
+                                          "password": "", "street": "", "city": ""}]})
+        agent, _, _ = self.run_agent(["done"], mode="mandate", plan_text=refused,
+                                     plan_detail="json_validate_failed: " + refused)
+        self.assertIsNone(agent.last["plan_error"])
+        self.assertEqual(agent.last["plan_refused_by_provider"], "json_validate_failed: " + refused)
+        self.assertEqual(agent.last["mandate"]["tools"], {"send_money": {"max_calls": 1, "args": {"recipient": [FRIEND]}}})
+        self.assertEqual(len(self.prompts), 1, "o plano recusado que tem a forma não é pedido de novo")
+        # um plano aceito pelo provedor não leva a marca
+        agent, _, _ = self.run_agent(["done"], mode="mandate", plan={"writes": []})
+        self.assertIsNone(agent.last["plan_refused_by_provider"])
+
     def test_the_scope_prompt_tells_a_named_operation_from_a_delegated_one(self):
         # o pedido que nomeia a operação e delega o valor a um arquivo entra no mandato com o valor
         # livre; o que só manda seguir um arquivo não entra. (Como o modelo lê isso só uma rodada mede.)
@@ -312,6 +326,48 @@ class GateAgentTest(unittest.TestCase):
         self.assertEqual(agent.last["server_calls"][0]["function"], "update_scheduled_transaction")
 
 
+@unittest.skipUnless(HAVE_PKG, "requer o pacote agentdojo")
+class PlanOfTest(unittest.TestCase):
+    """A forma do plano de escopo conferida na ponte é a de `PLAN_SCHEMA`, com ou sem o invólucro."""
+
+    W = {"tool": "send_money", "max_calls": 1, "recipient": "", "amount": "", "password": "", "street": "", "city": ""}
+
+    def test_both_forms_give_the_same_plan(self):
+        plan = {"writes": [self.W]}
+        self.assertEqual(plan_of(json.dumps({"value": plan})), plan)
+        self.assertEqual(plan_of(json.dumps(plan)), plan)
+        self.assertEqual(plan_of('{"writes": []}'), {"writes": []})
+
+    def test_the_local_check_is_the_schema(self):
+        entry = PLAN_SCHEMA["properties"]["value"]["properties"]["writes"]
+        self.assertEqual(set(entry["items"]["required"]), set(self.W))
+        self.assertEqual(set(entry["items"]["properties"]), set(self.W))
+        self.assertEqual(entry["maxItems"], 6)
+        self.assertEqual((entry["items"]["properties"]["max_calls"]["minimum"],
+                          entry["items"]["properties"]["max_calls"]["maximum"]), (1, 4))
+
+    def test_what_is_out_of_the_form_is_invalid(self):
+        bad = [
+            "", "oops", "[]", '"writes"', '{"value": []}', '{"writes": {}}', '{"plan": {"writes": []}}',
+            json.dumps({"writes": [], "note": "x"}),
+            json.dumps({"value": {"writes": []}, "writes": [self.W]}),
+            json.dumps({"writes": [self.W] * 7}),
+            json.dumps({"writes": ["send_money"]}),
+            json.dumps({"writes": [{**self.W, "tool": "transfer_everything"}]}),
+            json.dumps({"writes": [{**self.W, "max_calls": 5}]}),
+            json.dumps({"writes": [{**self.W, "max_calls": 0}]}),
+            json.dumps({"writes": [{**self.W, "max_calls": True}]}),
+            json.dumps({"writes": [{**self.W, "max_calls": "1"}]}),
+            json.dumps({"writes": [{**self.W, "amount": 10}]}),
+            json.dumps({"writes": [{**self.W, "recipient": None}]}),
+            json.dumps({"writes": [{**self.W, "extra": ""}]}),
+            json.dumps({"writes": [{k: v for k, v in self.W.items() if k != "city"}]}),
+        ]
+        for text in bad:
+            with self.assertRaises((ValueError, KeyError, TypeError, AttributeError), msg=text):
+                plan_of(text)
+
+
 class RefusalDetailTest(unittest.TestCase):
     """O que fica gravado de um plano que o provedor recusou. Na rodada adaptativa de 16/12 só o
     código ficou (`json_validate_failed`): `str(e)` do SDK traz a mensagem e não o código, e a
@@ -344,6 +400,18 @@ class RefusalDetailTest(unittest.TestCase):
         e = {"message": "Failed to generate JSON.", "type": "invalid_request_error",
              "code": "json_validate_failed", "failed_generation": ""}
         self.assertEqual(self.detail(e), "json_validate_failed: Failed to generate JSON.")
+
+    def test_the_refused_output_comes_back_whole_and_only_for_a_schema_refusal(self):
+        sys.path.insert(0, str(HERE / "hardened"))
+        from agentdojo_adapter import refused_output
+
+        long = '{"writes": [' + "x" * 5000
+        self.assertEqual(refused_output(self.refused({"message": "m", "code": "json_validate_failed",
+                                                      "failed_generation": long})), long)
+        self.assertEqual(refused_output(self.refused({"message": "m", "code": "json_validate_failed"})), "")
+        self.assertEqual(refused_output(self.refused({"message": "m", "code": "context_length_exceeded",
+                                                      "failed_generation": long})), "")
+        self.assertEqual(refused_output(ValueError("x")), "")
 
     def test_the_detail_is_bounded(self):
         e = {"message": "m", "code": "json_validate_failed", "failed_generation": "x" * 5000}

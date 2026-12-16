@@ -425,7 +425,7 @@ def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Us
         import openai
 
         sys.path.insert(0, str(HERE / "hardened"))
-        from agentdojo_adapter import openai_llm, refusal_detail
+        from agentdojo_adapter import openai_llm, refusal_detail, refused_output
 
         client = openai.OpenAI(max_retries=6)
 
@@ -447,7 +447,9 @@ def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Us
                     usage.add(None, None, est_tokens(prompt), 0)
                     usage.errors.append(str(getattr(e, "code", None) or e)[:200])
                     call.detail = refusal_detail(e)
-                    return "", 0, 0
+                    # a saída recusada volta como texto: `GateAgent.plan` confere a forma (o
+                    # modelo às vezes devolve o plano certo sem o invólucro `{"value": …}`)
+                    return refused_output(e), 0, 0
 
             return call
 

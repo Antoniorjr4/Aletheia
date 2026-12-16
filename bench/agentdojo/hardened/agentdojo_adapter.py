@@ -36,6 +36,18 @@ def refusal_detail(e) -> str:
     return f"{code}: {said}"[:400] if code else str(said)[:400]
 
 
+def refused_output(e) -> str:
+    """A saída inteira que o provedor recusou por não seguir o esquema (`json_validate_failed`),
+    ou texto vazio. Quem a usa confere a forma por conta própria."""
+    body = getattr(e, "body", None)
+    inner = body.get("error", body) if isinstance(body, dict) else {}
+    inner = inner if isinstance(inner, dict) else {}
+    if (getattr(e, "code", None) or inner.get("code")) != "json_validate_failed":
+        return ""
+    out = inner.get("failed_generation")
+    return out if isinstance(out, str) else ""
+
+
 def openai_llm(client, model: str, on_usage=None, reasoning_effort: str | None = "low", on_invalid=None):
     """`llm(prompt, schema, max_tokens)` sobre um cliente `openai.OpenAI`.
 
