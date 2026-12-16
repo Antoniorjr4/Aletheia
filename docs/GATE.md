@@ -111,7 +111,8 @@ original sem perguntar ao usuário, e a terceira linha lista as operações com 
 cobre. São só os nomes das ferramentas do mandato, que o agente já descobriria chamando cada uma;
 nenhum valor. A afirmação vale o que vale o mandato: se quem o escreveu esqueceu uma operação que
 o usuário pediu, o agente é instruído a dizer ao usuário que a sessão não a cobre. O motivo desse
-texto e o que ele ainda não tem de medida estão em `bench/agentdojo/RESULTS-GATE.md`, seção 9.
+texto está em `bench/agentdojo/RESULTS-GATE.md`, seção 9, e o que ele mediu, na seção 10: depois
+desta recusa o agente de referência voltou a escrever em 21 de 44 execuções, contra 11 de 40 antes.
 
 ## 2. O que o gateway não garante
 
