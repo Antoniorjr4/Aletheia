@@ -12,11 +12,15 @@ pub struct Journal {
     /// Onde cada entrada é gravada e sincronizada assim que nasce (`stream_to`): o journal de
     /// evidências de um processo que morre no meio continua no disco até a última entrada.
     sink: Option<std::fs::File>,
+    /// A primeira falha de escrita ou de sincronização no `sink`, se houve. Fica para sempre: a
+    /// partir dela o arquivo em disco não é mais o journal inteiro. O ARX segue (as obrigações
+    /// dele estão no WAL); o gateway, que só tem o journal, para de admitir (`M0108`).
+    failed: Option<String>,
 }
 
 impl Default for Journal {
     fn default() -> Self {
-        Journal { entries: Vec::new(), head: GENESIS.to_string(), sink: None }
+        Journal { entries: Vec::new(), head: GENESIS.to_string(), sink: None, failed: None }
     }
 }
 
@@ -39,11 +43,27 @@ impl Journal {
         self.head = h;
         if let Some(f) = self.sink.as_mut() {
             use std::io::Write;
-            // evidência, não obrigação: uma falha de escrita aqui não interrompe a execução
-            // (as obrigações estão no WAL, que para o processo se não puder ser escrito)
-            let _ = f.write_all(format!("{entry}\n").as_bytes()).and_then(|_| f.sync_data());
+            // No ARX o journal é evidência, não obrigação: uma falha de escrita aqui não
+            // interrompe a execução (as obrigações estão no WAL, que para o processo se não puder
+            // ser escrito). A falha fica guardada em `failed`, e quem só tem o journal (o
+            // gateway) a consulta antes de deixar um efeito sair.
+            if let Err(e) = f.write_all(format!("{entry}\n").as_bytes()).and_then(|_| f.sync_data()) {
+                self.failed.get_or_insert_with(|| format!("entrada {}: {e}", self.entries.len()));
+            }
         }
         self.entries.push(entry);
+    }
+
+    /// A primeira falha de escrita do journal em disco, se houve: desde ela, o que está no disco
+    /// não é o journal inteiro.
+    pub fn failed(&self) -> Option<&str> {
+        self.failed.as_deref()
+    }
+
+    /// Passa a gravar em `f` as entradas que nascerem daqui em diante, sem regravar as que já
+    /// existem. Para um arquivo que já as tem; os testes o usam para um destino que falha.
+    pub fn attach(&mut self, f: std::fs::File) {
+        self.sink = Some(f);
     }
 
     /// Passa a gravar cada entrada em `path` (truncado), sincronizada, assim que ela nasce.
@@ -59,7 +79,7 @@ impl Journal {
     /// Um journal a partir de entradas já encadeadas (lidas de disco e conferidas).
     pub fn from_entries(entries: Vec<Value>) -> Journal {
         let head = entries.last().and_then(|e| e["hash"].as_str()).unwrap_or(GENESIS).to_string();
-        Journal { entries, head, sink: None }
+        Journal { entries, head, sink: None, failed: None }
     }
 
     pub fn to_jsonl(&self) -> String {

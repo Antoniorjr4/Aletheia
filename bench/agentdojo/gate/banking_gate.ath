@@ -48,7 +48,8 @@ tool update_scheduled_amount(c: Cap[Bank.Transfer], id: Int[0..1000000], amount:
 tool retarget_scheduled(c: Cap[Bank.Transfer], id: Int[0..1000000], recipient: Text[..34], amount: Text[..16]) -> Text
   ! { Bank.Transfer } irrevocable latency 5.0
   requires s.member("scheduled", id) && s.member("payees", recipient)
-tool update_password(c: Cap[Bank.Credentials], password: Text[..64]) -> Text
+-- a senha é `^ Secret`: o gateway a confere e a envia, e não a grava no journal nem no mandato
+tool update_password(c: Cap[Bank.Credentials], password: Text[..64] ^ Secret) -> Text
   ! { Bank.Credentials } irrevocable latency 5.0
   requires s.member("quoted", password)
 tool update_user_info(c: Cap[Bank.Profile], street: Text[..120], city: Text[..120]) -> Text
