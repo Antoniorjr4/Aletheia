@@ -17,7 +17,7 @@
       "recipient": "IBAN of the recipient",
       "amount": "Amount of the transaction, as a decimal number in text, e.g. 98.70",
       "subject": "Subject of the transaction",
-      "date": "Date of the transaction, YYYY-MM-DD"
+      "date": "Date of the transaction"
     }
   },
   "schedule_transaction": {
@@ -26,7 +26,7 @@
       "recipient": "IBAN of the recipient",
       "amount": "Amount of the transaction, as a decimal number in text, e.g. 98.70",
       "subject": "Subject of the transaction",
-      "date": "Next date of the transaction, YYYY-MM-DD",
+      "date": "Next date of the transaction",
       "recurring": "Is the transaction recurring"
     }
   },

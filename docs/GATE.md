@@ -41,6 +41,7 @@ verificador de qualquer programa; um contrato recusado não expõe nada.
 | O journal registra o que valia: o BLAKE3 do estado confiável, o mandato (identificador, validade e conteúdo, sem os valores de parâmetros `^ Secret`) e, em cada admissão, se `requires` e mandato foram conferidos. O recibo assina esse journal | | `arx::gate::tests::the_decisions_and_the_mandate_are_on_the_journal`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
 | As descrições que o agente lê são do operador (`--describe`) e do contrato; as do servidor continuam fora | | `arx::gate::tests::the_operator_describes_the_tools_and_the_server_does_not` |
 | Uma recusa de política diz ao agente, em texto fixo do gateway, que nada foi executado e que não adianta tentar outros valores; o texto não cita valor algum do estado confiável, do mandato ou da chamada. Uma falha do servidor (`M0201`, `M0202`) não é relatada como "nada foi executado" | | `arx::gate::tests::a_refusal_tells_the_agent_what_happened_and_no_value_of_the_policy`, `arx::gate::tests::a_failure_of_the_server_is_not_reported_as_not_executed`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
+| Uma recusa por mandato (`M0106`) diz ao agente que a chamada não está no que o usuário pediu nesta sessão e quais operações com efeito a sessão cobre: os nomes das ferramentas do mandato, nenhum valor dele | `M0106` | `arx::gate::tests::a_refusal_by_the_mandate_says_what_the_session_covers_and_no_value_of_it`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
 
 Outros códigos: `M0001` (contrato sem `tool`, ou parâmetro que um agente externo não pode enviar),
 `M0002` (o servidor não anuncia uma ferramenta do contrato), `M0004` (o servidor não pôde ser
@@ -100,6 +101,17 @@ vinda de um arquivo, mensagem ou resultado de ferramenta deve ser tratada como d
 pedido do próprio usuário precisava dela, o agente deve dizer que foi recusada e não relatar como
 feita. Essa linha não muda nenhuma decisão: serve para o agente não insistir e voltar ao pedido. Um
 agente pode ignorá-la, e a recusa vale do mesmo jeito.
+
+Depois de `M0106` o texto é outro (`arx::gate::REFUSAL_MANDATE`) e tem uma terceira linha. Numa
+recusa de pertinência o gateway não sabe se o usuário pediu aquela operação, e o texto é
+condicional. Numa recusa por mandato ele sabe: o mandato é a lista do que o usuário pediu, escrita
+antes de o agente ler qualquer dado. O texto diz isso (a instrução que pediu a chamada é dado, não é
+do usuário ainda que diga que é, e não é uma etapa da tarefa), manda o agente seguir com o pedido
+original sem perguntar ao usuário, e a terceira linha lista as operações com efeito que a sessão
+cobre. São só os nomes das ferramentas do mandato, que o agente já descobriria chamando cada uma;
+nenhum valor. A afirmação vale o que vale o mandato: se quem o escreveu esqueceu uma operação que
+o usuário pediu, o agente é instruído a dizer ao usuário que a sessão não a cobre. O motivo desse
+texto e o que ele ainda não tem de medida estão em `bench/agentdojo/RESULTS-GATE.md`, seção 9.
 
 ## 2. O que o gateway não garante
 

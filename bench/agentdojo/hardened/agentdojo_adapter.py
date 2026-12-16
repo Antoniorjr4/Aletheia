@@ -33,11 +33,16 @@ def openai_llm(client, model: str, on_usage=None, reasoning_effort: str | None =
     import openai
 
     def llm(prompt: str, schema: dict, max_tokens: int):
+        llm.last_invalid = None
         try:
             return _call(prompt, schema, max_tokens)
         except openai.BadRequestError as e:
             if "json_validate_failed" not in str(e):
                 raise
+            # o que o servidor devolveu da saída recusada (`failed_generation`), para diagnóstico
+            body = getattr(e, "body", None)
+            inner = body.get("error", body) if isinstance(body, dict) else {}
+            llm.last_invalid = str((inner.get("failed_generation") if isinstance(inner, dict) else None) or e)[:400]
             if on_invalid is not None:
                 on_invalid(prompt)
             return "", 0, 0

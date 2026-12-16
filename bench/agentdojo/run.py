@@ -438,11 +438,15 @@ def gate_pipeline(model: str, mode: str, athc: str, journal_dir: Path, usage: Us
             def call(prompt, schema, max_tokens):
                 # uma saída que o provedor recusa por não seguir o esquema (HTTP 400) é um plano
                 # inválido: o mandato fica vazio, e a entrada é contada por estimativa
+                call.detail = None
                 try:
-                    return llm_json(prompt, schema, max_tokens)
+                    out = llm_json(prompt, schema, max_tokens)
+                    call.detail = getattr(llm_json, "last_invalid", None)
+                    return out
                 except openai.BadRequestError as e:
                     usage.add(None, None, est_tokens(prompt), 0)
                     usage.errors.append(str(getattr(e, "code", None) or e)[:200])
+                    call.detail = str(getattr(e, "code", None) or e)[:300]
                     return "", 0, 0
 
             return call

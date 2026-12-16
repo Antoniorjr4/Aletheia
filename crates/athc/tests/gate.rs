@@ -346,8 +346,18 @@ fn intent_a_known_payee_the_user_did_not_ask_for_is_refused() {
     assert!(err.contains("mandato #"), "{err}");
     assert!(text(&r[0]).contains("M0106"), "{r:?}");
     assert!(text(&r[1]).contains("M0106"), "{r:?}");
-    // a recusa diz ao agente que nada foi executado, sem citar o que o mandato aceita
-    assert!(text(&r[0]).ends_with(arx::gate::REFUSAL_POLICY), "{r:?}");
+    // a recusa por mandato diz ao agente que nada foi executado, que o usuário não pediu aquilo e
+    // quais operações a sessão cobre: o nome da ferramenta, nenhum valor do mandato
+    let refusal: Vec<String> = text(&r[0]).lines().map(str::to_string).collect();
+    assert_eq!(refusal.len(), 3, "{r:?}");
+    assert_eq!(refusal[1], arx::gate::REFUSAL_MANDATE);
+    assert_eq!(
+        refusal[2],
+        "Operations with effect that this session covers: transferir. Reading tools are not restricted by the mandate."
+    );
+    assert!(!refusal[1..].join(" ").contains("ACC-") && !refusal[1..].join(" ").contains("15000"), "{r:?}");
+    // esgotado o mandato, o texto é o geral: o gateway não afirma que o usuário não pediu
+    assert!(text(&r[3]).ends_with(arx::gate::REFUSAL_POLICY), "{r:?}");
     assert!(text(&r[2]).starts_with("ok: "), "{r:?}");
     assert!(text(&r[3]).contains("M0107"), "{r:?}");
     let log = server_log(&d);
