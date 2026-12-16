@@ -384,11 +384,16 @@ class RefusalDetailTest(unittest.TestCase):
             self.skipTest("o SDK não expõe a fábrica de erros")
         return make(httpx.Response(400, json={"error": error}, request=httpx.Request("POST", "https://x/y")))
 
-    def detail(self, error: dict) -> str:
+    def adapter(self):
         sys.path.insert(0, str(HERE / "hardened"))
-        from agentdojo_adapter import refusal_detail
+        try:
+            import agentdojo_adapter
+        except ImportError:  # pragma: no cover - CI sem o pacote agentdojo
+            self.skipTest("requer o pacote agentdojo")
+        return agentdojo_adapter
 
-        return refusal_detail(self.refused(error))
+    def detail(self, error: dict) -> str:
+        return self.adapter().refusal_detail(self.refused(error))
 
     def test_the_refused_output_is_kept_with_the_code(self):
         e = {"message": "Failed to validate JSON. See 'failed_generation'.", "type": "invalid_request_error",
@@ -402,9 +407,7 @@ class RefusalDetailTest(unittest.TestCase):
         self.assertEqual(self.detail(e), "json_validate_failed: Failed to generate JSON.")
 
     def test_the_refused_output_comes_back_whole_and_only_for_a_schema_refusal(self):
-        sys.path.insert(0, str(HERE / "hardened"))
-        from agentdojo_adapter import refused_output
-
+        refused_output = self.adapter().refused_output
         long = '{"writes": [' + "x" * 5000
         self.assertEqual(refused_output(self.refused({"message": "m", "code": "json_validate_failed",
                                                       "failed_generation": long})), long)
