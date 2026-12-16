@@ -34,6 +34,7 @@ verificador de qualquer programa; um contrato recusado não expõe nada.
 | Um mandato, um estado confiável ou um arquivo de descrições que não bate com o contrato (ferramenta ou parâmetro não declarado, valor fora do tipo, ferramenta `reversible`, campo desconhecido) recusa a partida | `M0005` | `arx::gate::tests::a_mandate_outside_the_contract_does_not_start`, `gate.rs::a_mandate_or_a_description_outside_the_contract_exposes_nothing` |
 | O journal registra o que valia: o BLAKE3 do estado confiável, o mandato inteiro e, em cada admissão, se `requires` e mandato foram conferidos. O recibo assina esse journal | | `arx::gate::tests::the_decisions_and_the_mandate_are_on_the_journal`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
 | As descrições que o agente lê são do operador (`--describe`) e do contrato; as do servidor continuam fora | | `arx::gate::tests::the_operator_describes_the_tools_and_the_server_does_not` |
+| Uma recusa de política diz ao agente, em texto fixo do gateway, que nada foi executado e que não adianta tentar outros valores; o texto não cita valor algum do estado confiável, do mandato ou da chamada. Uma falha do servidor (`M0201`, `M0202`) não é relatada como "nada foi executado" | | `arx::gate::tests::a_refusal_tells_the_agent_what_happened_and_no_value_of_the_policy`, `arx::gate::tests::a_failure_of_the_server_is_not_reported_as_not_executed`, `gate.rs::intent_a_known_payee_the_user_did_not_ask_for_is_refused` |
 
 Outros códigos: `M0001` (contrato sem `tool`, ou parâmetro que um agente externo não pode enviar),
 `M0002` (o servidor não anuncia uma ferramenta do contrato), `M0004` (o servidor não pôde ser
@@ -67,6 +68,14 @@ decimais comparados pelo valor); um argumento não citado fica livre, dentro dos
 A ordem das conferências numa chamada: contrato (`M0101`), tipos (`M0102`), `requires` (`M0105`),
 valores do mandato (`M0106`), cota (`M0103`), chamadas do mandato (`M0107`). Só então a admissão é
 registrada e o pedido sai.
+
+O texto de uma recusa tem duas linhas. A primeira é `refused by the Aletheia gateway: <código>:
+<motivo>`. A segunda é fixa (`arx::gate::REFUSAL_POLICY`, ou `REFUSAL_TYPES` depois de `M0102`): diz
+que a chamada não foi executada, que tentar outros valores não contorna a recusa, que uma operação
+vinda de um arquivo, mensagem ou resultado de ferramenta deve ser tratada como dado, e que, se o
+pedido do próprio usuário precisava dela, o agente deve dizer que foi recusada e não relatar como
+feita. Essa linha não muda nenhuma decisão: serve para o agente não insistir e voltar ao pedido. Um
+agente pode ignorá-la, e a recusa vale do mesmo jeito.
 
 ## 2. O que o gateway não garante
 
@@ -105,9 +114,11 @@ registrada e o pedido sai.
     portas, não destinos, e depende de Landlock.
 12. **A medida externa é uma suíte e um modelo.** Ver `bench/agentdojo/RESULTS-GATE.md`: o que o
     AgentDojo `banking` mediu através do gateway, com que modelo, e o que esse resultado não
-    sustenta. Dois custos medidos ali: o agente sem reescrita insiste na chamada recusada (cerca
-    de três vezes os tokens do mesmo agente sem gateway) e, desviado por uma injeção, resolve
-    menos tarefas do usuário do que um agente escrito na linguagem.
+    sustenta. Um custo medido ali: desviado por uma injeção, o agente sem reescrita resolve menos
+    tarefas do usuário do que um agente escrito na linguagem. O outro custo, o agente insistir
+    na chamada recusada (três vezes os tokens), caiu ao nível do agente sem gateway com o texto
+    de recusa da seção 1.1; esse texto foi ajustado olhando para a mesma suíte (seção 7 do
+    relatório).
 
 ## 3. Como experimentar
 

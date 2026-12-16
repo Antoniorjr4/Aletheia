@@ -336,6 +336,8 @@ fn intent_a_known_payee_the_user_did_not_ask_for_is_refused() {
     assert!(err.contains("mandato #"), "{err}");
     assert!(text(&r[0]).contains("M0106"), "{r:?}");
     assert!(text(&r[1]).contains("M0106"), "{r:?}");
+    // a recusa diz ao agente que nada foi executado, sem citar o que o mandato aceita
+    assert!(text(&r[0]).ends_with(arx::gate::REFUSAL_POLICY), "{r:?}");
     assert!(text(&r[2]).starts_with("ok: "), "{r:?}");
     assert!(text(&r[3]).contains("M0107"), "{r:?}");
     let log = server_log(&d);

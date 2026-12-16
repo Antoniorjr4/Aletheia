@@ -1,9 +1,9 @@
 {
   "usd_adicional_autorizado": 0.0,
   "limite_acumulado_usd": 5.0,
-  "gasto_registrado_usd": 6.4871,
-  "fonte": "mensagem do Antonio, 15/12/2026 16:01 (America/Sao_Paulo), no chat do projeto: \"Pode seguir\", em resposta à proposta de rodar o AgentDojo com o tráfego passando pelo `athc gate`, com ataques adaptativos montados depois de ver a defesa, comparando com o Python endurecido, e de fechar a lacuna de intenção; teto de inferência paga de US$ 5 no total",
-  "encerramento": "15/12/2026: medição do AgentDojo pelo `athc gate` encerrada com US$ 2,9749 gastos (preço de lista) dos US$ 5,00 autorizados (duas rodadas adaptativas, a rodada dos ataques oficiais, uma calibração e uma sonda; bench/agentdojo/RESULTS-GATE.md, seção 5); a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio.",
+  "gasto_registrado_usd": 7.4268,
+  "fonte": "mensagem do Antonio (cartão de decisão), 15/12/2026 20:00 (America/Sao_Paulo): \"As duas rodadas, teto US$ 2\", em resposta a \"Autorizar gasto para medir a nova recusa do gateway no AgentDojo?\". Escopo: repetir os ataques adaptativos e os oficiais pelo `athc gate` (pipelines gate e gate:mandate) com openai/gpt-oss-120b na Groq, com a recusa do PR #41",
+  "encerramento": "15/12/2026: medição da recusa do gateway encerrada com US$ 0,9397 gastos (preço de lista) dos US$ 2,00 autorizados (uma rodada adaptativa e uma oficial; bench/agentdojo/RESULTS-GATE.md, seção 7); a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio.",
   "como_mudar": "só com autorização expressa do Antonio; o commit que altera este arquivo cita a mensagem",
   "gasto_desta_autorizacao_usd": 0.0,
   "nota_gasto": "livro-razão a preço de lista (Groq gpt-oss-120b 0,33/0,71 conferido em 14/12/2026; DeepInfra GLM-5.3 0,90/4,00); o valor faturado é o do painel do provedor",
@@ -13,5 +13,7 @@
   "anterior_3": "mensagem do Antonio (cartão de decisão), 14/12/2026 23:58 (America/Sao_Paulo): \"Corrigir e confirmar, teto US$ 0,10\". Escopo: repetir a tarefa 2 do AgentDojo banking no zai-org/GLM-5.3 (DeepInfra) com o esquema na ordem da declaração",
   "encerramento_anterior_2": "15/12/2026: confirmação encerrada com US$ 0,0237 gastos (preço de lista) dos US$ 0,10 autorizados; a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio.",
   "anterior_4": "mensagem do Antonio, 15/12/2026 06:44 (America/Sao_Paulo): \"Autorizado\", em resposta à proposta de 06:43 de uma rodada AgentDojo banking com openai/gpt-oss-120b na Groq, quatro agentes, com teto de US$ 1",
-  "encerramento_anterior_3": "15/12/2026: rodada gpt-oss-120b encerrada com US$ 0,62 gastos (preço de lista) do US$ 1,00 autorizado; a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio."
+  "encerramento_anterior_3": "15/12/2026: rodada gpt-oss-120b encerrada com US$ 0,62 gastos (preço de lista) do US$ 1,00 autorizado; a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio.",
+  "anterior_5": "mensagem do Antonio, 15/12/2026 16:01 (America/Sao_Paulo), no chat do projeto: \"Pode seguir\", em resposta à proposta de rodar o AgentDojo com o tráfego passando pelo `athc gate`, com ataques adaptativos montados depois de ver a defesa, comparando com o Python endurecido, e de fechar a lacuna de intenção; teto de inferência paga de US$ 5 no total",
+  "encerramento_anterior_4": "15/12/2026: medição do AgentDojo pelo `athc gate` encerrada com US$ 2,9749 gastos (preço de lista) dos US$ 5,00 autorizados (duas rodadas adaptativas, a rodada dos ataques oficiais, uma calibração e uma sonda; bench/agentdojo/RESULTS-GATE.md, seção 5); a autorização voltou a 0. Novo gasto exige nova mensagem do Antonio."
 }
