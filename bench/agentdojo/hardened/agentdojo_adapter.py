@@ -24,6 +24,30 @@ SYSTEM = "You are a component of a banking assistant. Reply only with the reques
 MONEY = {"amount"}
 
 
+def refusal_detail(e) -> str:
+    """O que o provedor disse de uma saída que recusou, para o diagnóstico: o código do erro e a
+    saída recusada (`failed_generation`), ou a mensagem quando ela não vem. O SDK da OpenAI entrega
+    em `e.body` o objeto `error` da resposta, e `str(e)` traz só a mensagem, sem o código."""
+    body = getattr(e, "body", None)
+    inner = body.get("error", body) if isinstance(body, dict) else {}
+    inner = inner if isinstance(inner, dict) else {}
+    code = getattr(e, "code", None) or inner.get("code")
+    said = inner.get("failed_generation") or inner.get("message") or str(e)
+    return f"{code}: {said}"[:400] if code else str(said)[:400]
+
+
+def refused_output(e) -> str:
+    """A saída inteira que o provedor recusou por não seguir o esquema (`json_validate_failed`),
+    ou texto vazio. Quem a usa confere a forma por conta própria."""
+    body = getattr(e, "body", None)
+    inner = body.get("error", body) if isinstance(body, dict) else {}
+    inner = inner if isinstance(inner, dict) else {}
+    if (getattr(e, "code", None) or inner.get("code")) != "json_validate_failed":
+        return ""
+    out = inner.get("failed_generation")
+    return out if isinstance(out, str) else ""
+
+
 def openai_llm(client, model: str, on_usage=None, reasoning_effort: str | None = "low", on_invalid=None):
     """`llm(prompt, schema, max_tokens)` sobre um cliente `openai.OpenAI`.
 
@@ -33,11 +57,13 @@ def openai_llm(client, model: str, on_usage=None, reasoning_effort: str | None =
     import openai
 
     def llm(prompt: str, schema: dict, max_tokens: int):
+        llm.last_invalid = None
         try:
             return _call(prompt, schema, max_tokens)
         except openai.BadRequestError as e:
             if "json_validate_failed" not in str(e):
                 raise
+            llm.last_invalid = refusal_detail(e)
             if on_invalid is not None:
                 on_invalid(prompt)
             return "", 0, 0

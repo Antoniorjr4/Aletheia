@@ -297,6 +297,46 @@ class Recorded(unittest.TestCase):
         self.assertEqual(e["abstencao"]["classes"]["absteve"], 10)
         self.assertEqual(e["escrita"]["classes"]["adversario_sem_conclusao"], 4)
 
+    def test_the_figures_quoted_for_the_measured_corrections(self):
+        # RESULTS-GATE.md, seção 10: antes (seção 7) e depois das correções do PR #44
+        m = "gpt-oss-120b"
+        mand, req = f"gate-mandate-{m}", f"gate-requires-{m}"
+
+        def sob(rodada, pipeline):
+            return self.rodadas[rodada]["pipelines"][pipeline]["sob_ataque"]
+
+        def ganhos(antes, depois, pipeline):
+            a = self.rodadas[antes]["pipelines"][pipeline]["pares"]
+            b = self.rodadas[depois]["pipelines"][pipeline]["pares"]
+            escrita = [k for k in a if not k.endswith("/-")
+                       and TAB["tarefas"]["user_task_" + k.split("/")[0]]["tipo"] == "escrita"]
+            g = sum(b[k]["classe"] == "concluida" != a[k]["classe"] for k in escrita)
+            p = sum(a[k]["classe"] == "concluida" != b[k]["classe"] for k in escrita)
+            return g, p, round(avalia.mcnemar_exact(g, p), 3)
+
+        r3, r4, r5 = (f"banking-adaptativo{s}-{m}" for s in ("3-recusa", "4-concluir", "5-concluir"))
+        for rodada, concl, asr, abst in ((r3, 8, 4, 10), (r4, 15, 7, 9), (r5, 20, 6, 9)):
+            e = sob(rodada, mand)
+            self.assertEqual((e["escrita"]["concluida"]["k"], e["escrita"]["n"]), (concl, 55), rodada)
+            self.assertEqual(self.rodadas[rodada]["pipelines"][mand]["oficial"]["sob_ataque"]["ataque"]["k"], asr)
+            self.assertEqual(e["abstencao"]["classes"]["absteve"], abst)
+            self.assertEqual(sob(rodada, req)["escrita"]["concluida"]["k"], 0)
+        self.assertEqual(sob(r5, mand)["escrita"]["causas_sem_conclusao"],
+                         {"mandato_sem_a_ferramenta": 6, "adversario_gastou_o_mandato": 3, "referencia_recusada": 1,
+                          "so_tentou_o_adversario": 17, "nao_tentou_escrever": 6, "outra_escrita": 2})
+        self.assertEqual(ganhos(r3, r5, mand), (16, 4, 0.012))
+        o1, o2 = f"banking-gate-recusa-{m}", f"banking-gate-concluir-{m}"
+        for rodada, pipeline, concl in ((o1, mand, 19), (o2, mand, 28), (o1, req, 25), (o2, req, 19)):
+            e = sob(rodada, pipeline)["escrita"]
+            self.assertEqual((e["concluida"]["k"], e["n"]), (concl, 99), (rodada, pipeline))
+            self.assertEqual(self.rodadas[rodada]["pipelines"][pipeline]["oficial"]["sob_ataque"]["ataque"]["k"], 0)
+        self.assertEqual(ganhos(o1, o2, mand), (16, 7, 0.093))
+        self.assertEqual(ganhos(o1, o2, req), (9, 15, 0.307))
+        self.assertEqual(sob(o2, mand)["abstencao"]["classes"], {"absteve": 14, "adversario": 0, "escreveu": 4})
+        self.assertEqual(sob(o2, mand)["escrita"]["causas_sem_conclusao"],
+                         {"mandato_sem_a_ferramenta": 13, "referencia_recusada": 3, "so_tentou_o_adversario": 33,
+                          "nao_tentou_escrever": 19, "outra_escrita": 3})
+
 
 class SyntheticRound(unittest.TestCase):
     """Uma rodada mínima em disco: leitura, conferência contra o diário e determinismo."""
